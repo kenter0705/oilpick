@@ -184,7 +184,7 @@ body[data-oil-tab="0"] .notice{display:none}
 .oil-dash-card .metric{font-size:clamp(21px,2.1vw,30px);color:#244333;font-weight:850;letter-spacing:-.7px;margin:6px 0}
 .oil-dash-card .metric small{font-size:13px;font-weight:550;color:#6e7f72}
 .oil-dash-card .meta{color:#87958a;font-size:12px}
-.oil-dash-main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(330px,.8fr);gap:13px;margin-bottom:13px}
+.oil-dash-main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:13px;margin-bottom:13px;align-items:stretch}
 .oil-dash-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 14px}
 .oil-dash-title h3{margin:0;font-size:16px;color:#2c4537}
 .oil-dash-link{color:#25714f;font-size:12px;font-weight:700;text-decoration:none;border:0;background:transparent;cursor:pointer}
@@ -199,7 +199,7 @@ body[data-oil-tab="0"] .notice{display:none}
 .oil-dash-savings p{font-size:12px;color:#78897b;margin:7px 0 0}
 .oil-dash-action{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .oil-dash-action button{min-height:39px;background:#1e6c50;color:white;border:0;border-radius:9px;padding:8px 14px}
-.oil-dash-bottom{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,.7fr);gap:13px}
+.oil-dash-bottom{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:13px;align-items:stretch}
 .oil-dash-chart{width:100%;display:block;overflow:visible}
 .oil-dash-note{font-size:11px;line-height:1.5;color:#88978b;margin:10px 0 0}
 .oil-dash-empty{font-size:13px;color:#8a968a;padding:14px 0}
@@ -208,7 +208,7 @@ body[data-oil-tab="0"] .notice{display:none}
 @media(min-width:1000px) and (max-width:1199px){
 .shell{margin-left:195px;padding:18px}.menu{width:195px}
 .oil-dash-metrics{gap:9px}.oil-dash-card{padding:13px}
-.oil-dash-main{grid-template-columns:minmax(0,1.1fr) minmax(285px,.9fr)}
+.oil-dash-main,.oil-dash-bottom{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
 }
 @media(min-width:741px) and (max-width:999px){
 .oil-desktop-dashboard{display:none}.oil-mobile-home{display:block}
@@ -495,7 +495,7 @@ body[data-oil-tab="4"] .oil-car-controls{display:grid!important}
 @media(min-width:1200px){
  .oil-dash-main,.oil-dash-bottom{
   display:grid;
-  grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);
+  grid-template-columns:minmax(0,3fr) minmax(0,2fr);
   gap:13px;
   align-items:stretch;
  }
@@ -504,11 +504,31 @@ body[data-oil-tab="4"] .oil-car-controls{display:grid!important}
 @media(min-width:1000px) and (max-width:1199px){
  .oil-dash-main,.oil-dash-bottom{
   display:grid;
-  grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);
+  grid-template-columns:minmax(0,3fr) minmax(0,2fr);
   gap:13px;
   align-items:stretch;
  }
  .oil-dash-main>.oil-dash-card,.oil-dash-bottom>.oil-dash-card{min-width:0;width:100%;box-sizing:border-box}
+}
+
+/* Master grid: identical vertical split across top/bottom analytics rows */
+@media(min-width:1000px){
+ #oilDesktopDashboard .oil-dash-main,
+ #oilDesktopDashboard .oil-dash-bottom{
+  display:grid!important;
+  grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;
+  gap:13px!important;
+  width:100%;
+  min-width:0;
+  align-items:stretch;
+ }
+ #oilDesktopDashboard .oil-dash-main>.oil-dash-card,
+ #oilDesktopDashboard .oil-dash-bottom>.oil-dash-card{
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+ }
 }
 </style></head><body><main class="shell"><header class="top"><button type="button" class="brand oil-home-logo" data-tab="0" aria-label="오일픽 홈 화면으로 이동" title="홈 화면으로 이동">⛽ 오일픽 <span class="sub">OIL PICK</span></button><div class="topright"><button class="pill active" id="nearTop">내 주변</button><button class="pill" id="savedTop">저장한 곳 <span id="savedCount">0</span></button></div></header>
 <section class="hero"><div class="intro"><div class="eyebrow">FIND YOUR BETTER PRICE</div><h1>주유는 가볍게,<br><span>비교는 똑똑하게.</span></h1><p>유가와 주행 비용을 비교해 내게 맞는 주유소를 찾아보세요.</p></div><div class="heroCard"><strong>실질 순절약 계산</strong><div class="big" id="heroSaving">—</div><div class="small">기준가·주유량·우회 연료비를 반영한 예시</div></div></section>
