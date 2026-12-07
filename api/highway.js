@@ -68,6 +68,48 @@ function saveOfficial(rows,collectedAt){
  officialRows=rows;officialCollectedAt=collectedAt||new Date().toISOString();officialError='';
  try{localStorage.setItem(OFFICIAL_STORAGE,JSON.stringify({items:rows,collectedAt:officialCollectedAt,savedAt:Date.now()}))}catch{}
 }
+// User-supplied Korea Expressway Corporation OpenOASIS CSV: 226 route/direction records.
+// The CSV has no observation date, so these are reference prices, NOT today's live prices.
+let oasisRows=[],oasisLoaded=false,oasisPending=false;
+const OASIS_URL='./data/highway-oasis-snapshot.json';
+const routeAliases={'경부고속도로':'경부선','서해안고속도로':'서해안선','영동고속도로':'영동선','중부내륙고속도로':'중부내륙선','호남고속도로':'호남선','남해고속도로':'남해선','중앙고속도로':'중앙선','중부고속도로':'중부선'};
+const destDirection={'경부선':{'상행':'서울','하행':'부산'},'서해안선':{'상행':'시흥','하행':'목포'},'영동선':{'상행':'인천','하행':'강릉'},'남해선':{'상행':'순천','하행':'부산'},'중부내륙선':{'상행':'양평','하행':'마산'},'호남선':{'상행':'논산','하행':'순천'},'중앙선':{'상행':'춘천','하행':'부산'}};
+function stopNameCore(v){return String(v||'').split('(')[0].replace(/휴게소|주유소|충전소|\\s/g,'').replace(/[^가-힣0-9]/g,'')}
+function priceNumber(value){const n=Number(String(value??'').replace(/[,원\\s]/g,''));return Number.isFinite(n)&&n>0?n:null}
+function oasisMatch(item){
+ if(!oasisRows.length)return null;
+ const r=routeAliases[item.route]||item.route.replace(/고속도로$/,'선');
+ const stop=stopNameCore(item.name);
+ const suffix=(item.name.match(/\\(([^)]*)\\)/)||[])[1]||'';
+ const dir=destDirection[r]?.[item.direction]||suffix;
+ const matches=oasisRows.filter(x=>String(x[0]||'').trim()===r&&stopNameCore(x[2])===stop);
+ // Never cross-fill opposite-direction gasoline/diesel prices.
+ const directed=matches.filter(x=>String(x[1]||'').trim()===dir);
+ return directed.length===1?directed[0]:null;
+}
+function oasisPrice(item,fuel){
+ const row=oasisMatch(item);
+ if(!row)return null;
+ const ix={gasoline:4,diesel:5,lpg:6}[fuel];
+ return Number.isInteger(ix)?priceNumber(row[ix]):null;
+}
+async function loadOasis(){
+ if(oasisPending||oasisLoaded)return;
+ oasisPending=true;
+ try{
+  const response=await fetch(OASIS_URL,{cache:'force-cache'});
+  if(!response.ok)throw Error('OASIS_SNAPSHOT_HTTP_'+response.status);
+  const archive=await response.json();
+  if(archive.format!=='gzip-base64-json-rows'||!archive.data)throw Error('OASIS_SNAPSHOT_BAD_FORMAT');
+  if(typeof DecompressionStream!=='function')throw Error('GZIP_NOT_SUPPORTED');
+  const binary=atob(archive.data),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const parsed=JSON.parse(await new Response(stream).text());
+  if(!Array.isArray(parsed)||!parsed.every(row=>Array.isArray(row)&&row.length>=7))throw Error('OASIS_ROWS_INVALID');
+  oasisRows=parsed;
+ }catch(e){console.warn('OASIS CSV snapshot unavailable:',String(e?.message||e))}
+ finally{oasisLoaded=true;oasisPending=false;show()}
+}
 let weeklyRows=[],weeklyLoaded=false;
 function weeklyMatch(item){
  const suffix=(item.name.match(/\(([^)]*)\)/)||[])[1]||'';
@@ -105,7 +147,9 @@ function savedPriceText(item,fuel){
 function officialPriceText(item){
  const o=officialMatch(item),n=Number(o?.prices?.[priceFuel]);
  if(Number.isFinite(n)&&n>0)return '<strong class="oil-highway-summary-price">'+n.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사'+(officialCollectedAt?' · '+esc(new Date(officialCollectedAt).toLocaleDateString('ko-KR')):'')+'</small>';
- return savedPriceText(item,priceFuel)||'<span class="oil-highway-price-missing">가격 정보 준비중</span>';
+ const oasis=oasisPrice(item,priceFuel);
+ if(oasis!==null)return '<strong class="oil-highway-summary-price">'+oasis.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사 CSV · 기준일 미상</small>';
+ return savedPriceText(item,priceFuel)||'<span class="oil-highway-price-missing">가격 정보 미확인</span>';
 }
 function loadOfficial(){
  if(officialPromise||officialAttempted)return;
@@ -199,7 +243,7 @@ function startAutoPrices(){
  for(const card of document.querySelectorAll('#oilHighwayList .oil-highway-stop')){
   const index=Number(card.dataset.priceIndex),item=rows[index];
   if(!item||item.route!==route||!(item.direction===direction||item.direction==='양방향'))continue;
-  if(card.dataset.official==='1')continue;
+  if(card.dataset.official==='1'||oasisPrice(item,priceFuel)!==null)continue;
   const key=keyFor(item,priceFuel),cached=priceCache.get(key);
   if(cached?.result?.station?.price>0)continue;
   if(cached&&Date.now()-cached.timestamp<60*60*1000)continue;
@@ -251,7 +295,7 @@ function show(){
   const officialSearch='https://data.ex.co.kr/';
   const more=weeklyMatch(item);
   const weeklyInfo=more?'<p class="oil-highway-weekly-info">주간 확인 정보 · '+[more.company?'정유사 '+more.company:'',more.phone?'전화 '+more.phone:'',more.lpgAvailable?'LPG '+more.lpgAvailable:''].filter(Boolean).map(esc).join(' · ')+'</p>':'';
-  return '<details class="oil-highway-stop" data-price-index="'+rows.indexOf(item)+'" data-price-fuel="'+esc(priceFuel)+'" data-official="'+(Number(officialMatch(item)?.prices?.[priceFuel])>0?'1':'0')+'"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
+  return '<details class="oil-highway-stop" data-price-index="'+rows.indexOf(item)+'" data-price-fuel="'+esc(priceFuel)+'" data-official="'+(Number(officialMatch(item)?.prices?.[priceFuel])>0||oasisPrice(item,priceFuel)!==null?'1':'0')+'"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
    '<div class="oil-highway-stop-body">'+weeklyInfo+'<p>휴게소별 주유소 운영 여부, LPG·충전시설, 실시간 가격 및 진입 방향은 공식 데이터와 현장에서 추가 확인해야 합니다. 본 목록은 주행 순서가 아닙니다.</p>'+
    '<a href="'+kakao(term)+'" target="_blank" rel="noopener noreferrer">카카오맵에서 위치 확인</a>'+
    '<a href="'+kakao(route+' '+direction+' '+item.name+' 주유소')+'" target="_blank" rel="noopener noreferrer">주유소 검색</a>'+
@@ -259,7 +303,7 @@ function show(){
  }).join('');
  list.querySelectorAll('[data-highway-price-index]').forEach(btn=>btn.onclick=()=>lookUpStop(Number(btn.dataset.highwayPriceIndex),btn));
  // Fill summary prices without opening a card or pressing its detail button.
- startAutoPrices();
+ if(oasisLoaded)startAutoPrices();
 }
 function mount(){
  const selector=$('#oilHighwayRouteMain');if(!selector)return;
@@ -272,6 +316,7 @@ function mount(){
  show();
  window.oilTrafficMount?.();
  loadOfficial();
+ loadOasis();
 }
 window.oilHighwayMount=mount;
 if($('#oilHighwayRouteMain'))mount();
