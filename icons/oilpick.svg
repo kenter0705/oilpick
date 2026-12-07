@@ -1,17 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="오일픽">
-<defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#277d59"/><stop offset="1" stop-color="#123c2d"/></linearGradient>
- <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d9fa9a"/><stop offset="1" stop-color="#8ddca1"/></linearGradient>
-</defs>
-<rect width="512" height="512" rx="108" fill="url(#bg)"/>
-<circle cx="256" cy="254" r="177" fill="#ffffff" opacity=".065"/>
-<path d="M178 138c0-19 16-35 35-35h88c19 0 35 16 35 35v235H178z" fill="#f5fff8"/>
-<rect x="203" y="144" width="109" height="107" rx="15" fill="#196848"/>
-<path d="M258 161c-22 28-34 43-34 58a34 34 0 0 0 68 0c0-15-12-30-34-58z" fill="url(#drop)"/>
-<path d="M225 290h66" stroke="#1a7853" stroke-width="17" stroke-linecap="round"/>
-<path d="M225 327h47" stroke="#1a7853" stroke-width="17" stroke-linecap="round"/>
-<path d="M336 169c37 0 56 19 56 53v113c0 27-12 46-31 46-17 0-26-12-26-32v-59" stroke="#f5fff8" stroke-width="23" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M337 168v-27l25-17 31 44v36h-32" fill="#d5f59a" stroke="#f5fff8" stroke-width="7" stroke-linejoin="round"/>
-<rect x="149" y="370" width="214" height="33" rx="16" fill="#d5f59a"/>
-<path d="M119 427h274" stroke="#d5f59a" stroke-width="16" stroke-linecap="round" opacity=".9"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="오일픽 녹색 원화 아이콘">
+<defs><linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#167651"/><stop offset="1" stop-color="#075337"/></linearGradient></defs>
+<rect width="512" height="512" rx="118" fill="url(#emerald)"/>
+<rect x="9" y="9" width="494" height="494" rx="111" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="9"/>
+<path d="M117 150 L173 352 L255 181 L338 352 L395 150" fill="none" stroke="#fff" stroke-width="45" stroke-linecap="square" stroke-linejoin="miter"/>
+<path d="M108 220 H405 M117 266 H397" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="square"/>
 </svg>
