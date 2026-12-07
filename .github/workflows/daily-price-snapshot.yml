@@ -1,5 +1,10 @@
 name: Save daily fuel price snapshot
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/archive_daily_snapshot.py'
+      - '.github/workflows/daily-price-snapshot.yml'
   schedule:
     - cron: "15 1 * * *" # 10:15 KST daily
   workflow_dispatch:
