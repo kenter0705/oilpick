@@ -14,7 +14,7 @@ function mapButtons(){const panel=q('#oilNearbyRealMap');if(!panel||q('#oilKakao
 function clearMarkers(){for(const m of state.markers)m.setMap(null);state.markers=[]}
 async function drawMap(){const element=q('#oilNearbyRealMap');if(!element)return;try{await ensureKakao()}catch(e){element.textContent=e.message;status(e.message+' 가격 목록은 정상적으로 이용할 수 있습니다.');return}
 if(!element.isConnected)return;const center=state.position?new kakao.maps.LatLng(state.position.lat,state.position.lng):new kakao.maps.LatLng(36.6,127.7);
-if(!state.map){element.replaceChildren();state.map=new kakao.maps.Map(element,{center,level:8})}else{state.map.setCenter(center)}
+if(!state.map||state.map.getNode()!==element){element.replaceChildren();state.map=new kakao.maps.Map(element,{center,level:8})}else{state.map.setCenter(center)}
 const style=q('#oilNearbyMapStyle')?.value==='sky'?kakao.maps.MapTypeId.HYBRID:kakao.maps.MapTypeId.ROADMAP;state.map.setMapTypeId(style);clearMarkers();
 const bounds=new kakao.maps.LatLngBounds();bounds.extend(center);
 const here=new kakao.maps.Marker({map:state.map,position:center,title:'현재 GPS 위치'});state.markers.push(here);
