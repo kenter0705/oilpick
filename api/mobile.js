@@ -40,12 +40,17 @@ async function load(){
  if(busy)return;busy=true;
  const button=root()?.querySelector('#oilMobileRefresh');if(button)button.disabled=true;
  try{
-  const [a,b]=await Promise.allSettled([fetchData('/api/prices/average'),fetchData('/api/prices/lowest?fuel=gasoline&cnt=10')]);
-  let errors=[];
-  if(a.status==='fulfilled'){cache.averages=a.value.items||[]}else errors.push('평균가 수신 실패');
-  if(b.status==='fulfilled'){cache.stations=b.value.items||[]}else errors.push('최저가 수신 실패');
-  cache.stamp=new Date().toLocaleString('ko-KR');cache.error=errors.join(' · ');
- }finally{busy=false;paint()}
+  // Browsers read the single daily server snapshot, never call Opinet per visitor.
+  const response=await fetch('./data/daily-prices.json',{cache:'no-store'});
+  if(!response.ok)throw Error('저장된 가격 자료를 읽을 수 없습니다.');
+  const snapshot=await response.json();
+  if(snapshot.averages?.items?.length)cache.averages=snapshot.averages.items;
+  if(snapshot.lowest?.gasoline?.items?.length)cache.stations=snapshot.lowest.gasoline.items;
+  const times=[snapshot.averages?.collectedAt,snapshot.lowest?.gasoline?.collectedAt].filter(Boolean);
+  cache.stamp=times.length?new Date(Math.min(...times.map(t=>new Date(t).getTime()))).toLocaleString('ko-KR'):'';
+  cache.error=times.length?'서버 저장 자료 · 수집 시각 기준':'수집된 실제 가격이 아직 없습니다.';
+ }catch(e){cache.error='서버 저장 가격 조회 실패: '+String(e.message||e)}
+ finally{busy=false;paint()}
 }
 let loaded=false;
 window.oilMobileAverageMount=()=>{paintNearbyAverages();if(!loaded){loaded=true;load()}};
