@@ -125,7 +125,55 @@ q('#oilApiConnect').onclick=async()=>{status('서버 연결을 확인하고 있�
 q('#oilApiFetch').onclick=async()=>{const output=q('#oilApiResults');output.replaceChildren();status('오피넷 유가 조회 중…');try{const fuels={'휘발유':'gasoline','경유':'diesel','고급휘발유':'premium','실내등유':'kerosene','자동차LPG':'lpg'};const selected=document.getElementById('fuel')?.value||'휘발유';const params=new URLSearchParams({fuel:fuels[selected]||'gasoline',cnt:q('#oilTopCount').value});if(q('#oilTopArea').value)params.set('area',q('#oilTopArea').value);const j=await api('/api/prices/lowest?'+params);const items=Array.isArray(j.items)?j.items:[];status('오피넷 실시간 API 응답 · '+items.length+'곳 · '+new Date(j.fetchedAt).toLocaleString('ko-KR'),true);if(!items.length){output.textContent='요청은 성공했지만 주유소 가격 데이터가 없습니다.';return}const table=document.createElement('table');const head=document.createElement('thead');head.innerHTML='<tr><th>주유소명</th><th>원/L</th><th>주소</th></tr>';table.append(head);const body=document.createElement('tbody');for(const s of items){const tr=document.createElement('tr');for(const value of [s.name,Number(s.price).toLocaleString('ko-KR'),s.address||'정보 없음']){const td=document.createElement('td');td.textContent=value;tr.append(td)}body.append(tr)}table.append(body);const wrap=document.createElement('div');wrap.className='tablewrap';wrap.append(table);output.append(wrap)}catch(e){status('조회 실패: '+e.message);output.textContent='데모 정보와 실제 데이터를 혼동하지 않도록 조회 실패 시 임의 가격은 표시하지 않습니다.'}};
 q('#oilNationalAverage').onclick=async()=>{const output=q('#oilNationalAverageResults'),note=q('#oilNationalAverageStatus');output.replaceChildren();note.textContent='전국 평균 유가 조회 중…';try{const j=await api('/api/prices/average');const rows=Array.isArray(j.items)?j.items:[];if(!rows.length){note.textContent='평균가격 데이터가 없습니다.';return}const table=document.createElement('table'),head=document.createElement('thead'),hr=document.createElement('tr');for(const h of ['기준일','제품명','평균가격(원/L)','전일 대비']){const th=document.createElement('th');th.textContent=h;hr.append(th)}head.append(hr);table.append(head);const body=document.createElement('tbody');for(const item of rows){const tr=document.createElement('tr');const diff=Number(item.difference),day=String(item.tradeDate||'');for(const v of [/^\d{8}$/.test(day)?day.slice(0,4)+'-'+day.slice(4,6)+'-'+day.slice(6,8):day,item.fuelName||item.fuelCode,Number(item.price).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}),item.difference===null?'—':(diff>0?'+':'')+diff.toFixed(2)]){const td=document.createElement('td');td.textContent=v;tr.append(td)}body.append(tr)}table.append(body);output.append(table);note.textContent='오피넷 기준일과 가격을 표시합니다. 응답 수신: '+new Date(j.fetchedAt).toLocaleString('ko-KR')}catch(e){note.textContent='전국 평균 유가 조회 실패: '+e.message}};
 q('#oilSidoAverage').onclick=async()=>{const output=q('#oilSidoAverageResults'),note=q('#oilSidoAverageStatus'),p=new URLSearchParams();output.replaceChildren();const sido=q('#oilSidoAvgArea').value,fuel=q('#oilSidoAvgFuel').value;if(sido)p.set('sido',sido);if(fuel)p.set('fuel',fuel);note.textContent='시·도별 평균가격 조회 중…';try{const j=await api('/api/prices/sido-average'+(p.size?'?'+p:''));const rows=Array.isArray(j.items)?j.items:[];const names={B027:'휘발유',B034:'고급휘발유',D047:'경유',C004:'실내등유',K015:'LPG'};const table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');for(const label of ['시·도','유종','평균가격(원/L)','전일 대비(원)']){const th=document.createElement('th');th.textContent=label;tr.append(th)}head.append(tr);table.append(head);const body=document.createElement('tbody');for(const v of rows){const tr=document.createElement('tr');const diff=v.difference;for(const value of [v.sidoName||v.sidoCode,names[v.fuelCode]||v.fuelCode,Number(v.price).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}),diff===null||diff===undefined?'—':(Number(diff)>0?'+':'')+Number(diff).toFixed(2)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}body.append(tr)}table.append(body);output.append(table);note.textContent='오피넷 시·도 평균가격 '+rows.length+'건 · 응답 시각 '+new Date(j.fetchedAt).toLocaleString('ko-KR')}catch(e){note.textContent='시·도 평균가격 조회 실패: '+e.message}};
-q('#oilUreaFetch').onclick=async()=>{const output=q('#oilUreaResults'),note=q('#oilUreaStatus');output.replaceChildren();const area=q('#oilUreaArea').value;note.textContent='오피넷 요소수 판매 주유소 조회 중…';try{const j=await api('/api/stations/urea'+(area?'?area='+encodeURIComponent(area):''));const all=Array.isArray(j.items)?j.items:[];const rows=q('#oilUreaStockOnly').checked?all.filter(x=>x.stockReported==='Y'):all;const table=document.createElement('table'),head=document.createElement('thead'),hr=document.createElement('tr');for(const n of ['주유소','판매가(원/L)','재고 신고','정보 보고일','주소·전화']){const th=document.createElement('th');th.textContent=n;hr.append(th)}head.append(hr);table.append(head);const body=document.createElement('tbody');for(const item of rows){const row=document.createElement('tr');const rawDate=String(item.reportedDate||''),date=/^\d{8}$/.test(rawDate)?rawDate.slice(0,4)+'-'+rawDate.slice(4,6)+'-'+rawDate.slice(6,8):rawDate;const values=[item.name||item.id,item.pricePerLiter===null?'정보 없음':Number(item.pricePerLiter).toLocaleString('ko-KR'),item.stockReported==='Y'?'Y (신고)':item.stockReported==='N'?'N (신고)':'미확인',(date||'미상')+(item.isStale?' · 오래됨':''),(item.address||'')+(item.phone?' / '+item.phone:'')];for(const value of values){const td=document.createElement('td');td.textContent=value;row.append(td)}body.append(row)}table.append(body);output.append(table);note.textContent='요소수 '+rows.length+'개 표시 / '+all.length+'개 수신 · 재고 정보는 신고시각 기준이며 방문 전 전화 확인이 필요합니다.'}catch(e){note.textContent='요소수 조회 실패: '+e.message}};
+const UREA_PROVINCES=[['01','서울'],['02','경기'],['03','강원'],['04','충북'],['05','충남'],['06','전북'],['07','전남'],['08','경북'],['09','경남'],['10','부산'],['11','제주'],['14','대구'],['15','인천'],['17','대전'],['18','울산'],['19','세종'],['20','광주']];
+const ureaArea=q('#oilUreaArea');for(const [code,name] of UREA_PROVINCES)if(![...ureaArea.options].some(o=>o.value===code))ureaArea.add(new Option(name,code));
+const ureaDate=s=>{const raw=String(s||'');return /^\d{8}$/.test(raw)?raw.slice(0,4)+'-'+raw.slice(4,6)+'-'+raw.slice(6,8):raw||'미상'};
+let ureaRows=[],ureaCollectedAt=null;
+function paintUrea(){
+ const output=q('#oilUreaResults'),note=q('#oilUreaStatus');output.replaceChildren();
+ const all=ureaRows.filter(x=>!ureaArea.value||String(x.areaCode||'')===ureaArea.value);
+ const yesOnly=q('#oilUreaStockOnly').checked;
+ const shown=yesOnly?all.filter(x=>x.stockReported==='Y'):all;
+ if(!shown.length){
+  note.textContent=all.length&&yesOnly?'선택한 지역에 재고 Y로 신고된 주유소가 없습니다. 체크를 해제하면 재고 미확인 주유소도 볼 수 있습니다.':'해당 지역의 저장된 요소수 자료가 없습니다. 현재 전국 저장 목록에 포함되지 않았을 수 있습니다.';
+  return;
+ }
+ const table=document.createElement('table'),head=document.createElement('thead'),hr=document.createElement('tr');
+ for(const label of ['주유소','판매가(원/L)','재고 신고','정보 보고일','주소·전화']){const th=document.createElement('th');th.textContent=label;hr.append(th)}
+ head.append(hr);table.append(head);const body=document.createElement('tbody');
+ for(const item of shown){
+  const row=document.createElement('tr');
+  const vals=[item.name||item.id,item.pricePerLiter==null?'정보 없음':Number(item.pricePerLiter).toLocaleString('ko-KR'),item.stockReported==='Y'?'Y (신고)':item.stockReported==='N'?'N (신고)':'미확인',ureaDate(item.reportedDate)+(item.isStale?' · 오래됨':''),(item.address||'')+(item.phone?' / '+item.phone:'')];
+  for(const v of vals){let td=document.createElement('td');td.textContent=v;row.append(td)}
+  body.append(row)
+ }
+ table.append(body);output.append(table);
+ let stamp=ureaCollectedAt&&!isNaN(Date.parse(ureaCollectedAt))?new Date(ureaCollectedAt).toLocaleString('ko-KR'):'기준시각 미확인';
+ note.textContent='저장된 오피넷 요소수 '+shown.length+'곳 표시 / 선택 지역 '+all.length+'곳 · 수집 '+stamp+' · 방문 전 재고·가격 확인';
+}
+q('#oilUreaStockOnly').onchange=paintUrea;
+q('#oilUreaArea').onchange=paintUrea;
+q('#oilUreaFetch').onclick=async()=>{
+ const note=q('#oilUreaStatus');note.textContent='서버에 저장된 요소수 자료 확인 중…';
+ try{
+  const r=await fetch('./data/daily-prices.json',{cache:'no-store'});
+  if(!r.ok)throw Error('요소수 저장 파일에 접근할 수 없습니다.');
+  const snapshot=await r.json();const entry=snapshot.urea;
+  if(!Array.isArray(entry?.items)||!entry.items.length)throw Error('오늘 수집에 성공한 요소수 자료가 아직 없습니다.');
+  ureaRows=entry.items.map(x=>({...x,areaCode:String(x.areaCode||'')||null}));
+  // The official endpoint returns no area code for nationwide queries.
+  // Resolve province by the stored station address without sending location or API requests.
+  const matches={'서울':'01','경기':'02','강원':'03','충북':'04','충남':'05','전북':'06','전남':'07','경북':'08','경남':'09','부산':'10','제주':'11','대구':'14','인천':'15','대전':'17','울산':'18','세종':'19','광주':'20'};
+  const full={'서울특별시':'01','경기도':'02','강원특별자치도':'03','강원도':'03','충청북도':'04','충청남도':'05','전북특별자치도':'06','전라북도':'06','전라남도':'07','경상북도':'08','경상남도':'09','부산광역시':'10','제주특별자치도':'11','대구광역시':'14','인천광역시':'15','대전광역시':'17','울산광역시':'18','세종특별자치시':'19','광주광역시':'20'};
+  ureaRows=ureaRows.map(x=>({...x,areaCode:x.areaCode||full[String(x.address||'').split(/\s+/)[0]]||matches[String(x.address||'').split(/\s+/)[0]]||''}));
+  ureaCollectedAt=entry.collectedAt;
+  paintUrea();
+ }catch(e){
+  note.textContent='저장된 요소수 정보를 아직 제공할 수 없습니다. '+e.message+' 오피넷 공식 사이트에서 직접 확인할 수 있습니다.';
+  const output=q('#oilUreaResults');output.replaceChildren();
+  const a=document.createElement('a');a.href='https://www.opinet.co.kr/searUreaSelect.do';a.target='_blank';a.rel='noopener noreferrer';a.textContent='오피넷 공식 요소수 판매 주유소 확인';output.append(a);
+ }
+};
 const province=q('#oilProvince'),district=q('#oilDistrict'),areaStatus=q('#oilAreaStatus');
 const topArea=q('#oilTopArea');
 q('#oilLoadAreas').onclick=async()=>{areaStatus.textContent='오피넷 시·도 조회 중…';province.disabled=true;district.disabled=true;province.replaceChildren(new Option('선택하세요',''));district.replaceChildren(new Option('시·도를 먼저 선택',''));try{const j=await api('/api/areas');for(const el of [province,topArea,q('#oilSidoAvgArea'),q('#oilUreaArea')]){while(el.options.length>1)el.remove(1)}for(const x of j.items||[]){province.add(new Option(x.name,x.code));topArea.add(new Option(x.name,x.code));q('#oilSidoAvgArea').add(new Option(x.name,x.code));q('#oilUreaArea').add(new Option(x.name,x.code))}province.disabled=false;areaStatus.textContent='시·도 '+(j.items||[]).length+'개 조회 완료'}catch(e){areaStatus.textContent='지역코드 조회 실패: '+e.message}};
