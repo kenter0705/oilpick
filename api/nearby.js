@@ -126,11 +126,11 @@ const MOBILE_AREAS=[['01','서울'],['02','경기'],['03','강원'],['04','충�
 function ensureManualArea(){
  const bar=q('.oil-nearby-toolbar');if(!bar||q('#oilMobileArea'))return;
  const section=document.createElement('div');section.className='oil-manual-area';
- const label=document.createElement('label');label.textContent='GPS가 안 될 때 ';
+ const label=document.createElement('label');label.textContent='GPS 없이 지역 선택';
  const select=document.createElement('select');select.id='oilMobileArea';select.setAttribute('aria-label','검색 시도');
  select.add(new Option('지역 선택',''));for(const [id,name] of MOBILE_AREAS)select.add(new Option(name,id));
  label.append(select);const btn=document.createElement('button');btn.type='button';btn.id='oilMobileAreaSearch';btn.className='iconbtn';btn.textContent='지역 최저가 검색';section.append(label,btn);bar.after(section);btn.onclick=searchArea;
- const st=document.createElement('style');st.textContent='.oil-manual-area{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}.oil-manual-area label{display:flex;gap:7px;align-items:center;font-size:12px;color:#627565}.oil-manual-area select{min-height:40px;border:1px solid #dae8df;border-radius:9px;background:white;padding:6px 12px}.oil-nearby-card a.iconbtn{display:inline-block;margin-top:7px}@media(max-width:740px){.oil-manual-area{display:grid;grid-template-columns:1fr}.oil-manual-area label,.oil-manual-area select,.oil-manual-area button{width:100%;min-height:44px}.oil-nearby-card a.iconbtn{min-height:42px;padding:9px 12px}}';document.head.append(st)
+
 }
 async function searchArea(){
  const code=q('#oilMobileArea')?.value;if(!code){status('검색할 지역을 선택하세요.');return}
