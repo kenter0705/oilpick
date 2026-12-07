@@ -5,7 +5,7 @@ const state={period:'daily',fuel:0,barFuel:0,chart:'line',start:'',end:'',tab:5}
 let data=null,loading=null;
 const fmt=n=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2,minimumFractionDigits:2});
 const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-async function getData(){if(data)return data;if(!loading)loading=fetch(URL).then(r=>{if(!r.ok)throw Error('CSV 통계 데이터를 불러오지 못했습니다.');return r.json()}).then(j=>(data=j));return loading}
+async function getData(){if(data)return data;if(!loading)loading=fetch(URL).then(r=>{if(!r.ok)throw Error('CSV 통계 데이터를 불러오지 못했습니다.');return r.json()}).then(j=>{for(const key of ['daily','weekly'])j[key]=(j[key]||[]).map(row=>[row[0].length===5?'2026-'+row[0]:row[0],...row.slice(1)]);return data=j});return loading}
 function lineSVG(rows,fuel){
  const vals=rows.map(r=>r[fuel+1]).filter(Number.isFinite);if(!vals.length)return '<p>선택한 기간에 유효한 가격이 없습니다.</p>';
  const lo=Math.floor((Math.min(...vals)-3)/10)*10,hi=Math.ceil((Math.max(...vals)+3)/10)*10,range=Math.max(hi-lo,1),W=900,H=300,L=72,R=24,T=24,B=42;
