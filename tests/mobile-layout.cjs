@@ -11,6 +11,9 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
   await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:25000});
   await page.waitForSelector('#menu .oil-mobile-nav',{timeout:15000});
   await page.screenshot({path:'mobile-test-results/home-'+width+'.png',fullPage:false});
+  const vehicleHidden=await page.locator('.oil-car-controls').evaluate(el=>el.hidden&&getComputedStyle(el).display==='none');
+  if(!vehicleHidden){errors++;console.error('FAIL vehicle controls visible on home',width)}
+
   const state=await page.evaluate(()=>{
    const nav=[...document.querySelectorAll('#menu .oil-mobile-nav')].filter(el=>getComputedStyle(el).display!=='none');
    const rects=nav.map(el=>el.getBoundingClientRect());
@@ -35,6 +38,14 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
   }));
   if(regionState.docOverflow>1){errors++;console.error('FAIL region overflow',width,JSON.stringify(regionState))}
   await page.locator('#menu [data-tab="1"].oil-mobile-nav').click();
+  const nearbyVehicleHidden=await page.locator('.oil-car-controls').evaluate(el=>el.hidden&&getComputedStyle(el).display==='none');
+  if(!nearbyVehicleHidden){errors++;console.error('FAIL vehicle controls visible on nearby',width)}
+  await page.locator('#menu .oil-mobile-more-button').click();
+  await page.locator('#oilMobileExtra [data-tab="4"]').click();
+  const routeVehicleVisible=await page.locator('.oil-car-controls').evaluate(el=>!el.hidden&&getComputedStyle(el).display!=='none');
+  if(!routeVehicleVisible){errors++;console.error('FAIL route vehicle controls hidden',width)}
+  await page.locator('#menu [data-tab="1"].oil-mobile-nav').click();
+
   await page.screenshot({path:'mobile-test-results/nearby-'+width+'.png',fullPage:false});
   const inputBox=await page.evaluate(()=>{
    const btn=document.querySelector('#oilNearbyGps');
