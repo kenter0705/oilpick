@@ -220,21 +220,33 @@ root.querySelectorAll('[data-desktop]').forEach(btn=>btn.onclick=()=>{const act=
 }
 async function request(path){const controller=new AbortController(),id=setTimeout(()=>controller.abort(),14000);try{const response=await fetch(ENDPOINT+path,{signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'오피넷 데이터 요청 실패');return data}finally{clearTimeout(id)}}
 async function load(userTriggered=false){const root=getRoot();if(!root||window.innerWidth<1000)return;const token=++state.request;state.loading=true;state.error='';render();
-const area=state.area,params=new URLSearchParams({fuel:state.fuel,cnt:'20'});if(area)params.set('area',area);
-const [avg,low]=await Promise.allSettled([request('/api/prices/average'),request('/api/prices/lowest?'+params)]);
+let snapshot;
+try{
+ const response=await fetch('./data/daily-prices.json',{cache:'no-store'});
+ if(!response.ok)throw Error('저장된 가격 자료 접근 실패');
+ snapshot=await response.json();
+}catch(e){snapshot=null}
 if(token!==state.request)return;
-if(avg.status==='fulfilled'&&Array.isArray(avg.value.items)&&avg.value.items.length){
- state.averages=avg.value.items;recordSnapshot(avg.value.items);state.averageSource='api';state.averageDate=new Date(avg.value.fetchedAt||Date.now()).toLocaleString('ko-KR');state.averageError='';
+const averages=snapshot?.averages;
+if(Array.isArray(averages?.items)&&averages.items.length){
+ state.averages=averages.items;recordSnapshot(averages.items);state.averageSource='api';state.averageDate=new Date(averages.collectedAt).toLocaleString('ko-KR')+' · 서버 저장 가격';state.averageError='';
 }else{
- state.averageError='실시간 평균가 조회 실패';
+ state.averageError='저장된 평균 가격 데이터 없음';
  if(state.chart?.daily?.length){
   const last=state.chart.daily.at(-1);
   state.averages=FUELS.slice(0,4).map((f,i)=>({fuelCode:f[2],fuelName:f[1],price:Number(last[i+1]),difference:null}));
   state.averageSource='csv';state.averageDate='2026-12-06';
  }else{state.averages=[];state.averageSource='error'}
 }
-
-if(low.status==='fulfilled'){state.stations=Array.isArray(low.value.items)?low.value.items:[];state.stamp=new Date(low.value.fetchedAt||Date.now()).toLocaleString('ko-KR')}else{state.stations=[];state.error=(low.reason?.message||'실제 주유소 조회에 실패했습니다.')}
+const area=state.area;
+const lowest=area?null:snapshot?.lowest?.[state.fuel];
+if(Array.isArray(lowest?.items)&&lowest.items.length){
+ state.stations=lowest.items;state.stamp=new Date(lowest.collectedAt).toLocaleString('ko-KR')+' · 서버 저장 가격';
+ state.error='';
+}else{
+ state.stations=[];
+ state.error=area?'선택 지역의 저장 가격이 아직 없습니다. 전국 기준으로 조회할 수 있습니다.':'해당 유종의 서버 저장 가격 자료가 아직 없습니다.';
+}
 state.loading=false;render();
 }
 
