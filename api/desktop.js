@@ -82,7 +82,7 @@ function rebuildPriceHistory(){
 }
 restoreSnapshots();
 function chart(){
- const data=state.chart?.[state.period]||[];
+ const data=state.chart?.[state.period==='yearly'?'monthly':state.period]||[];
  const key=FUELS.findIndex(f=>f[0]===state.fuel);
  if(key>=4)return '<div class="oil-dash-empty">LPG 가격의 날짜별 이력은 현재 업로드 CSV에 없습니다.</div>';
  if(!data.length)return '<div class="oil-dash-empty">'+(state.chartError?'가격동향 자료 불러오기 실패: '+escape(state.chartError):'가격동향 자료를 불러오는 중…')+'</div>';
@@ -96,6 +96,23 @@ function chart(){
   const byDate=new Map(data.filter(row=>row[0].startsWith(month+'-')).map(row=>[Number(row[0].slice(8)),row]));
   rows=Array.from({length:days},(_,i)=>byDate.get(i+1)||null);
   labels=rows.map((_,i)=>String(i+1));description=month+' · 1일~'+days+'일';
+ }else if(state.period==='yearly'){
+  // Arithmetic mean of available monthly values, NOT an official annual/day-weighted average.
+  const grouped=new Map();
+  for(const row of data){
+   if(!/^\d{4}-\d{2}$/.test(row[0]))continue;
+   const year=row[0].slice(0,4);
+   const value=Number(row[key+1]);
+   if(!Number.isFinite(value)||value<=0)continue;
+   if(!grouped.has(year))grouped.set(year,[]);
+   grouped.get(year).push(value);
+  }
+  const years=[...grouped.keys()].sort();
+  rows=years.map(year=>[year,...Array.from({length:4},(_,i)=>{
+   const entries=data.filter(r=>r[0].startsWith(year+'-')).map(r=>Number(r[i+1])).filter(n=>Number.isFinite(n)&&n>0);
+   return entries.length?entries.reduce((a,b)=>a+b,0)/entries.length:null;
+  })]);
+  labels=years.map(y=>y+'년');description='년도별 월간 가격 산술평균 비교';
  }else if(state.period==='monthly'){
   // Show the chosen full calendar year, with all 12 month labels.
   const lastYear=data.filter(row=>/^\d{4}-\d{2}$/.test(row[0])).at(-1)?.[0].slice(0,4)||String(new Date().getFullYear());
@@ -124,7 +141,9 @@ function chart(){
  // Missing dates deliberately break the path: no falsely interpolated prices.
  let path='',active=false;
  observed.forEach(point=>{if(!point){active=false;return}path+=(active?'L':'M')+x(point.i).toFixed(2)+' '+y(point.price).toFixed(2)+' ';active=true});
- const dots=observed.filter(Boolean).map(point=>'<circle cx="'+x(point.i).toFixed(2)+'" cy="'+y(point.price).toFixed(2)+'" r="3.4" fill="#fff" stroke="#248465" stroke-width="1.6"><title>'+escape(point.date+' · '+fmt(point.price)+'원/L')+'</title></circle>').join('');
+ const dots=observed.filter(Boolean).map(point=>{const suffix=state.period==='yearly'?' · '+data.filter(r=>r[0].startsWith(point.date+'-')&&Number.isFinite(Number(r[key+1]))).length+'/12개월 자료':'';
+ return '<circle cx="'+x(point.i).toFixed(2)+'" cy="'+y(point.price).toFixed(2)+'" r="3.4" fill="#fff" stroke="#248465" stroke-width="1.6"><title>'+escape(point.date+' · '+fmt(point.price)+'원/L'+suffix)+'</title></circle>';
+}).join('');
  return base+grid+'<path d="'+path.trim()+'" stroke="#248465" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'+dots+axisLabels+axisTitle+'</svg>';
 }
 
@@ -172,7 +191,7 @@ function highwayQuickPanel(){
 function render(){const root=getRoot();if(!root)return;
 const opts=(arr,val)=>arr.map(([v,title])=>'<option value="'+escape(v)+'"'+(v===val?' selected':'')+'>'+escape(title)+'</option>').join('');
 root.innerHTML='<div class="oil-dash-head"><div><h1>전국 주유정보 스마트 대시보드</h1><p>오피넷 공식 유가 정보 · '+(state.stamp?escape(state.stamp)+' 조회':'최신 데이터 조회')+'</p></div><div class="oil-dash-controls"><select id="oilDesktopArea" aria-label="최저가 검색 지역">'+opts(AREAS,state.area)+'</select><select id="oilDesktopFuel" aria-label="비교 유종">'+opts(FUELS.map(f=>f.slice(0,2)),state.fuel)+'</select>'+button('새로고침','refresh')+'</div></div>'+
-cards()+'<section class="oil-dash-card oil-dash-chart-feature"><div class="oil-dash-title"><h3>주유 가격 변동 추이 · '+escape(fuelInfo()[1])+'</h3><div class="oil-dash-periods">'+[['daily','일간'],['weekly','주간'],['monthly','월간']].map(([p,label])=>'<button type="button" data-oil-period="'+p+'" class="'+(state.period===p?'active':'')+'">'+label+'</button>').join('')+'</div>'+(state.period==='daily'?'<label class="oil-month-picker">조회 월 <input id="oilDailyMonth" type="month" value="'+escape(state.selectedMonth||state.chart?.daily?.at(-1)?.[0]?.slice(0,7)||'2026-12')+'" aria-label="일간 그래프 조회 연월"></label>':state.period==='monthly'?'<label class="oil-month-picker">조회 연도 <select id="oilMonthlyYear" aria-label="월간 그래프 조회 연도">'+[...new Set((state.chart?.monthly||[]).map(r=>r[0].slice(0,4)))].sort().reverse().map(y=>'<option value="'+escape(y)+'"'+(y===(state.selectedYear||state.chart?.monthly?.at(-1)?.[0]?.slice(0,4))?' selected':'')+'>'+escape(y)+'년</option>').join('')+'</select></label>':'')+button('상세 그래프','trends','oil-dash-link')+'</div>'+chart()+'<p class="oil-dash-note">과거 CSV + 이후 오피넷 평균가격 API 날짜별 수집자료 연결 · 매일 정기 수집(오전 9:30 KST, 실행 성공 시) · 브라우저 방문 시 수신값도 임시 저장. 주간·월간 추가분은 마지막 관측값이지 공식 평균은 아닙니다.</p></section><section class="oil-dash-card oil-refinery-chart-card"><div class="oil-dash-title"><div><h3>정유사별 월간 판매가격 추이</h3><div class="oil-dash-note">SK에너지 · GS칼텍스 · HD현대오일뱅크 · S-OIL</div></div><div class="oil-dash-periods">'+[12,24,36].map(n=>'<button type="button" data-refinery-months="'+n+'" class="'+(state.refineryMonths===n?'active':'')+'">'+n+'개월</button>').join('')+'</div></div>'+refineryChart()+'<p class="oil-dash-note">자료: 오피넷 정유사 월간판매가격 회사별 CSV · 최신 2026년 10월 · 주유소 소비자 판매가격과 서로 다른 지표입니다.</p></section><div class="oil-dash-main"><section class="oil-dash-card"><div class="oil-dash-title"><h3>'+escape(AREAS.find(a=>a[0]===state.area)?.[1]||'전국')+' 주유소 최저가 TOP 8</h3>'+button('최대 20곳 더 보기','nearby','oil-dash-link')+'</div><div class="tablewrap"><table class="oil-dash-table"><thead><tr><th>순위</th><th>주유소</th><th>원/L</th><th>지도</th></tr></thead><tbody>'+rows()+'</tbody></table></div><p class="oil-dash-note">실제 오피넷 최저가 API 조회 결과 중 상위 8개입니다. 반경 검색은 ‘내 주변’ 메뉴에서 수행합니다.</p></section>'+
+cards()+'<section class="oil-dash-card oil-dash-chart-feature"><div class="oil-dash-title"><h3>주유 가격 변동 추이 · '+escape(fuelInfo()[1])+'</h3><div class="oil-dash-periods">'+[['yearly','년도별'],['monthly','월간'],['weekly','주간'],['daily','일간']].map(([p,label])=>'<button type="button" data-oil-period="'+p+'" class="'+(state.period===p?'active':'')+'">'+label+'</button>').join('')+'</div>'+(state.period==='daily'?'<label class="oil-month-picker">조회 월 <input id="oilDailyMonth" type="month" value="'+escape(state.selectedMonth||state.chart?.daily?.at(-1)?.[0]?.slice(0,7)||'2026-12')+'" aria-label="일간 그래프 조회 연월"></label>':state.period==='monthly'?'<label class="oil-month-picker">조회 연도 <select id="oilMonthlyYear" aria-label="월간 그래프 조회 연도">'+[...new Set((state.chart?.monthly||[]).map(r=>r[0].slice(0,4)))].sort().reverse().map(y=>'<option value="'+escape(y)+'"'+(y===(state.selectedYear||state.chart?.monthly?.at(-1)?.[0]?.slice(0,4))?' selected':'')+'>'+escape(y)+'년</option>').join('')+'</select></label>':'')+button('상세 그래프','trends','oil-dash-link')+'</div>'+chart()+'<p class="oil-dash-note">년도별은 해당 연도 수록 월들의 단순 산술평균으로, 12개월 미만이면 부분연도입니다. 과거 CSV와 이후 오피넷 API 수집자료를 이어 표시하며 주간·월간 추가 관측값은 공식 기간 평균이 아닙니다.</p></section><section class="oil-dash-card oil-refinery-chart-card"><div class="oil-dash-title"><div><h3>정유사별 월간 판매가격 추이</h3><div class="oil-dash-note">SK에너지 · GS칼텍스 · HD현대오일뱅크 · S-OIL</div></div><div class="oil-dash-periods">'+[12,24,36].map(n=>'<button type="button" data-refinery-months="'+n+'" class="'+(state.refineryMonths===n?'active':'')+'">'+n+'개월</button>').join('')+'</div></div>'+refineryChart()+'<p class="oil-dash-note">자료: 오피넷 정유사 월간판매가격 회사별 CSV · 최신 2026년 10월 · 주유소 소비자 판매가격과 서로 다른 지표입니다.</p></section><div class="oil-dash-main"><section class="oil-dash-card"><div class="oil-dash-title"><h3>'+escape(AREAS.find(a=>a[0]===state.area)?.[1]||'전국')+' 주유소 최저가 TOP 8</h3>'+button('최대 20곳 더 보기','nearby','oil-dash-link')+'</div><div class="tablewrap"><table class="oil-dash-table"><thead><tr><th>순위</th><th>주유소</th><th>원/L</th><th>지도</th></tr></thead><tbody>'+rows()+'</tbody></table></div><p class="oil-dash-note">실제 오피넷 최저가 API 조회 결과 중 상위 8개입니다. 반경 검색은 ‘내 주변’ 메뉴에서 수행합니다.</p></section>'+
 '<section class="oil-dash-card"><div class="oil-dash-title"><h3>주유비 비교·절감 분석</h3></div>'+savings()+'<div class="oil-dash-action">'+button('GPS 주변 주유소 검색','nearby')+button('고속도로 주유소','highway')+'</div><p class="oil-dash-note">주유소별 위치·길찾기는 지도 열기 버튼을 통해 카카오맵에서 확인합니다. 지도 API 키가 필요하지 않습니다.</p><p class="oil-dash-note">주유소 정보는 유가 신고 시점의 값이며 실제 현장 가격과 다를 수 있습니다.</p>'+highwayQuickPanel()+'</section></div>'+
 '<div class="oil-dash-bottom"><section class="oil-dash-card"><div class="oil-dash-title"><h3>전국 유종별 평균가격</h3>'+button('상세 가격동향','trends','oil-dash-link')+'</div><div class="oil-dash-mini-averages">'+FUELS.filter(f=>f[0]!=='lpg').map(f=>'<div><span>'+escape(f[1])+'</span><strong>'+fmt(averageValue(f[0]))+'원/L</strong></div>').join('')+'</div><p class="oil-dash-note">오피넷 평균가격 API 기준</p></section><section class="oil-dash-card"><div class="oil-dash-title"><h3>서비스 바로가기</h3></div><div class="oil-dash-action" style="flex-direction:column">'+button('실시간 가격 비교','live')+button('고속도로 상·하행 정보','highway')+button('공급사별 막대그래프','brands')+'</div><p class="oil-dash-note">고속도로 방향별 휴게소 데이터는 아직 공식 연동 전입니다.</p></section></div>'+
 (state.loading?'<div class="oil-dash-note">실제 오피넷 데이터를 불러오는 중입니다…</div>':'');
