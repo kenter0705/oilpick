@@ -144,7 +144,7 @@ try{
  if(u.pathname==='/api/stations/urea'){
  const area=(u.searchParams.get('area')||'').trim();
  if(area&&!/^[0-9]{2}$/.test(area))return reply({error:'INVALID_AREA',message:'요소수 조회 지역코드는 시·도 2자리만 허용합니다.'},400,headersOrigin);
- const ureaUrl=new URL('https://www.opinet.co.kr/api/ureaPrice.do');ureaUrl.searchParams.set('out','xml');ureaUrl.searchParams.set('code',env.OPINET_API_KEY);if(area)ureaUrl.searchParams.set('area',area);
+ const ureaUrl=new URL('https://www.opinet.co.kr/api/ureaPrice.do');ureaUrl.searchParams.set('out','xml');ureaUrl.searchParams.set('certkey',env.OPINET_API_KEY);ureaUrl.searchParams.set('_t',String(Date.now()));if(area)ureaUrl.searchParams.set('area',area);
  const upstream=await fetch(ureaUrl.toString(),{headers:{Accept:'application/xml'}});if(!upstream.ok)throw new Error('UPSTREAM_HTTP_'+upstream.status);
  const body=await upstream.text();let j;
  if(body.trimStart().startsWith('<'))j=parseOpinetXml(body);else{try{j=JSON.parse(body)}catch{throw new Error('UPSTREAM_INVALID_FORMAT')}}
