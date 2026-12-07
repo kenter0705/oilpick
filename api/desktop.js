@@ -132,7 +132,7 @@ state.loading=false;render();
 
 async function loadSharedHistory(){
  try{
-  const response=await fetch('./data/oil-price-api-history.json',{cache:'no-store'});
+  const response=await fetch('https://raw.githubusercontent.com/kenter0705/oilpick/main/data/oil-price-api-history.json',{cache:'no-store'});
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
   if(!Array.isArray(data.rows))throw Error('API archive format error');
