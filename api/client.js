@@ -47,6 +47,56 @@ panel.innerHTML=`
 </details>`;
 const liveStyle=document.createElement('style');
 liveStyle.textContent=`.oil-live-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px}.oil-live-head h3{margin:0 0 3px;font-size:18px}.oil-live-head p{margin:0}.oil-live-tabs{display:flex;border-bottom:1px solid #e3ebe5;gap:18px;overflow-x:auto}.oil-live-tab{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 3px;font-size:13px;font-weight:700;color:#718075;white-space:nowrap}.oil-live-tab.active{color:#216c50;border-color:#216c50}.oil-live-pane{padding:18px 0 4px}.oil-live-pane[hidden]{display:none!important}.oil-live-filter{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:0 0 12px}.oil-live-filter>label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#63776a;min-width:115px}.oil-live-filter select,.oil-live-filter input[type=url]{border:1px solid #dce6df;border-radius:9px;background:#fff;padding:9px 11px;min-height:40px}.oil-live-filter button{min-height:40px;white-space:nowrap;padding:8px 15px}.oil-live-filter .oil-inline-check{flex-direction:row;align-items:center;min-width:auto;padding:8px}.oil-live-status{font-size:12px;color:#728178;margin:9px 0}.oil-live-section{padding:5px 0 17px;margin-bottom:10px;border-bottom:1px solid #eef2ef}.oil-live-line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.oil-live-line strong{font-size:14px}.oil-live-advanced,.oil-live-settings{border-top:1px solid #e8eee9;padding:12px 0 2px;margin-top:12px}.oil-live-advanced summary,.oil-live-settings summary{cursor:pointer;color:#64786b;font-size:12px;font-weight:650}.oil-live-advanced[open] summary,.oil-live-settings[open] summary{margin-bottom:13px}.oil-live-settings .oil-live-filter{margin-top:12px}.oil-live-settings input.search{flex:1;min-width:210px}.oil-live-pane table{font-size:12px}.oil-live-pane td,.oil-live-pane th{padding:9px 11px}@media(max-width:600px){.oil-live-tabs{gap:12px}.oil-live-filter>label{flex:1;min-width:120px}.oil-live-filter button{flex:1}}`;
+
+liveStyle.textContent+=`
+/* Responsive live-price interface */
+.oil-live-head,.oil-live-pane,.oil-live-section{min-width:0}
+.oil-live-tabs{scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.oil-live-tabs button{min-height:44px;flex-shrink:0}
+.oil-live-filter>label{flex:1 1 150px;min-width:0}
+.oil-live-filter select{width:100%;max-width:100%}
+.oil-live-pane .tablewrap{max-width:100%;max-height:360px;overflow:auto;-webkit-overflow-scrolling:touch}
+.oil-live-pane table{min-width:540px}
+.oil-live-pane th{position:sticky;top:0;z-index:1;background:#f1f7f2}
+.oil-live-filter .primary,.oil-live-filter .iconbtn{border-radius:9px}
+.oil-live-head .tag{white-space:nowrap}
+@media(min-width:1100px){
+ .oil-live-pane{padding-top:14px}
+ .oil-live-filter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:12px}
+ .oil-live-filter>label{min-width:0}
+ .oil-live-filter button{width:auto}
+ .oil-live-section{padding-bottom:14px}
+}
+@media(min-width:741px) and (max-width:1099px){
+ .oil-live-filter{display:flex;gap:9px}
+ .oil-live-filter>label{flex:1 1 160px}
+}
+@media(max-width:740px){
+ .oil-live-head{align-items:flex-start;gap:8px;padding-bottom:10px}
+ .oil-live-head h3{font-size:16px}
+ .oil-live-head p{font-size:11px}
+ .oil-live-head .tag{font-size:10px;margin-top:3px}
+ .oil-live-tabs{gap:10px;white-space:nowrap;overflow-x:auto}
+ .oil-live-tab{min-height:44px;font-size:12px}
+ .oil-live-pane{padding:12px 0 2px}
+ .oil-live-filter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .oil-live-filter>label{min-width:0;width:100%;flex:none}
+ .oil-live-filter select{font-size:16px;min-height:44px;padding:8px}
+ .oil-live-filter .primary,.oil-live-filter .iconbtn{min-height:44px;grid-column:1/-1;width:100%;font-size:13px}
+ .oil-live-filter .oil-inline-check{grid-column:1/-1}
+ .oil-live-line{flex-wrap:wrap}
+ .oil-live-line button{min-height:42px}
+ .oil-live-pane table{min-width:520px;font-size:12px}
+ .oil-live-settings input.search{min-width:0}
+ .oil-live-status{line-height:1.5}
+}
+@media(max-width:390px){
+ .oil-live-tabs{gap:7px}
+ .oil-live-tab{font-size:11px}
+ .oil-live-filter{gap:7px}
+ .oil-live-pane table{min-width:480px}
+}
+`;
 document.head.append(liveStyle);
 const target=document.getElementById('view');if(!target)return;
 target.before(panel);
