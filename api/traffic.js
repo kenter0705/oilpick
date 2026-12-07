@@ -14,8 +14,7 @@ function directionMatches(v,want){
 }
 function classify(label){
  const v=String(label||'').trim();
- if(['정체','지체','원활','서행'].includes(v))return v;
- return '';
+ return ({'1':'원활','2':'서행','3':'정체'})[v]||(['정체','지체','원활','서행'].includes(v)?v:'');
 }
 function render(items,info){
  const host=$('oilTrafficContent');if(!host)return;
