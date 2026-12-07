@@ -27,6 +27,7 @@ date,kind,fuel,station_id,price
 2026-12-08,lowest,gasoline,A0001901,1781
 2026-12-08,lowest,gasoline,A0007070,1781
 2026-12-08,lowest,gasoline,A0008421,1781
+2026-12-08,lowest,gasoline,A0008431,1781
 2026-12-08,lowest,gasoline,A0008438,1781
 2026-12-08,lowest,gasoline,A0012711,1745
 2026-12-08,lowest,gasoline,A0012712,1745
@@ -51,6 +52,7 @@ date,kind,fuel,station_id,price
 2026-12-08,lowest,kerosene,A0006761,1430
 2026-12-08,lowest,kerosene,A0008278,1430
 2026-12-08,lowest,kerosene,A0010407,1440
+2026-12-08,lowest,kerosene,A0010529,1440
 2026-12-08,lowest,kerosene,A0011017,1440
 2026-12-08,lowest,kerosene,A0011505,1420
 2026-12-08,lowest,kerosene,A0015360,1420
