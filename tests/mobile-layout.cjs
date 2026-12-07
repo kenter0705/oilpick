@@ -56,6 +56,13 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
 
   await page.locator('#menu [data-tab="3"].oil-mobile-nav').click();
   await page.waitForSelector('#oilHighwayList .oil-highway-stop',{timeout:15000});
+  const trafficPanel=await page.evaluate(()=>{
+    const panel=document.querySelector('.oil-traffic-panel'),status=document.getElementById('oilTrafficContent'),refresh=document.getElementById('oilTrafficRefresh');
+    const box=panel?.getBoundingClientRect();
+    return {panel:!!panel,refresh:!!refresh,status:!!status,width:box?.width,right:box?.right,documentOverflow:document.documentElement.scrollWidth-innerWidth};
+  });
+  if(!trafficPanel.panel||!trafficPanel.refresh||!trafficPanel.status||trafficPanel.right>width+1||trafficPanel.documentOverflow>1){errors++;console.error('FAIL highway congestion panel',width,JSON.stringify(trafficPanel))}
+
   const highway=await page.evaluate(()=>{
     const select=document.getElementById('oilHighwayPriceFuel');
     const item=document.querySelector('#oilHighwayList .oil-highway-stop');
