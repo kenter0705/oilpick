@@ -6,6 +6,10 @@ const AREAS=[['','전국'],['01','서울'],['02','경기'],['03','강원'],['04'
 const fmt=n=>n==null||!Number.isFinite(+n)?'—':Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2});
 const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',selectedMonth:'',selectedYear:'',request:0,averageSource:'loading',averageDate:'',averageError:'',refinery:null,refineryError:'',refineryMonths:12,refinerySelected:[0,1,2,3],detourKm:0};
 const getRoot=()=>document.getElementById('oilDesktopDashboard');
+const PRICE_BACKUP_KEY='oilpick-daily-last-good-v1';
+const dateOnly=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?new Date(t).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'기준일 미확인'};
+const priceDate=v=>'<small style="display:block;font-size:11px;font-weight:400;color:#718176">기준 '+escape(dateOnly(v))+'</small>';
+let stationCollectedAt='',averageCollectedAt='';
 const escape=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const fuelInfo=()=>FUELS.find(row=>row[0]===state.fuel)||FUELS[0];
 function avgFor(key){
@@ -19,7 +23,7 @@ function button(label,data,cls=''){return '<button type="button" data-desktop="'
 function metric(label,value,meta){return '<div class="oil-dash-card"><div class="kicker">'+escape(label)+'</div><div class="metric">'+value+'</div><div class="meta">'+escape(meta)+'</div></div>'}
 function changeFor(key){const v=avgFor(key);return v?.difference==null?'전일 대비 정보 없음':'전일 대비 '+(Number(v.difference)>0?'+':'')+fmt(v.difference)+'원'}
 function cards(){
- const fuels=FUELS.map(f=>metric('전국 '+f[1]+' 평균',fmt(averageValue(f[0]))+'<small> 원/L</small>',state.averageSource==='csv'?'2026-12-06 CSV · 실시간 아님':changeFor(f[0])));
+ const fuels=FUELS.map(f=>metric('전국 '+f[1]+' 평균',fmt(averageValue(f[0]))+'<small> 원/L</small>',(state.averageSource==='csv'?'2026-12-06 CSV · 실시간 아님':changeFor(f[0]))+' · 기준 '+dateOnly(averageCollectedAt)));
  return '<section class="oil-dash-metrics oil-dash-fuel-metrics">'+fuels.join('')+'</section><p class="oil-dash-average-source" role="status">평균가격 자료: '+escape(dateLabel())+(state.averageError?' · '+escape(state.averageError):'')+'</p>';
 }
 function rows(){if(!state.stations.length)return '<tr><td colspan="4" class="oil-dash-empty">'+(state.error?escape(state.error):'선택 지역의 주유소 조회 결과가 없습니다.')+'</td></tr>';
@@ -242,11 +246,16 @@ try{
  const response=await fetch('./data/daily-prices.json',{cache:'no-store'});
  if(!response.ok)throw Error('저장된 가격 자료 접근 실패');
  snapshot=await response.json();
-}catch(e){snapshot=null}
+ if(snapshot?.averages?.items?.length||Object.values(snapshot?.lowest||{}).some(x=>x?.items?.length)){
+  try{localStorage.setItem(PRICE_BACKUP_KEY,JSON.stringify(snapshot))}catch{}
+ }
+}catch(e){
+ try{snapshot=JSON.parse(localStorage.getItem(PRICE_BACKUP_KEY)||'null')}catch{snapshot=null}
+}
 if(token!==state.request)return;
 const averages=snapshot?.averages;
 if(Array.isArray(averages?.items)&&averages.items.length){
- state.averages=averages.items;recordSnapshot(averages.items);state.averageSource='api';state.averageDate=new Date(averages.collectedAt).toLocaleString('ko-KR')+' · 서버 저장 가격';state.averageError='';
+ state.averages=averages.items;averageCollectedAt=averages.collectedAt||'';recordSnapshot(averages.items);state.averageSource='api';state.averageDate=new Date(averages.collectedAt).toLocaleString('ko-KR')+' · 서버 저장 가격';state.averageError='';
 }else{
  state.averageError='저장된 평균 가격 데이터 없음';
  if(state.chart?.daily?.length){
@@ -258,7 +267,7 @@ if(Array.isArray(averages?.items)&&averages.items.length){
 const area=state.area;
 const lowest=area?null:snapshot?.lowest?.[state.fuel];
 if(Array.isArray(lowest?.items)&&lowest.items.length){
- state.stations=lowest.items;state.stamp=new Date(lowest.collectedAt).toLocaleString('ko-KR')+' · 서버 저장 가격';
+ state.stations=lowest.items;stationCollectedAt=lowest.collectedAt||'';state.stamp=new Date(lowest.collectedAt).toLocaleString('ko-KR')+' · 서버 저장 가격';
  state.error='';
 }else{
  state.stations=[];
