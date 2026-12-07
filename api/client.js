@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const key='oilpick-public-api-url';
 const panel=document.createElement('section');
-panel.className='panel';
+panel.className='panel oil-live-container';
 panel.style.marginTop='12px';
 
 panel.innerHTML=`
