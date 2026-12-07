@@ -18,9 +18,9 @@ CSV_FIELDS = ("date", "kind", "fuel", "station_id", "price")
 FUEL_CODES = ("gasoline", "diesel", "premium", "kerosene", "lpg")
 MAX_STATIONS = 20
 # Daily allocation: 1 national average + 5 nationwide fuel TOP20
-# + 17 provinces × 2 common fuels = 40 attempts maximum.
-# The gateway's 50/day hard limit leaves ten calls for explicit live requests.
-MAX_OPINET_CALLS = 40
+# + 17 provinces × 2 common fuels + 1 national urea listing = 41 attempts maximum.
+# The gateway's 50/day hard limit leaves nine calls for explicit live requests.
+MAX_OPINET_CALLS = 41
 PROVINCES = ('01','02','03','04','05','06','07','08','09','10','11','14','15','17','18','19','20')
 REGIONAL_FUELS = ('gasoline', 'diesel')
 
@@ -53,6 +53,7 @@ def main():
         "averages": old.get("averages"),
         "lowest": old.get("lowest", {}),
         "highway": old.get("highway"),
+        "urea": old.get("urea"),
         "regions": old.get("regions", {}),
     }
     errors = []
@@ -65,6 +66,7 @@ def main():
     jobs += [("region:" + code + ":" + fuel,
               "/api/prices/lowest?fuel=" + fuel + "&area=" + code + "&cnt=20")
              for code in PROVINCES for fuel in REGIONAL_FUELS]
+    jobs += [("urea", "/api/stations/urea")]  # One national Opinet urea listing per daily snapshot.
     jobs += [("highway", "/api/highway/prices")]  # Expressway API, not Opinet.
     op_calls = 0
     for label, url in jobs:
@@ -86,6 +88,10 @@ def main():
                 clean = [p for p in rows[:MAX_STATIONS] if p.get("name") and valid_price(p.get("price"))]
                 if not clean:
                     raise ValueError("no valid station prices")
+            elif label == "urea":
+                clean = [p for p in rows if p.get("id") and p.get("name")]
+                if not clean:
+                    raise ValueError("no verified urea stations")
             else:
                 clean = [p for p in rows if p.get("serviceAreaName") and p.get("routeName")
                          and isinstance(p.get("prices"), dict)
