@@ -3,7 +3,7 @@
 const API='https://oilpick-api.kenter6746060.workers.dev/api/highway/traffic';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
-let route='',direction='',sequence=0,lastKey='',lastAt=0,cached=null;
+let route='',direction='',sequence=0,lastKey='',lastAt=0,cached=null,lastObserved='';
 const REFRESH_MS=120000;
 let refreshTimer=null;
 function isTrafficVisible(){const el=$('oilTrafficContent');return !!(el&&el.isConnected&&!document.hidden&&el.getClientRects().length)}
@@ -35,7 +35,7 @@ function render(items,info){
  const sorted=usable.slice().sort((a,b)=>(Number.isFinite(a.speedKmh)?a.speedKmh:9999)-(Number.isFinite(b.speedKmh)?b.speedKmh:9999));
  const counts={원활:0,서행:0,정체:0};
  sorted.forEach(item=>{const grade=classify(item.congestionCode);if(Object.hasOwn(counts,grade))counts[grade]++});
- const summary='<p class="oil-traffic-status">'+esc(route)+' · '+esc(direction)+' · 소통관측 '+sorted.length+'개 구간</p><div class="oil-traffic-stats">'+[['정체',counts.정체,'jam'],['서행',counts.서행,'slow'],['원활',counts.원활,'clear']].map(([label,count,cls])=>'<span class="oil-traffic-pill '+cls+'">'+label+' <strong>'+count+'</strong></span>').join('')+'</div>';
+ const summary='<p class="oil-traffic-status">'+esc(route)+' · '+esc(direction)+' · 소통관측 '+sorted.length+'개 구간'+(lastObserved?' · 서버 조회 '+esc(lastObserved):'')+'</p><div class="oil-traffic-stats">'+[['정체',counts.정체,'jam'],['서행',counts.서행,'slow'],['원활',counts.원활,'clear']].map(([label,count,cls])=>'<span class="oil-traffic-pill '+cls+'">'+label+' <strong>'+count+'</strong></span>').join('')+'</div>';
  host.innerHTML=summary+sorted.slice(0,25).map(x=>{
   const section=x.section||'구간명 미제공',grade=classify(x.congestionCode);
   const suffix=[x.direction,grade,x.observedAt].filter(Boolean).join(' · ');
@@ -54,15 +54,20 @@ async function update(nextRoute,nextDirection,force=false){
  try{
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),14000);
   let response;
-  try{response=await fetch(API+'?route='+encodeURIComponent(r),{signal:ctl.signal,cache:'no-cache'})}finally{clearTimeout(timer)}
+  try{response=await fetch(API+'?route='+encodeURIComponent(r)+'&_refresh='+Date.now(),{signal:ctl.signal,cache:'no-store',headers:{'Accept':'application/json'}})}finally{clearTimeout(timer)}
   const payload=await response.json();
-  if(!response.ok)throw Error(payload.message||payload.error||'API 연결 실패');
+  if(!response.ok){
+   const code=String(payload.error||'');
+   if(code==='EX_API_NOT_CONFIGURED')throw Error('한국도로공사 EX_API_KEY가 Cloudflare Worker에 등록되지 않았습니다. 서버 설정이 필요합니다. 새로고침만으로 해결되지 않습니다.');
+   if(code==='EX_TRAFFIC_UPSTREAM_ERROR')throw Error('한국도로공사 실시간 자료 수신 실패 · '+String(payload.reason||payload.message||'API 상태 확인 필요'));
+   throw Error(String(payload.message||payload.error||'API 연결 실패')+' (HTTP '+response.status+')');
+  }
   if(!Array.isArray(payload.items))throw Error('교통정보 자료 형식 오류');
   if(ticket!==sequence)return;
-  cached=payload.items;lastKey=key;lastAt=Date.now();
+  cached=payload.items;lastKey=key;lastAt=Date.now();lastObserved=new Date(payload.fetchedAt||Date.now()).toLocaleTimeString('ko-KR');
   if(!cached.length){render([], '선택 노선의 공식 소통자료가 조회되지 않았습니다. 정체가 없다는 뜻은 아닙니다.');return}
   render(cached);
- }catch(e){if(ticket===sequence)render([], '실시간 교통정보 자동조회 실패: '+String(e.message||'알 수 없는 오류')+'. 아래 로드플러스에서 직접 확인하세요.')}
+ }catch(e){if(ticket===sequence)render([], '실시간 교통정보 조회 실패: '+String(e.message||'알 수 없는 오류')+'. 아래 로드플러스에서 직접 확인하세요.')}
 }
 window.oilTrafficUpdate=update;
 window.oilTrafficMount=mount;
