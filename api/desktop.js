@@ -4,7 +4,7 @@ const ENDPOINT='https://oilpick-api.kenter6746060.workers.dev';
 const FUELS=[['gasoline','휘발유','B027'],['diesel','경유','D047'],['premium','고급휘발유','B034'],['kerosene','실내등유','C004'],['lpg','LPG','K015']];
 const AREAS=[['','전국'],['01','서울'],['02','경기'],['03','강원'],['04','충북'],['05','충남'],['06','전북'],['20','광주·전남'],['08','경북'],['09','경남'],['10','부산'],['11','제주'],['14','대구'],['15','인천'],['17','대전'],['18','울산'],['19','세종']];
 const fmt=n=>n==null||!Number.isFinite(+n)?'—':Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2});
-const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',selectedMonth:'',selectedYear:'',request:0,averageSource:'loading',averageDate:'',averageError:'',refinery:null,refineryError:'',refineryMonths:12,highwayRoute:'경부고속도로',highwayDirection:'상행'};
+const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',selectedMonth:'',selectedYear:'',request:0,averageSource:'loading',averageDate:'',averageError:'',refinery:null,refineryError:'',refineryMonths:12,highwayRoute:'경부고속도로',highwayDirection:'상행',detourKm:0};
 const getRoot=()=>document.getElementById('oilDesktopDashboard');
 const escape=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const fuelInfo=()=>FUELS.find(row=>row[0]===state.fuel)||FUELS[0];
@@ -24,8 +24,29 @@ function cards(){
 }
 function rows(){if(!state.stations.length)return '<tr><td colspan="4" class="oil-dash-empty">'+(state.error?escape(state.error):'선택 지역의 주유소 조회 결과가 없습니다.')+'</td></tr>';
 return state.stations.slice(0,8).map((s,i)=>'<tr><td>'+(i+1)+'</td><td><div style="font-weight:700">'+escape(s.name)+'</div><div class="meta">'+escape(s.address||s.brand||'주소 정보 없음')+'</div></td><td><strong>'+fmt(s.price)+'</strong><span style="font-size:11px"> 원/L</span></td><td><a href="https://map.kakao.com/?q='+encodeURIComponent([s.name,s.address].filter(Boolean).join(' '))+'" target="_blank" rel="noopener noreferrer">지도 열기</a></td></tr>').join('')}
-function savings(){const min=state.stations.length?Math.min(...state.stations.map(s=>+s.price)):null,avg=averageValue(state.fuel),lit=Number(document.getElementById('lit')?.value)||40;const amount=min!=null&&avg!=null?Math.max(0,(avg-min)*lit):null;
-return '<div class="oil-dash-savings"><div class="kicker">선택 유종의 가격차 절감 추정</div><strong>'+fmt(amount)+(amount==null?'':'원')+'</strong><p>전국 평균가 − 검색된 최저가 × '+fmt(lit)+'L</p><p>우회 연료비·실제 도로거리·주행시간은 반영하지 않은 비교값입니다.</p></div>'}
+function savings(){
+ const min=state.stations.length?Math.min(...state.stations.map(s=>+s.price)):null;
+ const avg=averageValue(state.fuel);
+ const lit=Math.max(0,Number(document.getElementById('lit')?.value)||0);
+ const eff=Math.max(0,Number(document.getElementById('eff')?.value)||0);
+ const base=Number(document.getElementById('base')?.value)||0;
+ const selected=state.stations.find(item=>Number(item.price)===min);
+ const amount=min!=null&&avg!=null?Math.max(0,(avg-min)*lit):null;
+ const perKm=eff>0&&min!=null?min/eff:null;
+ const detour=state.detourKm;
+ const detourCost=perKm!=null?perKm*detour:null;
+ const net=amount!=null&&detourCost!=null?amount-detourCost:null;
+ const value=n=>n==null?'조회 후 표시':fmt(Math.round(n))+'원';
+ return '<div class="oil-dash-savings"><div class="kicker">선택 유종의 가격차 절감 추정</div><strong>'+value(amount)+'</strong><p>전국 평균가격 − 검색된 최저가격 × '+fmt(lit)+'L</p><p>실제 경로의 우회 연료비와 시간은 아직 반영하지 않은 가격차입니다.</p></div>'+
+ '<div class="oil-vehicle-summary"><div class="oil-dash-title"><h4>내 차량 연비·주유비 분석</h4><span class="oil-highway-tag">차량정보 연동</span></div>'+
+ '<div class="oil-vehicle-grid"><div><span>공인연비</span><strong>'+fmt(eff)+' <small>km/L</small></strong></div>'+
+ '<div><span>주유 예정량</span><strong>'+fmt(lit)+' <small>L</small></strong></div>'+
+ '<div><span>기준 주유비</span><strong>'+fmt(base*lit)+' <small>원</small></strong></div>'+
+ '<div><span>검색 최저가 기준 1km 연료비</span><strong>'+value(perKm)+'</strong></div></div>'+
+ '<label class="oil-detour-label">가정 우회거리 <span><input id="oilDetourKm" type="number" min="0" max="100" step="0.5" value="'+escape(detour)+'"> km</span></label>'+
+ '<div class="oil-vehicle-result"><div><span>가정 우회 연료비</span><strong>'+value(detourCost)+'</strong></div><div><span>우회 반영 예상 절감액</span><strong class="'+(net!=null&&net<0?'negative':'')+'">'+(net==null?'조회 후 표시':(net>0?'+':'')+fmt(Math.round(net))+'원')+'</strong></div></div>'+
+ '<p class="oil-dash-note">우회거리는 직접 입력한 가정값입니다. 실제 도로거리·소요시간이 아니라 공인연비로 계산한 참고치입니다. 상단 차량정보를 수정하면 다시 계산됩니다.</p></div>';
+}
 
 /* CSV history + actual API snapshots. Saved on this browser only until server-side history storage is provisioned. */
 const HISTORY_KEY='oilpick-national-avg-snapshots-v1';
@@ -157,6 +178,7 @@ cards()+'<section class="oil-dash-card oil-dash-chart-feature"><div class="oil-d
 (state.loading?'<div class="oil-dash-note">실제 오피넷 데이터를 불러오는 중입니다…</div>':'');
 root.querySelector('#oilDesktopArea').onchange=e=>{state.area=e.target.value;load(true)};
 root.querySelector('#oilDesktopFuel').onchange=e=>{state.fuel=e.target.value;load(true)};
+const detourInput=root.querySelector('#oilDetourKm');if(detourInput)detourInput.onchange=e=>{const n=Number(e.target.value);state.detourKm=Number.isFinite(n)?Math.max(0,Math.min(100,n)):0;render()};
 const quickRoute=root.querySelector('#oilQuickHighwayRoute');if(quickRoute)quickRoute.onchange=e=>{state.highwayRoute=e.target.value;render()};
 const quickDir=root.querySelector('#oilQuickHighwayDirection');if(quickDir)quickDir.onchange=e=>{state.highwayDirection=e.target.value;render()};
 root.querySelectorAll('[data-oil-period]').forEach(btn=>btn.onclick=()=>{state.period=btn.dataset.oilPeriod;render()});
@@ -211,6 +233,7 @@ function chartData(){
  }).catch(e=>{state.chartError=e.message;render()});
 }
 
+for(const id of ['eff','lit','base']){const input=document.getElementById(id);if(input)input.addEventListener('change',()=>{if(getRoot())render()})}
 let started=false;function mount(){if(!getRoot())return;render();if(!started){started=true;chartData();loadSharedHistory();loadRefinery();load()}}
 const observer=new MutationObserver(()=>{if(getRoot()&&!getRoot().dataset.mounted){getRoot().dataset.mounted='1';mount()}});
 observer.observe(document.getElementById('view'),{childList:true});mount();
