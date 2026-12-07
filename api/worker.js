@@ -93,7 +93,7 @@ if(u.pathname==='/api/highway/traffic'){
   const endpoint=new URL('https://data.ex.co.kr/openapi/odtraffic/trafficAmountByRealtime');
   endpoint.searchParams.set('key',env.EX_API_KEY);
   endpoint.searchParams.set('type','json');
-  const response=await fetch(endpoint.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:120,cacheEverything:true}});
+  const response=await fetch(endpoint.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:60,cacheEverything:true}});
   if(!response.ok)throw Error('EX_TRAFFIC_HTTP_'+response.status);
   const raw=await response.text();
   let data;try{data=JSON.parse(raw)}catch{throw Error('EX_TRAFFIC_BAD_JSON')}
