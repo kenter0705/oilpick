@@ -51,7 +51,7 @@ document.head.append(liveStyle);
 const target=document.getElementById('view');if(!target)return;
 target.before(panel);
 const q=s=>panel.querySelector(s),status=(t,ok=false)=>{q('#oilApiStatus').textContent=t;q('#oilApiBadge').textContent=ok?'중계 서버 연결':'미연결'};
-try{q('#oilApiUrl').value=localStorage.getItem(key)||'https://oilpick-api.kenter6746060.workers.dev'}catch{q('#oilApiUrl').value='https://oilpick-api.kenter6746060.workers.dev'}
+q('#oilApiUrl').value='https://oilpick-api.kenter6746060.workers.dev';
 function base(){const s=q('#oilApiUrl').value.trim();let u;try{u=new URL(s)}catch{throw Error('올바른 서버 주소를 입력해 주세요.')};if(u.protocol!=='https:')throw Error('HTTPS 서버만 허용합니다.');return u.origin}
 async function api(path){const u=base()+path;const controller=new AbortController();const id=setTimeout(()=>controller.abort(),12000);try{const r=await fetch(u,{signal:controller.signal,headers:{Accept:'application/json'}});let data;try{data=await r.json()}catch{throw Error('서버에서 JSON이 아닌 응답을 받았습니다.')};if(!r.ok)throw Error(data.message||data.error||'HTTP '+r.status);return data}finally{clearTimeout(id)}}
 panel.querySelectorAll('[data-live-tab]').forEach(btn=>{btn.onclick=()=>{panel.querySelectorAll('[data-live-tab]').forEach(b=>{const chosen=b===btn;b.classList.toggle('active',chosen);b.setAttribute('aria-selected',String(chosen))});panel.querySelectorAll('[data-live-pane]').forEach(p=>p.hidden=p.dataset.livePane!==btn.dataset.liveTab)}});
