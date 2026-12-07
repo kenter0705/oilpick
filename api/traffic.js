@@ -1,0 +1,71 @@
+/* OILPICK: official Korea Expressway Corporation real-time flow panel. */
+(()=>{'use strict';
+const API='https://oilpick-api.kenter6746060.workers.dev/api/highway/traffic';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+let route='',direction='',sequence=0,lastKey='',lastAt=0,cached=null;
+function norm(v){return String(v||'').replace(/고속도로|선|도로|\s/g,'')}
+function directionMatches(v,want){
+ const s=String(v||'').trim();
+ if(!s)return false;
+ if(s.includes(want))return true;
+ // The provider's numeric direction codes aren't assumed to be up or down.
+ return false;
+}
+function classify(label){
+ const v=String(label||'').trim();
+ if(['정체','지체','원활','서행'].includes(v))return v;
+ return '';
+}
+function render(items,info){
+ const host=$('oilTrafficContent');if(!host)return;
+ if(info){host.innerHTML='<div class="oil-traffic-status">'+esc(info)+'</div>';return}
+ const filtered=items.filter(x=>directionMatches(x.direction,direction));
+ if(!filtered.length){
+  host.innerHTML='<div class="oil-traffic-status">선택한 '+esc(route)+' · '+esc(direction)+'의 방향이 확인된 구간 정보가 없습니다. 이것은 정체가 없다는 뜻이 아닙니다. 로드플러스에서 실시간 정체·사고·CCTV를 확인할 수 있습니다.</div>';
+  return;
+ }
+ const usable=filtered.filter(x=>Number.isFinite(x.speedKmh)||classify(x.congestionCode));
+ if(!usable.length){
+  host.innerHTML='<div class="oil-traffic-status">구간 소통정보는 수신되었지만 속도·혼잡도 항목을 확인할 수 없습니다.</div>';
+  return;
+ }
+ const sorted=usable.slice().sort((a,b)=>(Number.isFinite(a.speedKmh)?a.speedKmh:9999)-(Number.isFinite(b.speedKmh)?b.speedKmh:9999));
+ const summary='<p class="oil-traffic-status">'+esc(route)+' · '+esc(direction)+' 구간 '+sorted.length+'개 · 한국도로공사 제공 속도 기준 · 정체 판정은 공식 상태값이 있을 때만 표시</p>';
+ host.innerHTML=summary+sorted.slice(0,25).map(x=>{
+  const section=x.section||'구간명 미제공',grade=classify(x.congestionCode);
+  const suffix=[x.direction,grade,x.observedAt].filter(Boolean).join(' · ');
+  return '<div class="oil-traffic-row"><div><strong>'+esc(section)+'</strong><small>'+esc(suffix||'한국도로공사 소통 자료')+'</small></div><div class="oil-traffic-speed">'+(Number.isFinite(x.speedKmh)?esc(Math.round(x.speedKmh))+' <small>km/h</small>':'속도 미확인')+'</div></div>';
+ }).join('');
+}
+async function update(nextRoute,nextDirection,force=false){
+ if(!$('oilTrafficContent'))return;
+ const r=String(nextRoute||$('oilHighwayRouteMain')?.value||'경부고속도로');
+ const d=String(nextDirection||document.querySelector('[data-highway-direction].active')?.dataset.highwayDirection||'상행');
+ route=r;direction=d;
+ const key=norm(r);
+ if(!force&&cached&&lastKey===key&&Date.now()-lastAt<3*60*1000){render(cached);return}
+ const ticket=++sequence;
+ render([], '한국도로공사 공식 '+r+' 소통정보를 불러오는 중입니다…');
+ try{
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),14000);
+  let response;
+  try{response=await fetch(API+'?route='+encodeURIComponent(r),{signal:ctl.signal,cache:'no-cache'})}finally{clearTimeout(timer)}
+  const payload=await response.json();
+  if(!response.ok)throw Error(payload.message||payload.error||'API 연결 실패');
+  if(!Array.isArray(payload.items))throw Error('교통정보 자료 형식 오류');
+  if(ticket!==sequence)return;
+  cached=payload.items;lastKey=key;lastAt=Date.now();
+  if(!cached.length){render([], '선택 노선의 공식 소통자료가 조회되지 않았습니다. 정체가 없다는 뜻은 아닙니다.');return}
+  render(cached);
+ }catch(e){if(ticket===sequence)render([], '실시간 교통정보 자동조회 실패: '+String(e.message||'알 수 없는 오류')+'. 아래 로드플러스에서 직접 확인하세요.')}
+}
+window.oilTrafficUpdate=update;
+function mount(){
+ const btn=$('oilTrafficRefresh');
+ if(!btn)return;
+ btn.onclick=()=>update($('oilHighwayRouteMain')?.value,document.querySelector('[data-highway-direction].active')?.dataset.highwayDirection,true);
+ update();
+}
+if($('oilTrafficRefresh'))mount();
+})();
