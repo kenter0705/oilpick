@@ -14,20 +14,20 @@ const PRICE_STORAGE='oilpick-highway-prices-v1';
 const PRICE_RETENTION_MS=30*24*60*60*1000; // Preserve last verified prices; mark old values by date.
 const PRICE_FRESH_MS=6*60*60*1000;
 let autoCalls=0,autoBlocked=false,autoActive=0;
-const AUTO_MAX=8; // Strict per-page-session cap; Worker enforces shared daily quota.
+const AUTO_MAX=8; // Limit automatic requests. Worker enforces the shared daily cap.
 const autoQueue=[];
 const autoAttempted=new Set();
 const autoQueued=new Set();
 try{
  const saved=JSON.parse(localStorage.getItem(PRICE_STORAGE)||'{}');
- for(const [k,v] of Object.entries(saved))if(v&&Date.now()-v.timestamp<PRICE_RETENTION_MS&&v.result?.station?.price>0)priceCache.set(k,v);
+ for(const [k,v] of Object.entries(saved))if(v&&Date.now()-v.timestamp<(v.result?.station?.price>0?PRICE_RETENTION_MS:60*60*1000))priceCache.set(k,v);
 }catch{}
 function storePrices(){
- try{const records={};for(const [k,v] of priceCache)if(v.result?.station?.price>0&&Date.now()-v.timestamp<PRICE_RETENTION_MS)records[k]=v;localStorage.setItem(PRICE_STORAGE,JSON.stringify(records))}catch{}
+ try{const records={};for(const [k,v] of priceCache)if(Date.now()-v.timestamp<(v.result?.station?.price>0?PRICE_RETENTION_MS:60*60*1000))records[k]=v;localStorage.setItem(PRICE_STORAGE,JSON.stringify(records))}catch{}
 }
 
 function keyFor(item,fuel){return [item.route,item.direction,item.name,fuel].join('|')}
-function stopName(name){return String(name).split('(')[0].replace(/(상행|하행|서울|부산|순천|강릉|목포|춘천|인천|양평|창원|영암|천안)/g,'').replace(/\s+/g,'').trim()}
+function stopName(name){return String(name).split('(')[0].replace(/(휴게소|주유소|충전소)/g,'').replace(/[^가-힣0-9]/g,'').trim()}
 function matchName(name,stop){
  const normal=String(name).replace(/[^가-힣0-9]/g,'');
  const target=stopName(stop);
@@ -36,7 +36,7 @@ function matchName(name,stop){
 }
 async function obtainPrice(item,fuel){
  const key=keyFor(item,fuel),cached=priceCache.get(key);
- if(cached&&Date.now()-cached.timestamp<(cached.result?PRICE_FRESH_MS:15*60*1000))return cached.result;
+ if(cached&&Date.now()-cached.timestamp<(cached.result?PRICE_FRESH_MS:60*60*1000))return cached.result;
  if(typeof proj4!=='function')throw Error('주유소 좌표 변환 기능이 아직 준비되지 않았습니다.');
  const [x,y]=proj4('EPSG:4326',KATEC,[Number(item.lng),Number(item.lat)]);
  const params=new URLSearchParams({x:String(x),y:String(y),radius:'2500',sort:'2',fuel});
@@ -49,7 +49,7 @@ async function obtainPrice(item,fuel){
  }).sort((a,b)=>Math.hypot(Number(a.x)-x,Number(a.y)-y)-Math.hypot(Number(b.x)-x,Number(b.y)-y));
  const result=candidates.length?{station:candidates[0],checkedAt:new Date().toISOString()}:null;
  priceCache.set(key,{timestamp:Date.now(),result});
- if(result)storePrices();
+ storePrices();
  return result;
 }
 
@@ -170,7 +170,7 @@ function processAutoQueue(){
   autoQueued.delete(key);
   if(autoAttempted.has(key))continue;
   const cached=priceCache.get(key);
-  if(cached&&Date.now()-cached.timestamp<(cached.result?PRICE_FRESH_MS:15*60*1000))continue;
+  if(cached&&Date.now()-cached.timestamp<(cached.result?PRICE_FRESH_MS:60*60*1000))continue;
   autoAttempted.add(key);autoActive++;autoCalls++;
   // The item is matched by road, direction, name and coordinate, never an unrelated nearby forecourt.
   obtainPrice(job.item,job.fuel).then(found=>{
@@ -179,7 +179,7 @@ function processAutoQueue(){
    if(card&&found)applyPrice(card,found,job.fuel);
    if(card&&!found){
     const top=card.querySelector('.oil-highway-summary-amount');
-    if(top&&!officialMatchForFuel(card,job.fuel))top.textContent='가격 확인 불가';
+    if(top&&!officialMatchForFuel(card,job.fuel))top.textContent='오피넷 가격 미확인';
    }
   }).catch(e=>{
    const message=String(e?.message||'');
@@ -188,7 +188,7 @@ function processAutoQueue(){
     .find(el=>Number(el.dataset.priceIndex)===job.index&&el.dataset.priceFuel===job.fuel);
    if(card){
     const top=card.querySelector('.oil-highway-summary-amount');
-    if(top&&!officialMatchForFuel(card,job.fuel))top.textContent='가격 조회 지연';
+    if(top&&!officialMatchForFuel(card,job.fuel))top.textContent='오피넷 조회 실패';
    }
   }).finally(()=>{autoActive--;processAutoQueue()});
  }
@@ -202,8 +202,9 @@ function startAutoPrices(){
   if(card.dataset.official==='1')continue;
   const key=keyFor(item,priceFuel),cached=priceCache.get(key);
   if(cached?.result?.station?.price>0)continue;
-  if(cached&&Date.now()-cached.timestamp<15*60*1000)continue;
+  if(cached&&Date.now()-cached.timestamp<60*60*1000)continue;
   if(autoAttempted.has(key)||autoQueued.has(key))continue;
+  if(autoCalls+autoActive+autoQueue.length>=AUTO_MAX)break;
   autoQueued.add(key);autoQueue.push({index,item,fuel:priceFuel});
   const top=card.querySelector('.oil-highway-summary-amount');
   if(top)top.textContent='오피넷 가격 조회 중…';
