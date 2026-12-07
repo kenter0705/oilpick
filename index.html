@@ -1116,10 +1116,33 @@ body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!import
   let rows=[],at='';
   try{
    const area=state.sigun||state.sido;
-   const j=await get('/api/prices/lowest?'+new URLSearchParams({fuel:state.fuel,area,cnt:'20'}));
+   const key='oilpick-region-price-v2|'+state.fuel+'|'+area;
+   let entry=null;
+   // Read the shared daily snapshot first: changing district is a local filter, not another API request.
+   try{
+    const response=await fetch('./data/daily-prices.json',{cache:'no-store'});
+    if(response.ok){
+     const snapshot=await response.json();
+     const source=state.fuel==='gasoline'?snapshot.regions?.[state.sido]:null;
+     if(source?.items?.length){
+      const filtered=state.sigun?source.items.filter(x=>String(x.address||'').includes($('oilRegionDistrict')?.selectedOptions?.[0]?.text||'_____')):source.items;
+      if(filtered.length)entry={items:filtered,fetchedAt:source.collectedAt,scope:'saved-province-top20'};
+     }
+    }
+   }catch{}
+   // A single explicitly requested district query may be necessary until the rotating snapshot covers it.
+   // Reuse its persisted response for 24 hours across reloads. Never query on dropdown changes.
+   if(!entry){
+    try{const stored=JSON.parse(localStorage.getItem(key)||'null');if(stored?.at&&Date.now()-stored.at<86400000&&stored.value?.items?.length)entry=stored.value}catch{}
+   }
+   if(!entry){
+    entry=await get('/api/prices/lowest?'+new URLSearchParams({fuel:state.fuel,area,cnt:'20'}));
+    if(entry?.items?.length)try{localStorage.setItem(key,JSON.stringify({at:Date.now(),value:entry}))}catch{}
+   }
    if(ticket!==reqNum)return;
-   rows=(j.items||[]).filter(x=>Number.isFinite(Number(x.price))&&Number(x.price)>0);at=j.fetchedAt;
+   rows=(entry.items||[]).filter(x=>Number.isFinite(Number(x.price))&&Number(x.price)>0);at=entry.fetchedAt;
    renderResults(rows,at);
+   if(entry.scope==='saved-province-top20')status(rows.length+'곳 · 서버 저장 가격(시·도 최저가 20곳 중 선택 지역 해당 항목) · 기준 '+new Date(at).toLocaleString('ko-KR')+' · 지역 전체 목록 아님');
   }catch(e){if(ticket!==reqNum)return;host.textContent='';status('현재 이 지역의 실제 가격을 조회하지 못했습니다. '+String(e.message||'API 연결 상태를 확인하세요.'))}
  }
  function mount(){
