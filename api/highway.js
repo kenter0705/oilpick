@@ -70,7 +70,7 @@ function saveOfficial(rows,collectedAt){
 }
 // User-supplied Korea Expressway Corporation OpenOASIS CSV: 226 route/direction records.
 // The CSV has no observation date, so these are reference prices, NOT today's live prices.
-let oasisRows=[],oasisLoaded=false,oasisPending=false;
+let oasisRows=[],oasisLoaded=false,oasisPending=false,oasisAsOf='';
 const OASIS_URL='./data/highway-oasis-snapshot.json';
 const routeAliases={'경부고속도로':'경부선','서해안고속도로':'서해안선','영동고속도로':'영동선','중부내륙고속도로':'중부내륙선','호남고속도로':'호남선','남해고속도로':'남해선','중앙고속도로':'중앙선','중부고속도로':'중부선'};
 const destDirection={'경부선':{'상행':'서울','하행':'부산'},'서해안선':{'상행':'시흥','하행':'목포'},'영동선':{'상행':'인천','하행':'강릉'},'남해선':{'상행':'순천','하행':'부산'},'중부내륙선':{'상행':'양평','하행':'마산'},'호남선':{'상행':'논산','하행':'순천'},'중앙선':{'상행':'춘천','하행':'부산'}};
@@ -107,6 +107,7 @@ async function loadOasis(){
   const parsed=JSON.parse(await new Response(stream).text());
   if(!Array.isArray(parsed)||!parsed.every(row=>Array.isArray(row)&&row.length>=7))throw Error('OASIS_ROWS_INVALID');
   oasisRows=parsed;
+  oasisAsOf=/^\d{4}-\d{2}-\d{2}$/.test(String(archive.asOf||''))?archive.asOf:'';
  }catch(e){console.warn('OASIS CSV snapshot unavailable:',String(e?.message||e))}
  finally{oasisLoaded=true;oasisPending=false;show()}
 }
@@ -192,7 +193,7 @@ function officialPriceText(item){
  const o=officialMatch(item),n=Number(o?.prices?.[priceFuel]);
  if(Number.isFinite(n)&&n>0)return '<strong class="oil-highway-summary-price">'+n.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사'+(officialCollectedAt?' · '+esc(new Date(officialCollectedAt).toLocaleDateString('ko-KR')):'')+'</small>';
  const oasis=oasisPrice(item,priceFuel);
- if(oasis!==null)return '<strong class="oil-highway-summary-price">'+oasis.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사 CSV · 기준일 미상</small>';
+ if(oasis!==null)return '<strong class="oil-highway-summary-price">'+oasis.toLocaleString('ko-KR')+'원/L</strong><small style="display:block;font-size:11px;font-weight:400;color:#718176">출처 한국도로공사 · '+(oasisAsOf?'기준 '+esc(oasisAsOf.replace(/-/g,'.')):'기준일 미확인')+'</small>';
  return savedPriceText(item,priceFuel)||'<span class="oil-highway-price-missing">가격 정보 미확인</span>';
 }
 function loadOfficial(){
