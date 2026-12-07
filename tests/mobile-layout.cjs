@@ -40,6 +40,14 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
   await page.locator('#menu [data-tab="1"].oil-mobile-nav').click();
   const nearbyVehicleHidden=await page.locator('.oil-car-controls').evaluate(el=>el.hidden&&getComputedStyle(el).display==='none');
   if(!nearbyVehicleHidden){errors++;console.error('FAIL vehicle controls visible on nearby',width)}
+  const averages=await page.evaluate(()=>{
+    const panel=document.getElementById('oilMobileFuelAverages');
+    return {visible:!!panel&&!panel.hidden&&getComputedStyle(panel).display!=='none',count:panel?.querySelectorAll('.oil-mobile-fuel').length||0,hasApiText:!!panel?.textContent?.includes('오피넷 API'),left:panel?.getBoundingClientRect().left,right:panel?.getBoundingClientRect().right};
+  });
+  if(!averages.visible||averages.count!==5||averages.right>width+1||averages.left<0){
+    errors++;console.error('FAIL nearby real average cards',width,JSON.stringify(averages));
+  }
+
   await page.locator('#menu .oil-mobile-more-button').click();
   await page.locator('#oilMobileExtra [data-tab="4"]').click();
   const routeVehicleVisible=await page.locator('.oil-car-controls').evaluate(el=>!el.hidden&&getComputedStyle(el).display!=='none');
