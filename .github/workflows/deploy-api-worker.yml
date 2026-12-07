@@ -1,0 +1,49 @@
+name: Deploy Oilpick API Worker
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'api/worker.js'
+      - 'wrangler.toml'
+      - '.github/workflows/deploy-api-worker.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    name: Deploy Cloudflare Worker
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check deployment credentials
+        shell: bash
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare deployment credentials not configured. Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID for the production environment."
+            exit 1
+          fi
+      - name: Deploy source to existing Cloudflare Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+      - name: Verify deployed traffic alert route
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json,urllib.request,urllib.error
+          url="https://oilpick-api.kenter6746060.workers.dev/api/highway/alerts?route=%EA%B2%BD%EB%B6%80%EA%B3%A0%EC%86%8D%EB%8F%84%EB%A1%9C"
+          try:
+              with urllib.request.urlopen(url,timeout=20) as r: data=json.load(r)
+              assert isinstance(data.get("items"),list), "Unexpected alert data"
+              print("Highway SMS endpoint verified:",len(data["items"]),"items")
+          except urllib.error.HTTPError as e:
+              if e.code==503:
+                  raise RuntimeError("Endpoint deployed but EX_API_KEY missing") from e
+              raise
+          PY
