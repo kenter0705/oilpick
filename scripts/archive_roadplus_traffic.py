@@ -180,7 +180,7 @@ def main():
                "captureStatus": "unverified", "current": current, "history": []}
 
     DEST.parent.mkdir(parents=True, exist_ok=True)
-    DEST.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\\n", encoding="utf-8")
+    DEST.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print("KST date:", today, "today's confirmed bulletins:", len(doc["current"]),
           "capture:", doc["captureStatus"])
 
