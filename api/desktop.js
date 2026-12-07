@@ -68,7 +68,8 @@ const X=i=>l+(w-l-r)*i/Math.max(1,rows.length-1),Y=v=>t+(h-t-b)*(high-v)/ran;
 const grid=Array.from({length:4},(_,i)=>{const val=low+ran*i/3;return '<line x1="'+l+'" x2="'+(w-r)+'" y1="'+Y(val)+'" y2="'+Y(val)+'" stroke="#e8eeea"/><text x="'+(l-9)+'" y="'+(Y(val)+4)+'" fill="#84928a" font-size="11" text-anchor="end">'+fmt(val)+'</text>'}).join('');
 const path=rows.map((row,i)=>(i?'L':'M')+X(i).toFixed(2)+','+Y(+row[key+1]).toFixed(2)).join(' ');
 const dates=[0,Math.round((rows.length-1)/2),rows.length-1].map(i=>'<text x="'+X(i)+'" y="'+(h-9)+'" font-size="11" text-anchor="middle" fill="#8a988e">'+escape(rows[i][0].slice(-5))+'</text>').join('');
-return '<svg class="oil-dash-chart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="오피넷 업로드 CSV 기반 '+escape(fuelInfo()[1])+' 최근 30일 가격 추이">'+grid+'<path d="'+path+'" stroke="#248465" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>'+dates+'</svg>'}
+const points=rows.map((row,i)=>'<circle cx="'+X(i).toFixed(2)+'" cy="'+Y(Number(row[key+1])).toFixed(2)+'" r="3.2" fill="#ffffff" stroke="#248465" stroke-width="1.7"><title>'+escape(row[0]+' · '+fmt(row[key+1])+'원/L')+'</title></circle>').join('');
+return '<svg class="oil-dash-chart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="오피넷 업로드 CSV 기반 '+escape(fuelInfo()[1])+' 가격 추이">'+grid+'<path d="'+path+'" stroke="#248465" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>'+points+dates+'</svg>'}
 
 function refineryChart(){
  const series=state.refinery?.rows||[];
@@ -85,8 +86,8 @@ function refineryChart(){
  const lines=names.map((name,j)=>{
   const d=rows.map((r,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(r[j+1]).toFixed(1)).join(' ');
   const last=rows.at(-1)[j+1],lineColor=colors[j];
-  const dots=rows.map((r,i)=>'<circle cx="'+X(i)+'" cy="'+Y(r[j+1])+'" r="9" fill="transparent" stroke="transparent"><title>'+escape(r[0]+' · '+name+' · '+r[j+1].toLocaleString('ko-KR')+'원/L')+'</title></circle>').join('');
-  return '<path d="'+d+'" stroke="'+lineColor+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none"/>'+dots+'<circle cx="'+X(rows.length-1)+'" cy="'+Y(last)+'" r="4.5" fill="'+lineColor+'" stroke="white" stroke-width="2"/>';
+  const dots=rows.map((r,i)=>'<circle cx="'+X(i)+'" cy="'+Y(r[j+1])+'" r="3" fill="#fff" stroke="'+lineColor+'" stroke-width="1.5"><title>'+escape(r[0]+' · '+name+' · '+r[j+1].toLocaleString('ko-KR')+'원/L')+'</title></circle>').join('');
+  return '<path d="'+d+'" stroke="'+lineColor+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>'+dots+'<circle cx="'+X(rows.length-1)+'" cy="'+Y(last)+'" r="4" fill="'+lineColor+'" stroke="white" stroke-width="2"/>';
  }).join('');
  const last=rows.at(-1);
  const legend=names.map((name,i)=>'<div class="oil-refinery-legend-item"><span class="oil-refinery-swatch" style="background:'+colors[i]+'"></span><span>'+escape(name)+'</span><strong>'+last[i+1].toLocaleString('ko-KR',{maximumFractionDigits:2})+' <small>원/L</small></strong></div>').join('');
