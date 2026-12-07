@@ -30,7 +30,9 @@ function render(items,info){
   return;
  }
  const sorted=usable.slice().sort((a,b)=>(Number.isFinite(a.speedKmh)?a.speedKmh:9999)-(Number.isFinite(b.speedKmh)?b.speedKmh:9999));
- const summary='<p class="oil-traffic-status">'+esc(route)+' · '+esc(direction)+' 구간 '+sorted.length+'개 · 한국도로공사 제공 속도 기준 · 정체 판정은 공식 상태값이 있을 때만 표시</p>';
+ const counts={원활:0,서행:0,정체:0};
+ sorted.forEach(item=>{const grade=classify(item.congestionCode);if(Object.hasOwn(counts,grade))counts[grade]++});
+ const summary='<p class="oil-traffic-status">'+esc(route)+' · '+esc(direction)+' · 소통관측 '+sorted.length+'개 구간</p><div class="oil-traffic-stats">'+[['정체',counts.정체,'jam'],['서행',counts.서행,'slow'],['원활',counts.원활,'clear']].map(([label,count,cls])=>'<span class="oil-traffic-pill '+cls+'">'+label+' <strong>'+count+'</strong></span>').join('')+'</div>';
  host.innerHTML=summary+sorted.slice(0,25).map(x=>{
   const section=x.section||'구간명 미제공',grade=classify(x.congestionCode);
   const suffix=[x.direction,grade,x.observedAt].filter(Boolean).join(' · ');
