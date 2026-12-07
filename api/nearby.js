@@ -5,8 +5,8 @@ const KATEC='+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 
 const FUELS={'휘발유':'gasoline','경유':'diesel','고급휘발유':'premium','실내등유':'kerosene','자동차LPG':'lpg'};
 const q=s=>document.querySelector(s),fmt=n=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:0});
 const state={position:null,items:[],token:0,failed:false};
-const SETTINGS_KEY='oilpick-nearby-search-v2';
-const DEFAULT_RADIUS=10000;
+const SETTINGS_KEY='oilpick-nearby-search-v3';
+const DEFAULT_RADIUS=15000;
 function readSearchSettings(){
  try{
   const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
