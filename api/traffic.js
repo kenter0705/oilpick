@@ -5,6 +5,49 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 let route='',direction='',sequence=0,lastKey='',lastAt=0,cached=null,lastObserved='';
 const REFRESH_MS=120000;
+const ALERT_API='https://oilpick-api.kenter6746060.workers.dev/api/highway/alerts';
+let alertKey='',alertCache=null,alertAt=0,alertRequest=0,alertUpdated='';
+const routeNameAliases={'경부고속도로':'경부선','서해안고속도로':'서해안선','영동고속도로':'영동선','중부고속도로':'중부선','중부내륙고속도로':'중부내륙선','호남고속도로':'호남선','남해고속도로':'남해선','중앙고속도로':'중앙선'};
+function routeWords(r){const name=String(r||'');return [name,routeNameAliases[name],name.replace('고속도로','').replace('선','')].filter(Boolean)}
+function alertDirection(x,desired){
+ const source=[x.dirText,x.text,x.point].filter(Boolean).join(' ');
+ const positive=desired==='상행'?['상행','서울방향','서울 방향','인천방향','인천 방향','대전방향','대전 방향']:['하행','부산방향','부산 방향','목포방향','목포 방향','강릉방향','강릉 방향'];
+ const reverse=desired==='상행'?['하행','부산방향','부산 방향','목포방향','목포 방향']:['상행','서울방향','서울 방향','인천방향','인천 방향'];
+ if(reverse.some(t=>source.includes(t)))return false;
+ if(positive.some(t=>source.includes(t)))return true;
+ return null;
+}
+function displayAlerts(list,fetchError=''){
+ const host=$('oilTrafficAlerts');if(!host)return;
+ if(fetchError){host.innerHTML='<p class="oil-traffic-status">교통속보 API 조회 실패: '+esc(fetchError)+' · <a href="https://www.roadplus.co.kr/sokbo" target="_blank" rel="noopener noreferrer">로드플러스 교통속보 직접 보기</a></p>';return}
+ const matched=list.filter(x=>alertDirection(x,direction)!==false);
+ const confirmed=matched.filter(x=>alertDirection(x,direction)===true),unknown=matched.filter(x=>alertDirection(x,direction)===null);
+ let out='<h4>선택 노선 교통속보 · '+esc(route)+' · '+esc(direction)+'</h4>';
+ if(!matched.length)out+='<p class="oil-traffic-status">현재 선택한 방향으로 표시 가능한 속보가 없습니다. 통행이 원활하다는 의미는 아닙니다.</p>';
+ else{
+  out+='<p class="oil-traffic-status">방향 확인 '+confirmed.length+'건 · 방향 추가 확인 '+unknown.length+'건 · '+esc(alertUpdated)+'</p>';
+  out+=matched.slice(0,30).map(x=>'<div class="oil-traffic-row"><div><strong>'+esc(x.point||x.road||'교통속보')+'</strong><small>'+esc([x.kind,x.dirText,x.date,x.hour].filter(Boolean).join(' · '))+'</small><div>'+esc(x.text)+'</div>'+(alertDirection(x,direction)===null?'<small>방향 미확인 · 실제 진행 방향은 원문 확인</small>':'')+'</div></div>').join('');
+ }
+ host.innerHTML=out;
+}
+async function updateAlerts(r,d,force=false){
+ const host=$('oilTrafficAlerts');if(!host)return;
+ const alias=routeNameAliases[r]||r,now=Date.now();
+ if(!force&&alertCache&&alias===alertKey&&now-alertAt<REFRESH_MS){displayAlerts(alertCache);return}
+ const ticket=++alertRequest;host.textContent='선택 노선 사고·공사·차단 속보 확인 중…';
+ try{
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),14000);
+  let response;
+  try{response=await fetch(ALERT_API+'?route='+encodeURIComponent(r),{signal:ctl.signal,cache:'no-store',headers:{Accept:'application/json'}})}finally{clearTimeout(timer)}
+  const result=await response.json();
+  if(!response.ok)throw Error(result.reason||result.message||result.error||'통신 오류');
+  if(!Array.isArray(result.items))throw Error('교통속보 응답 형식 오류');
+  if(ticket!==alertRequest)return;
+  alertCache=result.items;alertKey=alias;alertAt=now;alertUpdated=new Date(result.fetchedAt||now).toLocaleTimeString('ko-KR');
+  displayAlerts(alertCache);
+ }catch(e){if(ticket===alertRequest)displayAlerts([],String(e?.message||e))}
+}
+
 let refreshTimer=null;
 function isTrafficVisible(){const el=$('oilTrafficContent');return !!(el&&el.isConnected&&!document.hidden&&el.getClientRects().length)}
 function norm(v){return String(v||'').replace(/고속도로|선|도로|\s/g,'')}
@@ -47,6 +90,7 @@ async function update(nextRoute,nextDirection,force=false){
  const r=String(nextRoute||$('oilHighwayRouteMain')?.value||'경부고속도로');
  const d=String(nextDirection||document.querySelector('[data-highway-direction].active')?.dataset.highwayDirection||'상행');
  route=r;direction=d;
+ updateAlerts(r,d,force);
  const key=norm(r);
  if(!force&&cached&&lastKey===key&&Date.now()-lastAt<REFRESH_MS){render(cached);return}
  const ticket=++sequence;
