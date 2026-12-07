@@ -341,6 +341,25 @@ body[data-oil-tab="0"] .notice{display:none}
  .oil-month-picker input,.oil-month-picker select{font:inherit;color:#2c5140;min-height:38px;border:1px solid #dfebe1;border-radius:9px;background:#fff;padding:6px 9px;max-width:155px}
  .oil-dash-chart-feature .oil-dash-chart{max-height:310px}
 }
+
+/* Vehicle fuel efficiency and realistic manual detour estimate on PC dashboard */
+@media(min-width:1000px){
+.oil-vehicle-summary{margin-top:17px;border:1px solid #e0eae1;background:#fbfdfb;border-radius:13px;padding:15px}
+.oil-vehicle-summary .oil-dash-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+.oil-vehicle-summary h4{font-size:16px;color:#244e39;margin:0;letter-spacing:-.3px}
+.oil-vehicle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.oil-vehicle-grid>div{padding:13px 12px;background:#fff;border:1px solid #e7ede6;border-radius:10px;min-width:0}
+.oil-vehicle-grid span,.oil-vehicle-result span{display:block;color:#788c7f;font-size:12px;line-height:1.5}
+.oil-vehicle-grid strong{display:block;color:#215b40;font-size:20px;letter-spacing:-.5px;margin-top:3px}
+.oil-vehicle-grid small{font-size:12px;font-weight:500}
+.oil-detour-label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:15px 0 10px;color:#566e5d;font-size:13px;font-weight:650}
+.oil-detour-label span{white-space:nowrap}
+.oil-detour-label input{width:88px;min-height:39px;padding:7px 9px;border-radius:8px;border:1px solid #d5e3d8;text-align:right;font:inherit;color:#215b40;background:#fff}
+.oil-vehicle-result{background:#eef7ef;border-radius:11px;padding:10px 13px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.oil-vehicle-result strong{display:block;font-size:18px;color:#176f4a;margin-top:4px}
+.oil-vehicle-result strong.negative{color:#ba6041}
+.oil-vehicle-summary>.oil-dash-note{margin-top:11px;line-height:1.6}
+}
 </style></head><body><main class="shell"><header class="top"><button type="button" class="brand oil-home-logo" data-tab="0" aria-label="오일픽 홈 화면으로 이동" title="홈 화면으로 이동">⛽ 오일픽 <span class="sub">OIL PICK</span></button><div class="topright"><button class="pill active" id="nearTop">내 주변</button><button class="pill" id="savedTop">저장한 곳 <span id="savedCount">0</span></button></div></header>
 <section class="hero"><div class="intro"><div class="eyebrow">FIND YOUR BETTER PRICE</div><h1>주유는 가볍게,<br><span>비교는 똑똑하게.</span></h1><p>유가와 주행 비용을 비교해 내게 맞는 주유소를 찾아보세요.</p></div><div class="heroCard"><strong>실질 순절약 계산</strong><div class="big" id="heroSaving">—</div><div class="small">기준가·주유량·우회 연료비를 반영한 예시</div></div></section>
 <nav id="menu" class="menu" aria-label="주유정보 메뉴"></nav><section class="toolbar panel oil-car-controls"><label><span class="oil-car-label">유종</span><select id="fuel"><option>고급휘발유</option><option selected>휘발유</option><option>경유</option><option>실내등유</option><option>자동차LPG</option></select></label><label><span class="oil-car-label">공인연비</span><span class="oil-car-input"><input id="eff" type="number" min=".1" step=".1" value="14.8"><span class="oil-car-unit">km/L</span></span></label><label><span class="oil-car-label">주유량</span><span class="oil-car-input"><input id="lit" type="number" min="1" value="40"><span class="oil-car-unit">L</span></span></label><label><span class="oil-car-label">기준가</span><span class="oil-car-input"><input id="base" type="number" min="0" value="1700"><span class="oil-car-unit">원/L</span></span></label></section><div class="notice">ⓘ 실시간 유가는 오피넷 API 조회 결과를 사용합니다. 일부 기존 예시 카드와 거리·절약 계산은 화면 검증용 데이터이므로 실제 주유 결정 전 공식 가격과 이동 경로를 확인하세요.</div><section id="view"></section><footer class="footer">오일픽 · 독립형 웹앱 데모 · <a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷에서 실제 가격 확인</a><div class="owner-credit" style="margin-top:9px;font-size:11px;line-height:1.6;font-weight:400;color:#829087;letter-spacing:0"><div>Copyright © Kim Hyun-sik</div><div>Email: <a href="mailto:kenter6746060@gmail.com" style="color:inherit;text-decoration:none">kenter6746060@gmail.com</a></div></div></footer></main><dialog id="details"><div id="detailBody"></div><button class="primary" id="closeDetails">닫기</button></dialog>
