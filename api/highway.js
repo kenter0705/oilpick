@@ -110,6 +110,50 @@ async function loadOasis(){
  }catch(e){console.warn('OASIS CSV snapshot unavailable:',String(e?.message||e))}
  finally{oasisLoaded=true;oasisPending=false;show()}
 }
+let facilityRows=[],facilitiesLoaded=false,facilitiesPending=false;
+function facilityMatch(item){
+ const core=stopCore(item.name);
+ const directionLabel=(item.name.match(/\(([^)]*)\)/)||[])[1]||'';
+ const exact=facilityRows.filter(x=>stopCore(x[0])===core);
+ const directed=exact.filter(x=>{
+  const text=String(x[0]||'');
+  const suffix=(text.match(/\(([^)]*)\)/)||[])[1]||'';
+  return directionLabel&&suffix.includes(directionLabel);
+ });
+ if(directed.length===1)return directed[0];
+ // Undirected facilities only when both the source and target are unique.
+ if(exact.length===1&&!directionLabel&&!/방향/.test(String(exact[0][0])))return exact[0];
+ return null;
+}
+function facilityInfo(item){
+ const x=facilityMatch(item);
+ if(!x)return '';
+ const parts=[];
+ if(x[1])parts.push('전화 '+x[1]);
+ if(x[2])parts.push('편의시설 '+x[2]);
+ if(x[3]&&x[3]!=='X')parts.push('브랜드매장 '+x[3]);
+ for(const [i,label] of [[4,'경정비소'],[5,'화물차 라운지'],[6,'세차장']]){
+  parts.push(label+' '+(String(x[i]||'').trim()==='O'?'있음':'없음'));
+ }
+ return '<p class="oil-highway-weekly-info">한국도로공사 휴게소 편의시설 자료 · '+parts.map(esc).join(' · ')+'</p>';
+}
+async function loadFacilities(){
+ if(facilitiesLoaded||facilitiesPending)return;
+ facilitiesPending=true;
+ try{
+  const response=await fetch('./data/highway-rest-facilities.json',{cache:'force-cache'});
+  if(!response.ok)throw Error('FACILITIES_HTTP_'+response.status);
+  const archive=await response.json();
+  if(archive.format!=='gzip-base64-json-rows'||!archive.data)throw Error('FACILITIES_BAD_FORMAT');
+  if(typeof DecompressionStream!=='function')throw Error('GZIP_NOT_SUPPORTED');
+  const binary=atob(archive.data),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const parsed=JSON.parse(await new Response(stream).text());
+  if(!Array.isArray(parsed)||parsed.length!==215||!parsed.every(row=>Array.isArray(row)&&row.length===7))throw Error('FACILITIES_ROWS_INVALID');
+  facilityRows=parsed;
+ }catch(e){console.warn('Rest-area facilities data unavailable:',String(e?.message||e))}
+ finally{facilitiesPending=false;facilitiesLoaded=true;show()}
+}
 let weeklyRows=[],weeklyLoaded=false;
 function weeklyMatch(item){
  const suffix=(item.name.match(/\(([^)]*)\)/)||[])[1]||'';
@@ -296,7 +340,7 @@ function show(){
   const more=weeklyMatch(item);
   const weeklyInfo=more?'<p class="oil-highway-weekly-info">주간 확인 정보 · '+[more.company?'정유사 '+more.company:'',more.phone?'전화 '+more.phone:'',more.lpgAvailable?'LPG '+more.lpgAvailable:''].filter(Boolean).map(esc).join(' · ')+'</p>':'';
   return '<details class="oil-highway-stop" data-price-index="'+rows.indexOf(item)+'" data-price-fuel="'+esc(priceFuel)+'" data-official="'+(Number(officialMatch(item)?.prices?.[priceFuel])>0||oasisPrice(item,priceFuel)!==null?'1':'0')+'"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
-   '<div class="oil-highway-stop-body">'+weeklyInfo+'<p>휴게소별 주유소 운영 여부, LPG·충전시설, 실시간 가격 및 진입 방향은 공식 데이터와 현장에서 추가 확인해야 합니다. 본 목록은 주행 순서가 아닙니다.</p>'+
+   '<div class="oil-highway-stop-body">'+facilityInfo(item)+weeklyInfo+'<p>휴게소별 주유소 운영 여부, LPG·충전시설, 실시간 가격 및 진입 방향은 공식 데이터와 현장에서 추가 확인해야 합니다. 본 목록은 주행 순서가 아닙니다.</p>'+
    '<a href="'+kakao(term)+'" target="_blank" rel="noopener noreferrer">카카오맵에서 위치 확인</a>'+
    '<a href="'+kakao(route+' '+direction+' '+item.name+' 주유소')+'" target="_blank" rel="noopener noreferrer">주유소 검색</a>'+
    '<a href="'+officialSearch+'" target="_blank" rel="noopener noreferrer">한국도로공사 자료</a><div class="oil-highway-price-check"><button type="button" class="oil-highway-price-button" data-highway-price-index="'+rows.indexOf(item)+'">가격 다시 확인</button><span class="oil-highway-price-out" role="status">판매가격은 목록에서 자동 조회됩니다. 이 버튼은 필요할 때만 사용하세요.</span></div></div></details>';
@@ -317,6 +361,7 @@ function mount(){
  window.oilTrafficMount?.();
  loadOfficial();
  loadOasis();
+ loadFacilities();
 }
 window.oilHighwayMount=mount;
 if($('#oilHighwayRouteMain'))mount();
