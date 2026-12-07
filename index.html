@@ -1008,4 +1008,19 @@ body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!import
  if(standalone)document.getElementById('oilInstallHome')?.setAttribute('hidden','');
  update();
 })();
-</script></body></html>
+</script><style>
+/* Larger, accessible typography for live fuel-price results (desktop and mobile). */
+.oil-live-container .oil-live-tabs .oil-live-tab{font-size:17px!important;font-weight:750!important;min-height:48px!important;padding:11px 15px!important}
+.oil-live-container .oil-live-filter label,.oil-live-container .oil-live-status{font-size:16px!important;line-height:1.65!important}
+.oil-live-container .oil-live-filter select,.oil-live-container .oil-live-filter input,.oil-live-container .oil-live-filter button{font-size:18px!important;min-height:52px!important;font-weight:650!important}
+.oil-live-container #oilApiResults table,.oil-live-container #oilNationalAverageResults table,.oil-live-container #oilSidoAverageResults table,.oil-live-container #oilSigunAverageResults table,.oil-live-container #oilUreaResults table{font-size:17px!important}
+.oil-live-container .tablewrap table th{font-size:16px!important;font-weight:800!important;padding:16px 14px!important;line-height:1.5!important}
+.oil-live-container .tablewrap table td{font-size:17px!important;padding:15px 14px!important;line-height:1.65!important;vertical-align:middle!important}
+.oil-live-container .tablewrap{max-height:560px;overflow:auto}
+@media(max-width:740px){
+ .oil-live-container .tablewrap table th{font-size:15px!important;padding:13px 10px!important}
+ .oil-live-container .tablewrap table td{font-size:16px!important;padding:13px 10px!important}
+ .oil-live-container .oil-live-filter select,.oil-live-container .oil-live-filter button{font-size:16px!important;min-height:48px!important}
+ .oil-live-container .oil-live-tabs .oil-live-tab{font-size:16px!important}
+}
+</style></body></html>
