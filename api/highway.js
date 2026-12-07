@@ -50,6 +50,22 @@ async function obtainPrice(item,fuel){
 }
 
 let officialRows=null,officialError='',officialPromise=null;
+let weeklyRows=[],weeklyLoaded=false;
+function weeklyMatch(item){
+ const suffix=(item.name.match(/\(([^)]*)\)/)||[])[1]||'';
+ const matches=weeklyRows.filter(x=>normRoute(x.route)===normRoute(item.route)&&stopCore(x.name)===stopCore(item.name));
+ const exact=matches.filter(x=>x.direction===item.direction||(suffix&&(x.direction.includes(suffix)||x.name.includes('('+suffix+')'))));
+ return exact.length===1?exact[0]:null;
+}
+function loadWeekly(){
+ if(weeklyLoaded)return;
+ weeklyLoaded=true;
+ fetch('./data/weekly-highway-info.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+  if(Array.isArray(j?.stations)&&j.stations.length)weeklyRows=j.stations;
+  show();
+ }).catch(()=>{});
+}
+
 function normRoute(v){return String(v||'').replace(/고속도로|\s|[-·]/g,'').replace(/선$/,'')}
 function stopCore(v){return String(v||'').split('(')[0].replace(/휴게소|주유소|\s/g,'')}
 function officialMatch(item){
@@ -171,8 +187,10 @@ function show(){
   const dirLabel=item.direction==='양방향'?'양방향':direction;
   const label=item.name.includes('휴게소')?item.name:item.name+' 휴게소';
   const officialSearch='https://data.ex.co.kr/';
+  const more=weeklyMatch(item);
+  const weeklyInfo=more?'<p class="oil-highway-weekly-info">주간 확인 정보 · '+[more.company?'정유사 '+more.company:'',more.phone?'전화 '+more.phone:'',more.lpgAvailable?'LPG '+more.lpgAvailable:''].filter(Boolean).map(esc).join(' · ')+'</p>':'';
   return '<details class="oil-highway-stop" data-price-index="'+rows.indexOf(item)+'" data-official="'+(officialMatch(item)?.prices?.[priceFuel]>0?'1':'0')+'"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
-   '<div class="oil-highway-stop-body"><p>휴게소별 주유소 운영 여부, LPG·충전시설, 실시간 가격 및 진입 방향은 공식 데이터와 현장에서 추가 확인해야 합니다. 본 목록은 주행 순서가 아닙니다.</p>'+
+   '<div class="oil-highway-stop-body">'+weeklyInfo+'<p>휴게소별 주유소 운영 여부, LPG·충전시설, 실시간 가격 및 진입 방향은 공식 데이터와 현장에서 추가 확인해야 합니다. 본 목록은 주행 순서가 아닙니다.</p>'+
    '<a href="'+kakao(term)+'" target="_blank" rel="noopener noreferrer">카카오맵에서 위치 확인</a>'+
    '<a href="'+kakao(route+' '+direction+' '+item.name+' 주유소')+'" target="_blank" rel="noopener noreferrer">주유소 검색</a>'+
    '<a href="'+officialSearch+'" target="_blank" rel="noopener noreferrer">한국도로공사 자료</a><div class="oil-highway-price-check"><button type="button" class="oil-highway-price-button" data-highway-price-index="'+rows.indexOf(item)+'">실제 주유가격 조회</button><span class="oil-highway-price-out" role="status">가격 조회를 누르면 오피넷과 이름·위치를 대조합니다.</span></div></div></details>';
