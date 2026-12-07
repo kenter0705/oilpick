@@ -5,7 +5,7 @@ const panel=document.createElement('section');
 panel.className='panel';
 panel.style.marginTop='12px';
 panel.innerHTML='<div class="row"><div><h3>실시간 오피넷 유가</h3><p class="sub">API 인증키는 서버 Secret으로만 관리합니다. 아래에는 공개 중계 서버 주소만 입력합니다.</p></div><span class="tag" id="oilApiBadge">미연결</span></div><div class="toolbar"><input type="url" class="search" id="oilApiUrl" placeholder="https://oilpick-api.계정.workers.dev"><button type="button" class="primary" id="oilApiConnect">서버 연결 확인</button><button type="button" class="iconbtn" id="oilApiFetch">실시간 최저가 조회</button></div><div class="sub" role="status" aria-live="polite" id="oilApiStatus">중계 서버가 등록되지 않았습니다. 기존 데모는 계속 사용할 수 있습니다.</div><div id="oilApiResults"></div>';
-const areaPanel=document.createElement('div');areaPanel.className='panel';areaPanel.style.marginTop='12px';areaPanel.innerHTML='<h3>지역코드 조회 (오피넷)</h3><p class="sub">시·도 선택 후 해당 시·군·구 코드를 조회합니다. 실시간 서버 연결이 필요합니다.</p><div class="toolbar"><button class="iconbtn" type="button" id="oilLoadAreas">시·도 불러오기</button><label>시·도 <select id="oilProvince" disabled><option value="">선택하세요</option></select></label><label>시·군·구 <select id="oilDistrict" disabled><option value="">시·도를 먼저 선택</option></select></label></div><div class="sub" id="oilAreaStatus" role="status"></div>';panel.append(areaPanel);
+const areaPanel=document.createElement('div');areaPanel.className='panel';areaPanel.style.marginTop='12px';areaPanel.innerHTML='<h3>지역코드 조회 (오피넷)</h3><p class="sub">시·도 선택 후 해당 시·군·구 코드를 조회합니다. 실시간 서버 연결이 필요합니다.</p><div class="toolbar"><button class="iconbtn" type="button" id="oilLoadAreas">시·도 불러오기</button><label>시·도 <select id="oilProvince" disabled><option value="">선택하세요</option></select></label><label>시·군·구 <select id="oilDistrict" disabled><option value="">시·도를 먼저 선택</option></select></label></div><div class="sub" id="oilAreaStatus" role="status"></div><div class="toolbar"><button type="button" class="primary" id="oilSigunAverage">선택 지역 평균 유가 조회</button></div><div id="oilSigunResults" class="tablewrap"></div>';panel.append(areaPanel);
 const target=document.getElementById('view');if(!target)return;
 target.before(panel);
 const q=s=>panel.querySelector(s),status=(t,ok=false)=>{q('#oilApiStatus').textContent=t;q('#oilApiBadge').textContent=ok?'중계 서버 연결':'미연결'};
@@ -17,4 +17,23 @@ q('#oilApiFetch').onclick=async()=>{const output=q('#oilApiResults');output.repl
 const province=q('#oilProvince'),district=q('#oilDistrict'),areaStatus=q('#oilAreaStatus');
 q('#oilLoadAreas').onclick=async()=>{areaStatus.textContent='오피넷 시·도 조회 중…';province.disabled=true;district.disabled=true;province.replaceChildren(new Option('선택하세요',''));district.replaceChildren(new Option('시·도를 먼저 선택',''));try{const j=await api('/api/areas');for(const x of j.items||[])province.add(new Option(x.name,x.code));province.disabled=false;areaStatus.textContent='시·도 '+(j.items||[]).length+'개 조회 완료'}catch(e){areaStatus.textContent='지역코드 조회 실패: '+e.message}};
 province.onchange=async()=>{district.disabled=true;district.replaceChildren(new Option('시·군·구 선택',''));if(!province.value)return;areaStatus.textContent='시·군·구 조회 중…';try{const j=await api('/api/areas?area='+encodeURIComponent(province.value));for(const x of j.items||[])district.add(new Option(x.name,x.code));district.disabled=false;areaStatus.textContent='시·군·구 '+(j.items||[]).length+'개 조회 완료'}catch(e){areaStatus.textContent='시·군·구 조회 실패: '+e.message}};
+
+q('#oilSigunAverage').onclick=async()=>{
+ const sido=province.value,sigun=district.value,output=q('#oilSigunResults');output.replaceChildren();
+ if(!sido){areaStatus.textContent='먼저 시·도를 선택하세요.';return}
+ const params=new URLSearchParams({sido});if(sigun)params.set('sigun',sigun);
+ areaStatus.textContent='오피넷 시·군·구 평균가격 조회 중…';
+ try{
+  const response=await api('/api/prices/sigun-average?'+params);
+  const rows=Array.isArray(response.items)?response.items:[];
+  areaStatus.textContent='실제 평균가격 '+rows.length+'건 조회 · '+new Date(response.fetchedAt).toLocaleString('ko-KR');
+  const names={B027:'휘발유',B034:'고급휘발유',D047:'경유',C004:'실내등유',K015:'자동차 LPG'};
+  const table=document.createElement('table'),thead=document.createElement('thead'),tr=document.createElement('tr');
+  for(const n of ['시·군·구','유종','평균가격(원/L)','전일 대비']){const th=document.createElement('th');th.textContent=n;tr.append(th)}thead.append(tr);table.append(thead);
+  const tbody=document.createElement('tbody');
+  for(const row of rows){const t=document.createElement('tr');const diff=Number(row.difference);
+   for(const v of [row.sigunName||row.sigunCode,names[row.fuelCode]||row.fuelCode,Number(row.price).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}),Number.isFinite(diff)?(diff>0?'+':'')+diff.toFixed(2):'—']){const td=document.createElement('td');td.textContent=v;t.append(td)}tbody.append(t)}
+  table.append(tbody);output.append(table);
+ }catch(e){areaStatus.textContent='평균 유가 조회 실패: '+e.message}
+};
 })();
