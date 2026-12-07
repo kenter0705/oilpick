@@ -19,7 +19,8 @@ async function opinet(path,params,key){
  }
  const u=new URL('https://www.opinet.co.kr/api/'+path);
  u.searchParams.set('out','json');
- u.searchParams.set('code',key);
+ u.searchParams.set('certkey',key);
+ u.searchParams.set('_t',String(Date.now()));
  for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
  const response=await fetch(u.toString(),{headers:{Accept:'application/json'}});
  if(!response.ok)throw new Error('UPSTREAM_HTTP_'+response.status);
