@@ -13,10 +13,38 @@ function showKakaoLinks(){const side=q('#oilNearbyRealMap');if(!side)return;side
 async function lookup(){const token=++state.token,button=q('#oilNearbyGps');if(!button)return;if(!navigator.geolocation){status('브라우저에서 GPS를 지원하지 않습니다.');return}button.disabled=true;status('GPS 위치 권한을 요청합니다…');try{
 const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:30000}));
 if(token!==state.token)return;state.position={lat:position.coords.latitude,lng:position.coords.longitude};
-const [x,y]=coordsToKATEC(state.position.lat,state.position.lng);const params=new URLSearchParams({x:String(x),y:String(y),radius:q('#oilNearbyRadius').value,sort:q('#oilNearbySort').value,fuel:FUELS[q('#fuel')?.value]||'gasoline'});
-status('오피넷 주변 주유소 가격을 조회 중입니다…');
-const response=await fetch(API+'/api/stations/around?'+params);const body=await response.json();if(!response.ok)throw Error(body.message||body.error||'오피넷 조회 실패');
-if(token!==state.token)return;state.items=(body.items||[]).slice(0,20);fillResults();showKakaoLinks();status('실제 오피넷 주유소 '+state.items.length+'곳 · '+new Date(body.fetchedAt).toLocaleString('ko-KR')+' 조회. 거리는 GPS 기준점과 주유소 사이의 거리입니다.');
+const [x,y]=coordsToKATEC(state.position.lat,state.position.lng);
+const wantedRadius=Number(q('#oilNearbyRadius').value),fuel=FUELS[q('#fuel')?.value]||'gasoline',sort=q('#oilNearbySort').value;
+const centers=[[x,y]];
+// Official Opinet aroundAll.do accepts at most 5,000 m per request.
+// For a larger selected radius sample six evenly spaced outer points.
+// This is exploratory coverage only, not an exhaustive 30 km station search.
+if(wantedRadius>5000){const offset=Math.max(1000,wantedRadius-3500);for(let k=0;k<6;k++){const a=k*Math.PI/3;centers.push([x+Math.cos(a)*offset,y+Math.sin(a)*offset])}}
+const unique=new Map();let succeeded=0,failed=0;
+for(let i=0;i<centers.length;i++){
+ if(token!==state.token)return;
+ status('오피넷 실제 가격 검색 중 · '+(i+1)+'/'+centers.length+'개 검색 지점');
+ const c=centers[i],params=new URLSearchParams({x:String(c[0]),y:String(c[1]),radius:'5000',sort,fuel});
+ try{
+  const response=await fetch(API+'/api/stations/around?'+params);
+  const body=await response.json();if(!response.ok)throw Error(body.message||body.error||'조회 실패');
+  succeeded++;
+  for(const item of body.items||[]){
+   if(item.x===null||item.y===null||!Number.isFinite(Number(item.x))||!Number.isFinite(Number(item.y)))continue;
+   const meters=Math.hypot(Number(item.x)-x,Number(item.y)-y);
+   if(meters>wantedRadius)continue;
+   const key=item.id||String(item.name)+'-'+item.x+'-'+item.y;
+   const existing=unique.get(key);
+   if(!existing||Number(item.price)<Number(existing.price))unique.set(key,{...item,distanceMeters:meters});
+  }
+ }catch(e){failed++}
+}
+if(token!==state.token)return;
+state.items=[...unique.values()].sort((a,b)=>sort==='2'?a.distanceMeters-b.distanceMeters:Number(a.price)-Number(b.price)).slice(0,20);
+fillResults();showKakaoLinks();
+const partial=wantedRadius>5000;
+status('실제 오피넷 주유소 '+state.items.length+'곳 · 반경 '+wantedRadius/1000+'km · '+succeeded+'/'+centers.length+'개 지점 조회'+(partial?' · 일부 지점 표본 검색이므로 반경 내 모든 주유소를 포함하지 않습니다.':'')+(failed?' · '+failed+'개 지점 조회 실패':''));
+
 }catch(e){if(token===state.token)status(e.code===1?'GPS 위치 사용 권한이 거부되었습니다. 브라우저에서 허용하세요.':e.code===2?'현재 위치를 확인할 수 없습니다.':e.code===3?'GPS 조회 시간이 초과됐습니다.':e.message)}finally{if(button.isConnected)button.disabled=false}}
 window.oilNearbyMount=()=>{const button=q('#oilNearbyGps');if(!button||button.dataset.bound)return;button.dataset.bound='1';button.onclick=lookup;for(const id of ['#oilNearbyRadius','#oilNearbySort'])q(id).onchange=()=>{if(state.position)lookup()};fillResults();showKakaoLinks();};
 if(q('#oilNearbyGps'))window.oilNearbyMount();
