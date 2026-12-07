@@ -17,11 +17,12 @@ HISTORY = pathlib.Path("data/daily-prices-history.csv")
 CSV_FIELDS = ("date", "kind", "fuel", "station_id", "price")
 FUEL_CODES = ("gasoline", "diesel", "premium", "kerosene", "lpg")
 MAX_STATIONS = 20
-# Exactly 6 routine Opinet calls + at most 4 rotating province queries per run.
-# No per-user/per-filter price calls are part of the scheduled snapshot.
-MAX_OPINET_CALLS = 10
+# Daily allocation: 1 national average + 5 nationwide fuel TOP20
+# + 17 provinces × 2 common fuels = 40 attempts maximum.
+# The gateway's 50/day hard limit leaves ten calls for explicit live requests.
+MAX_OPINET_CALLS = 40
 PROVINCES = ('01','02','03','04','05','06','07','08','09','10','11','14','15','17','18','19','20')
-REGION_BATCH = 4
+REGIONAL_FUELS = ('gasoline', 'diesel')
 
 
 def fetch(path):
@@ -59,10 +60,11 @@ def main():
     collected = {}
     jobs = [("averages", "/api/prices/average")]
     jobs += [("lowest:" + fuel, "/api/prices/lowest?fuel=" + fuel + "&cnt=20") for fuel in FUEL_CODES]
-    # Rotate four province snapshots per day; all 17 provinces covered over five days.
-    day_slot = (dt.date.fromisoformat(today).toordinal() * REGION_BATCH) % len(PROVINCES)
-    chosen = [PROVINCES[(day_slot + i) % len(PROVINCES)] for i in range(REGION_BATCH)]
-    jobs += [("region:" + code, "/api/prices/lowest?fuel=gasoline&area=" + code + "&cnt=20") for code in chosen]
+    # Collect all provinces on the same day, only once per province and fuel.
+    # No regional price request is needed when users change the UI filters.
+    jobs += [("region:" + code + ":" + fuel,
+              "/api/prices/lowest?fuel=" + fuel + "&area=" + code + "&cnt=20")
+             for code in PROVINCES for fuel in REGIONAL_FUELS]
     jobs += [("highway", "/api/highway/prices")]  # Expressway API, not Opinet.
     op_calls = 0
     for label, url in jobs:
@@ -95,8 +97,12 @@ def main():
             if label.startswith("lowest:"):
                 snap["lowest"][label.partition(":")[2]] = entry
             elif label.startswith("region:"):
-                code = label.partition(":")[2]
-                snap["regions"][code] = entry
+                _, code, fuel = label.split(":", 2)
+                # Keep collectedAt separately for each province and fuel.
+                prior = snap["regions"].get(code)
+                region = dict(prior) if isinstance(prior, dict) else {}
+                region[fuel] = entry
+                snap["regions"][code] = region
             else:
                 snap[label] = entry
             succeeded += 1
@@ -139,6 +145,7 @@ def main():
     snap["lastSuccessfulCollection"] = dt.datetime.now(dt.timezone.utc).isoformat()
     snap["scheduledOpinetCallAttempts"] = op_calls
     snap["scheduledOpinetCallCap"] = MAX_OPINET_CALLS
+    snap["workerDailyOpinetCallCap"] = 50
     DEST.parent.mkdir(parents=True, exist_ok=True)
     DEST.write_text(json.dumps(snap, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print("Daily snapshot: successful sources =", succeeded, "failed =", len(errors))
