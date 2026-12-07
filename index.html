@@ -608,6 +608,106 @@ body[data-oil-tab="4"] .oil-car-controls{display:grid!important}
  .oil-mobile-fuel{padding:11px 10px}
 }
 @media(max-width:370px){.topright{width:100%;justify-content:flex-end}.oil-mobile-actions{grid-template-columns:1fr}}
+
+/* APP-LIKE MOBILE NAVIGATION: no horizontally overflowing tabs. */
+@media(min-width:1000px){
+ #menu .oil-mobile-nav,#menu .oil-mobile-extra-panel{display:none!important}
+}
+@media(max-width:999px){
+ #menu.menu{
+  position:fixed!important;
+  top:auto!important;
+  bottom:0!important;
+  left:0!important;
+  right:0!important;
+  z-index:1200!important;
+  box-sizing:border-box;
+  width:100%!important;
+  max-width:100vw!important;
+  margin:0!important;
+  padding:7px max(7px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))!important;
+  background:#ffffff!important;
+  border-top:1px solid #d9e6dc!important;
+  box-shadow:0 -6px 22px #1a43211b;
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  gap:4px!important;
+  align-items:stretch;
+  overflow:visible!important;
+  border-radius:0!important;
+  scroll-snap-type:none!important;
+  height:auto!important;
+ }
+ #menu .oil-desktop-nav{display:none!important}
+ #menu .oil-mobile-nav{
+  display:flex!important;
+  justify-content:center;
+  align-items:center;
+  text-align:center;
+  min-width:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-height:50px!important;
+  padding:8px 2px!important;
+  border-radius:9px!important;
+  white-space:normal!important;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+  font-size:clamp(10px,2.75vw,13px)!important;
+  font-weight:800!important;
+  line-height:1.15!important;
+  margin:0!important;
+  flex:none!important;
+ }
+ #menu .oil-mobile-nav.active{background:#246b4d!important;color:white!important}
+ #menu .oil-mobile-extra-panel{
+  grid-column:1/-1;
+  position:absolute;
+  bottom:calc(100% + 7px);
+  left:10px;
+  right:10px;
+  box-sizing:border-box;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  background:#fff;
+  border:1px solid #dae8dd;
+  box-shadow:0 -4px 23px #193e2733;
+  border-radius:15px;
+  padding:13px;
+  max-width:calc(100vw - 20px);
+ }
+ #menu .oil-mobile-extra-panel[hidden]{display:none!important}
+ #menu .oil-mobile-extra{
+  display:flex!important;
+  justify-content:center;
+  align-items:center;
+  min-width:0!important;
+  width:100%!important;
+  min-height:48px!important;
+  font-size:14px!important;
+  font-weight:750!important;
+  white-space:normal!important;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+  border-radius:9px!important;
+  padding:9px!important;
+  text-align:center;
+ }
+ .shell{
+  box-sizing:border-box;
+  padding-bottom:calc(100px + env(safe-area-inset-bottom))!important;
+  max-width:100%!important;
+ }
+ .shell,#view,.panel,.oil-nearby-grid,.oil-mobile-home,.oil-live-container{min-width:0;max-width:100%}
+ body{overflow-x:hidden!important}
+ .top{max-width:100%;box-sizing:border-box}
+ .oil-nearby-toolbar .primary,.oil-mobile-actions button,.oil-highway-direction{max-width:100%;min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:390px){
+ #menu .oil-mobile-nav{font-size:11px!important;padding:7px 1px!important}
+ #menu .oil-mobile-more-button{font-size:10px!important}
+}
 </style></head><body><main class="shell"><header class="top"><button type="button" class="brand oil-home-logo" data-tab="0" aria-label="오일픽 홈 화면으로 이동" title="홈 화면으로 이동">⛽ 오일픽 <span class="sub">OIL PICK</span></button><div class="topright"><button class="pill active" id="nearTop">내 주변</button><button class="pill" id="savedTop">저장한 곳 <span id="savedCount">0</span></button></div></header>
 <section class="hero"><div class="intro"><div class="eyebrow">FIND YOUR BETTER PRICE</div><h1>주유는 가볍게,<br><span>비교는 똑똑하게.</span></h1><p>유가와 주행 비용을 비교해 내게 맞는 주유소를 찾아보세요.</p></div><div class="heroCard"><strong>실질 순절약 계산</strong><div class="big" id="heroSaving">—</div><div class="small">기준가·주유량·우회 연료비를 반영한 예시</div></div></section>
 <nav id="menu" class="menu" aria-label="주유정보 메뉴"></nav><section class="toolbar panel oil-car-controls" aria-label="경로별 주유소 차량정보"><label><span class="oil-car-label">유종</span><select id="fuel"><option>고급휘발유</option><option selected>휘발유</option><option>경유</option><option>실내등유</option><option>자동차LPG</option></select></label><label><span class="oil-car-label">공인연비</span><span class="oil-car-input"><input id="eff" type="number" min=".1" step=".1" value="14.8"><span class="oil-car-unit">km/L</span></span></label><label><span class="oil-car-label">주유량</span><span class="oil-car-input"><input id="lit" type="number" min="1" value="40"><span class="oil-car-unit">L</span></span></label><label><span class="oil-car-label">기준가</span><span class="oil-car-input"><input id="base" type="number" min="0" value="1700"><span class="oil-car-unit">원/L</span></span></label></section><div class="notice">ⓘ 실시간 유가는 오피넷 API 조회 결과를 사용합니다. 일부 기존 예시 카드와 거리·절약 계산은 화면 검증용 데이터이므로 실제 주유 결정 전 공식 가격과 이동 경로를 확인하세요.</div><section id="view"></section><footer class="footer">오일픽 · 독립형 웹앱 데모 · <a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷에서 실제 가격 확인</a><div class="owner-credit" style="margin-top:9px;font-size:11px;line-height:1.6;font-weight:400;color:#829087;letter-spacing:0"><div>Copyright © Kim Hyun-sik</div><div>Email: <a href="mailto:kenter6746060@gmail.com" style="color:inherit;text-decoration:none">kenter6746060@gmail.com</a></div></div></footer></main><dialog id="details"><div id="detailBody"></div><button class="primary" id="closeDetails">닫기</button></dialog>
@@ -619,7 +719,15 @@ let mapInstance=null,mapTileLayer=null,mapMode='normal',roadviewInstance=null;co
 const pref=JSON.parse(localStorage.getItem('oilpick-car-v2')||'{}');for(const [k,v] of Object.entries(pref))if($('#'+k))$('#'+k).value=v;
 const idx=()=>fuels.indexOf($('#fuel').value),num=k=>Math.max(0,Number($('#'+k).value)||0),price=s=>s.p[idx()],net=s=>(num('base')-price(s))*num('lit')-s.km/Math.max(.1,num('eff'))*price(s);
 const mapSearch=s=>'https://map.kakao.com/link/search/'+encodeURIComponent(s),card=(title,body)=>'<div class="panel"><h3>'+title+'</h3>'+body+'</div>';
-function menu(){$('#menu').innerHTML=tabs.map((s,i)=>'<button class="tab '+(tab===i?'active':'')+'" data-tab="'+i+'">'+s+'</button>').join('')}
+let mobileMoreOpen=false;
+function menu(){
+ const mobileTitles=['홈','내 주변','지역별','고속도로','경로별 주유소','가격동향','공급사 비교','즐겨찾기'];
+ const desktop=tabs.map((label,i)=>'<button type="button" class="tab oil-desktop-nav '+(tab===i?'active':'')+'" data-tab="'+i+'">'+label+'</button>').join('');
+ const main=[0,1,2,3].map(i=>'<button type="button" class="tab oil-mobile-nav '+(tab===i?'active':'')+'" data-tab="'+i+'">'+mobileTitles[i]+'</button>').join('');
+ const other=[4,5,6,7].map(i=>'<button type="button" class="tab oil-mobile-extra '+(tab===i?'active':'')+'" data-tab="'+i+'">'+mobileTitles[i]+'</button>').join('');
+ const more='<button type="button" class="tab oil-mobile-nav oil-mobile-more-button '+(tab>3?'active':'')+'" data-mobile-more="1" aria-expanded="'+mobileMoreOpen+'" aria-controls="oilMobileExtra">전체 메뉴</button>';
+ $('#menu').innerHTML=desktop+main+more+'<div id="oilMobileExtra" class="oil-mobile-extra-panel" '+(mobileMoreOpen?'':'hidden')+'>'+other+'</div>';
+}
 function station(s){const n=net(s);return '<article class="panel station"><div class="row"><div><div class="stationTitle"><h3>'+esc(s.n)+'</h3><span class="tag">'+esc(s.brand)+'</span></div><div class="sub">'+esc(s.area)+' · 거리 '+s.km+'km (가상)</div><div class="small">'+[s.self?'셀프':'일반',s.wash?'세차':'',s.maint?'경정비':'',s.cvs?'편의점':'',s.day?'24시간':''].filter(Boolean).join(' · ')+'</div></div><div style="text-align:right"><div class="price">'+fmt(price(s))+'<span class="small"> 원/L</span></div><div class="'+(n>=0?'good':'bad')+'">순절약 '+(n>0?'+':'')+fmt(n)+'원</div></div></div><div class="actions"><button class="iconbtn" data-save="'+s.id+'">'+(saved.has(s.id)?'♥ 저장됨':'♡ 저장')+'</button><button class="iconbtn" data-detail="'+s.id+'">상세정보</button><a class="iconbtn" href="'+mapSearch(s.n)+'" target="_blank" rel="noopener">카카오맵 검색 ↗</a></div></article>'}
 function list(onlySaved=false){let a=data.filter(s=>(!onlySaved||saved.has(s.id))&&(!selfOnly||s.self)&&s.km<=radius&&(!search||(s.n+s.area+s.brand).toLowerCase().includes(search.toLowerCase())));if(sort==='price')a.sort((a,b)=>price(a)-price(b));if(sort==='distance')a.sort((a,b)=>a.km-b.km);if(sort==='net')a.sort((a,b)=>net(b)-net(a));return a.length?a.map(station).join(''):'<div class="panel empty">조건에 맞는 주유소가 없습니다.</div>'}
 function visibleStations(onlySaved=false){let a=data.filter(s=>(!onlySaved||saved.has(s.id))&&(!selfOnly||s.self)&&s.km<=radius&&(!search||(s.n+s.area+s.brand).toLowerCase().includes(search.toLowerCase())));if(sort==='price')a.sort((a,b)=>price(a)-price(b));if(sort==='distance')a.sort((a,b)=>a.km-b.km);if(sort==='net')a.sort((a,b)=>net(b)-net(a));return a}
@@ -639,7 +747,7 @@ if(tab===5){v='<div class="sectionHead"><h2>가격동향</h2><span class="sub">�
 if(tab===6){v='<div class="sectionHead"><h2>공급사별 비교</h2><span class="sub">상표별 판매가격 · 정유사 공급가격</span></div><div id="oilBrandsRoot" class="panel" aria-live="polite">공급사별 비교 그래프 불러오는 중…</div>'}
 if(tab===7){v='<div class="sectionHead"><h2>즐겨찾기 · 상세정보</h2><span class="sub">브라우저 기기별 저장</span></div>'+list(true)}
 $('#view').innerHTML=v;if(tab===0)window.oilMobileMount?.();if(tab===3)window.oilHighwayMount?.();if(tab===1){if(mapInstance){mapInstance.remove();mapInstance=null}window.oilNearbyMount?.()}else if(mapInstance){mapInstance.remove();mapInstance=null}}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab!==undefined){tab=+b.dataset.tab;render();if(b.classList.contains('oil-home-logo'))window.scrollTo({top:0,behavior:'smooth'})}if(b.dataset.save){const id=+b.dataset.save;saved.has(id)?saved.delete(id):saved.add(id);localStorage.setItem('oilpick-saved-v2',JSON.stringify([...saved]));render()}if(b.dataset.detail){const s=data.find(x=>x.id===+b.dataset.detail);$('#detailBody').innerHTML='<h2>'+esc(s.n)+'</h2><p>'+esc(s.area)+'</p><p>'+esc(s.brand)+' · '+(s.self?'셀프':'일반')+'</p><p class="stat">'+fmt(price(s))+'원/L (샘플)</p><p>세차 '+(s.wash?'있음':'없음')+' · 경정비 '+(s.maint?'있음':'없음')+' · 편의점 '+(s.cvs?'있음':'없음')+'</p><p><a href="'+mapSearch(s.n)+'" target="_blank" rel="noopener">카카오맵에서 이름 검색 ↗</a></p>';$('#details').showModal()}if(b.id==='closeDetails')$('#details').close();if(b.id==='restSearch'){const q=$('#restName').value.trim();if(q)window.open(mapSearch(q),'_blank','noopener');else alert('휴게소 이름을 입력하세요.')}if(b.id==='route'){const a=$('#from').value.trim(),z=$('#to').value.trim();if(!a||!z){alert('출발지와 도착지를 입력하세요.');return}window.open(mapSearch(a+' '+z+' 길찾기'),'_blank','noopener')}if(b.dataset.mapmode){setMapMode(b.dataset.mapmode)}if(b.id==='applyRoadview')initRoadview();if(b.id==='externalRoadview')window.open('https://map.kakao.com/','_blank','noopener');if(b.id==='mapLocate'){if(!navigator.geolocation){alert('위치 기능을 지원하지 않습니다.');return}navigator.geolocation.getCurrentPosition(p=>{if(mapInstance){mapInstance.setView([p.coords.latitude,p.coords.longitude],13);L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:8,color:'#1873e8',fillColor:'#1873e8',fillOpacity:.75}).addTo(mapInstance).bindPopup('현재 위치').openPopup()}},()=>alert('위치 권한을 확인해 주세요.'))}if(b.id==='locate')navigator.geolocation?navigator.geolocation.getCurrentPosition(()=>alert('위치 권한 확인됨. 현재 실제 주변 주유소 API가 연결되지 않아 데모 목록을 표시합니다.'),()=>alert('위치 권한이 거부되었거나 지원되지 않습니다.')):alert('위치 기능을 지원하지 않습니다.');if(b.id==='nearTop'){tab=1;render()}if(b.id==='savedTop'){tab=7;render()}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mobileMore!==undefined){mobileMoreOpen=!mobileMoreOpen;menu();return}if(b.dataset.tab!==undefined){tab=+b.dataset.tab;mobileMoreOpen=false;render();if(b.classList.contains('oil-home-logo'))window.scrollTo({top:0,behavior:'smooth'})}if(b.dataset.save){const id=+b.dataset.save;saved.has(id)?saved.delete(id):saved.add(id);localStorage.setItem('oilpick-saved-v2',JSON.stringify([...saved]));render()}if(b.dataset.detail){const s=data.find(x=>x.id===+b.dataset.detail);$('#detailBody').innerHTML='<h2>'+esc(s.n)+'</h2><p>'+esc(s.area)+'</p><p>'+esc(s.brand)+' · '+(s.self?'셀프':'일반')+'</p><p class="stat">'+fmt(price(s))+'원/L (샘플)</p><p>세차 '+(s.wash?'있음':'없음')+' · 경정비 '+(s.maint?'있음':'없음')+' · 편의점 '+(s.cvs?'있음':'없음')+'</p><p><a href="'+mapSearch(s.n)+'" target="_blank" rel="noopener">카카오맵에서 이름 검색 ↗</a></p>';$('#details').showModal()}if(b.id==='closeDetails')$('#details').close();if(b.id==='restSearch'){const q=$('#restName').value.trim();if(q)window.open(mapSearch(q),'_blank','noopener');else alert('휴게소 이름을 입력하세요.')}if(b.id==='route'){const a=$('#from').value.trim(),z=$('#to').value.trim();if(!a||!z){alert('출발지와 도착지를 입력하세요.');return}window.open(mapSearch(a+' '+z+' 길찾기'),'_blank','noopener')}if(b.dataset.mapmode){setMapMode(b.dataset.mapmode)}if(b.id==='applyRoadview')initRoadview();if(b.id==='externalRoadview')window.open('https://map.kakao.com/','_blank','noopener');if(b.id==='mapLocate'){if(!navigator.geolocation){alert('위치 기능을 지원하지 않습니다.');return}navigator.geolocation.getCurrentPosition(p=>{if(mapInstance){mapInstance.setView([p.coords.latitude,p.coords.longitude],13);L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:8,color:'#1873e8',fillColor:'#1873e8',fillOpacity:.75}).addTo(mapInstance).bindPopup('현재 위치').openPopup()}},()=>alert('위치 권한을 확인해 주세요.'))}if(b.id==='locate')navigator.geolocation?navigator.geolocation.getCurrentPosition(()=>alert('위치 권한 확인됨. 현재 실제 주변 주유소 API가 연결되지 않아 데모 목록을 표시합니다.'),()=>alert('위치 권한이 거부되었거나 지원되지 않습니다.')):alert('위치 기능을 지원하지 않습니다.');if(b.id==='nearTop'){tab=1;render()}if(b.id==='savedTop'){tab=7;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='search'){search=e.target.value;render();$('#search').focus();$('#search').setSelectionRange(search.length,search.length)}if(['eff','lit','base','fuel'].includes(e.target.id)){localStorage.setItem('oilpick-car-v2',JSON.stringify(Object.fromEntries(['eff','lit','base','fuel'].map(k=>[k,$('#'+k).value]))));render()}});
 document.addEventListener('change',e=>{if(e.target.id==='radius'){radius=+e.target.value;render()}if(e.target.id==='sort'){sort=e.target.value;render()}if(e.target.id==='self'){selfOnly=e.target.checked;render()}if(e.target.id==='road'){road=e.target.value;render()}if(e.target.id==='direction'){direction=e.target.value;render()}});
 render();
