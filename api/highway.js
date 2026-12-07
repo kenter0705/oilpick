@@ -37,11 +37,11 @@ async function obtainPrice(item,fuel){
 }
 
 let officialRows=null,officialError='',officialPromise=null;
-function normRoute(v){return String(v||'').replace(/고속도로|\\s|[-·]/g,'').replace(/선$/,'')}
-function stopCore(v){return String(v||'').split('(')[0].replace(/휴게소|주유소|\\s/g,'')}
+function normRoute(v){return String(v||'').replace(/고속도로|\s|[-·]/g,'').replace(/선$/,'')}
+function stopCore(v){return String(v||'').split('(')[0].replace(/휴게소|주유소|\s/g,'')}
 function officialMatch(item){
  if(!officialRows)return null;
- const suffix=(item.name.match(/\\(([^)]*)\\)/)||[])[1]||'';
+ const suffix=(item.name.match(/\(([^)]*)\)/)||[])[1]||'';
  const same=officialRows.filter(o=>normRoute(o.routeName)===normRoute(item.route)&&stopCore(o.serviceAreaName)===stopCore(item.name));
  const dir=same.filter(o=>o.direction===item.direction||(suffix&&(o.direction.includes(suffix)||o.serviceAreaName.includes('('+suffix+')'))));
  return dir.length===1?dir[0]:same.length===1&&item.direction==='양방향'?same[0]:null;
