@@ -85,6 +85,7 @@ function show(){
  const list=$('#oilHighwayList'),selector=$('#oilHighwayRouteMain');
  if(!list||!selector)return;
  route=selector.value||route;
+ window.oilTrafficUpdate?.(route,direction);
  const title=$('#oilHighwayListTitle'),counter=$('#oilHighwayCount');
  const dirButtons=[...document.querySelectorAll('[data-highway-direction]')];
  dirButtons.forEach(b=>{const active=b.dataset.highwayDirection===direction;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
