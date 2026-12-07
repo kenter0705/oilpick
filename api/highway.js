@@ -11,15 +11,17 @@ const FUELS=[['gasoline','휘발유'],['diesel','경유'],['lpg','LPG']];
 const quotes=()=>document.querySelectorAll('.oil-highway-price-button');
 const priceCache=new Map();
 const PRICE_STORAGE='oilpick-highway-prices-v1';
+const PRICE_RETENTION_MS=30*24*60*60*1000; // Preserve last verified prices; mark old values by date.
+const PRICE_FRESH_MS=6*60*60*1000;
 let autoObserver=null,autoCalls=0,autoBlocked=false,autoActive=0;
 const AUTO_MAX=8; // Protect the shared 300-requests/day Opinet quota.
 const autoQueue=[];
 try{
  const saved=JSON.parse(localStorage.getItem(PRICE_STORAGE)||'{}');
- for(const [k,v] of Object.entries(saved))if(v&&Date.now()-v.timestamp<6*60*60*1000&&v.result?.station?.price>0)priceCache.set(k,v);
+ for(const [k,v] of Object.entries(saved))if(v&&Date.now()-v.timestamp<PRICE_RETENTION_MS&&v.result?.station?.price>0)priceCache.set(k,v);
 }catch{}
 function storePrices(){
- try{const records={};for(const [k,v] of priceCache)if(v.result?.station?.price>0&&Date.now()-v.timestamp<6*60*60*1000)records[k]=v;localStorage.setItem(PRICE_STORAGE,JSON.stringify(records))}catch{}
+ try{const records={};for(const [k,v] of priceCache)if(v.result?.station?.price>0&&Date.now()-v.timestamp<PRICE_RETENTION_MS)records[k]=v;localStorage.setItem(PRICE_STORAGE,JSON.stringify(records))}catch{}
 }
 
 function keyFor(item,fuel){return [item.route,item.direction,item.name,fuel].join('|')}
@@ -32,7 +34,7 @@ function matchName(name,stop){
 }
 async function obtainPrice(item,fuel){
  const key=keyFor(item,fuel),cached=priceCache.get(key);
- if(cached&&Date.now()-cached.timestamp<(cached.result?6*60*60*1000:15*60*1000))return cached.result;
+ if(cached&&Date.now()-cached.timestamp<(cached.result?PRICE_FRESH_MS:15*60*1000))return cached.result;
  if(typeof proj4!=='function')throw Error('주유소 좌표 변환 기능이 아직 준비되지 않았습니다.');
  const [x,y]=proj4('EPSG:4326',KATEC,[Number(item.lng),Number(item.lat)]);
  const params=new URLSearchParams({x:String(x),y:String(y),radius:'2500',sort:'2',fuel});
@@ -75,10 +77,19 @@ function officialMatch(item){
  const dir=same.filter(o=>o.direction===item.direction||(suffix&&(o.direction.includes(suffix)||o.serviceAreaName.includes('('+suffix+')'))));
  return dir.length===1?dir[0]:same.length===1&&item.direction==='양방향'?same[0]:null;
 }
+function savedPriceText(item,fuel){
+ const cached=priceCache.get(keyFor(item,fuel));
+ const value=Number(cached?.result?.station?.price);
+ if(!Number.isFinite(value)||value<=0||!cached?.timestamp||Date.now()-cached.timestamp>PRICE_RETENTION_MS)return null;
+ const observed=cached.result.checkedAt||new Date(cached.timestamp).toISOString();
+ const when=new Date(observed);
+ const label=Number.isNaN(when.getTime())?'저장 가격':when.toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})+' 확인 · 저장 가격';
+ return '<strong class="oil-highway-summary-price">'+value.toLocaleString('ko-KR')+'원/L</strong><small> · '+esc(label)+'</small>';
+}
 function officialPriceText(item){
- if(!officialRows)return '<span class="oil-highway-price-missing">'+(officialError?'가격 API 미연결':'가격 조회 중')+'</span>';
  const o=officialMatch(item),n=Number(o?.prices?.[priceFuel]);
- return Number.isFinite(n)&&n>0?'<strong class="oil-highway-summary-price">'+n.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사</small>':'<span class="oil-highway-price-missing">가격 미확인</span>';
+ if(Number.isFinite(n)&&n>0)return '<strong class="oil-highway-summary-price">'+n.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사 저장 자료</small>';
+ return savedPriceText(item,priceFuel)||'<span class="oil-highway-price-missing">가격 정보 준비중</span>';
 }
 function loadOfficial(){
  if(officialRows||officialPromise)return;
@@ -177,7 +188,13 @@ function show(){
  if(!rows){list.textContent='공개 휴게소 목록을 불러오는 중입니다…';load();return}
  const found=rows.filter(item=>item.route===route&&(item.direction===direction||item.direction==='양방향'));
  if(counter)counter.textContent=found.length+'곳 (공개자료 일부, 완전한 목록 아님)';
- const apiState=$('#oilHighwayApiStatus');if(apiState)apiState.textContent=officialRows?'한국도로공사 주유가격 연결 · 휴게소명과 방향이 일치하는 가격만 표시':officialError?'서버 저장 가격 미확인: '+officialError+' · Cloudflare EX_API_KEY 등록과 최신 Worker 배포 상태를 확인하세요.':'한국도로공사 공식 판매가격 조회 중…';
+ const apiState=$('#oilHighwayApiStatus');
+ if(apiState){
+  const savedCount=found.filter(item=>officialPriceText(item).includes('oil-highway-summary-price')).length;
+  apiState.textContent= savedCount
+    ? '확인된 저장 가격 '+savedCount+'곳 표시 · 실시간 가격과 다를 수 있으니 기준일을 확인하세요.'
+    : officialPromise?'등록된 휴게소 가격을 확인하고 있습니다…':'현재 등록된 가격이 없습니다. 개별 휴게소에서 실제 주유가격 조회를 누르면 확인된 가격을 저장해 재표시합니다.';
+ }
  if(!found.length){
   list.innerHTML='<p class="oil-dash-empty">'+(error?'목록 불러오기 실패: '+esc(error):'선택 노선·방향에 등록된 휴게소 자료가 없습니다. 미등록을 휴게소가 없다는 의미로 해석하면 안 됩니다.')+'</p>';
   return;
@@ -189,7 +206,7 @@ function show(){
   const officialSearch='https://data.ex.co.kr/';
   const more=weeklyMatch(item);
   const weeklyInfo=more?'<p class="oil-highway-weekly-info">주간 확인 정보 · '+[more.company?'정유사 '+more.company:'',more.phone?'전화 '+more.phone:'',more.lpgAvailable?'LPG '+more.lpgAvailable:''].filter(Boolean).map(esc).join(' · ')+'</p>':'';
-  return '<details class="oil-highway-stop" data-price-index="'+rows.indexOf(item)+'" data-official="'+(officialMatch(item)?.prices?.[priceFuel]>0?'1':'0')+'"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
+  return '<details class="oil-highway-stop" data-price-index="'+rows.indexOf(item)+'" data-official="'+(Number(officialMatch(item)?.prices?.[priceFuel])>0?'1':'0')+'"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
    '<div class="oil-highway-stop-body">'+weeklyInfo+'<p>휴게소별 주유소 운영 여부, LPG·충전시설, 실시간 가격 및 진입 방향은 공식 데이터와 현장에서 추가 확인해야 합니다. 본 목록은 주행 순서가 아닙니다.</p>'+
    '<a href="'+kakao(term)+'" target="_blank" rel="noopener noreferrer">카카오맵에서 위치 확인</a>'+
    '<a href="'+kakao(route+' '+direction+' '+item.name+' 주유소')+'" target="_blank" rel="noopener noreferrer">주유소 검색</a>'+
