@@ -40,6 +40,37 @@ function renderBrand(root){
  root.querySelector('#oilBarFuel').onchange=e=>{state.barFuel=+e.target.value;renderBrand(root)};
 }
 function attach(){const root=document.querySelector('#oilTrendsRoot,#oilBrandsRoot');if(!root||root.dataset.ready==='1')return;root.dataset.ready='1';root.textContent='CSV 가격 자료를 불러오는 중…';getData().then(()=>{if(root.isConnected)root.id==='oilTrendsRoot'?renderTrend(root):renderBrand(root)}).catch(e=>{if(root.isConnected)root.textContent='데이터 로딩 실패: '+e.message})}
-const style=document.createElement('style');style.textContent='.oil-chart-card{border:1px solid #e2ebe5;background:#fff;border-radius:17px;padding:20px;margin:16px 0;box-shadow:0 5px 18px #1c4b3510}.oil-chart-card h3{font-size:16px;margin:0 0 16px}.oil-chart-svg{display:block;width:100%;height:auto;max-height:370px}.oil-chart-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:10px 0 18px}.oil-chart-controls label{display:flex;gap:5px;flex-direction:column;font-size:12px;color:#697970}.oil-chart-controls input,.oil-chart-controls select{border:1px solid #dce6df;border-radius:9px;background:white;padding:9px}.oil-chart-highlights{display:flex;gap:13px;flex-wrap:wrap}.oil-chart-highlights>div{flex:1;min-width:150px;border:1px solid #e4eee6;border-radius:13px;padding:14px;background:#fafdfb}.oil-chart-highlights span,.oil-chart-highlights small{display:block;color:#718174;font-size:12px}.oil-chart-highlights strong{font-size:23px;display:block;letter-spacing:-.6px}.oil-chart-source,.oil-chart-note{font-size:12px;color:#75857a;margin:9px 0 0}@media(max-width:600px){.oil-chart-card{padding:12px}.oil-chart-highlights strong{font-size:19px}}';document.head.append(style);
+const style=document.createElement('style');style.textContent='.oil-chart-card{border:1px solid #e2ebe5;background:#fff;border-radius:17px;padding:20px;margin:16px 0;box-shadow:0 5px 18px #1c4b3510}.oil-chart-card h3{font-size:16px;margin:0 0 16px}.oil-chart-svg{display:block;width:100%;height:auto;max-height:370px}.oil-chart-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:10px 0 18px}.oil-chart-controls label{display:flex;gap:5px;flex-direction:column;font-size:12px;color:#697970}.oil-chart-controls input,.oil-chart-controls select{border:1px solid #dce6df;border-radius:9px;background:white;padding:9px}.oil-chart-highlights{display:flex;gap:13px;flex-wrap:wrap}.oil-chart-highlights>div{flex:1;min-width:150px;border:1px solid #e4eee6;border-radius:13px;padding:14px;background:#fafdfb}.oil-chart-highlights span,.oil-chart-highlights small{display:block;color:#718174;font-size:12px}.oil-chart-highlights strong{font-size:23px;display:block;letter-spacing:-.6px}.oil-chart-source,.oil-chart-note{font-size:12px;color:#75857a;margin:9px 0 0}@media(max-width:600px){.oil-chart-card{padding:12px}.oil-chart-highlights strong{font-size:19px}}';
+style.textContent+=`
+/* Responsive line and bar chart readability */
+#oilTrendsRoot,#oilBrandsRoot{min-width:0;max-width:100%;overflow:hidden}
+.oil-chart-card{min-width:0}
+.oil-chart-svg{max-width:100%;overflow:visible}
+.oil-chart-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.oil-chart-controls label{min-width:0}
+.oil-chart-controls input,.oil-chart-controls select{width:100%;min-width:0;min-height:42px}
+.oil-chart-highlights>div{min-width:0}
+@media(min-width:741px) and (max-width:1099px){
+ .oil-chart-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:740px){
+ .oil-chart-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .oil-chart-controls label{font-size:11px}
+ .oil-chart-controls input,.oil-chart-controls select{font-size:16px;min-height:44px;padding:8px}
+ .oil-chart-controls button{grid-column:1/-1;min-height:44px}
+ .oil-chart-card{padding:10px 8px;margin:12px 0}
+ .oil-chart-card h3{font-size:14px;margin:0 0 9px}
+ .oil-chart-svg{width:100%;height:auto}
+ .oil-chart-highlights{gap:8px}
+ .oil-chart-highlights>div{padding:10px}
+ .oil-chart-highlights strong{font-size:17px}
+ .oil-chart-source,.oil-chart-note{line-height:1.55;overflow-wrap:anywhere}
+}
+@media(max-width:390px){
+ .oil-chart-controls{gap:7px}
+ .oil-chart-highlights{flex-direction:column}
+}
+`;
+document.head.append(style);
 const view=document.getElementById('view');if(view){new MutationObserver(attach).observe(view,{childList:true});attach()}
 })();
