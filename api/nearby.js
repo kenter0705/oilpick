@@ -5,6 +5,27 @@ const KATEC='+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 
 const FUELS={'휘발유':'gasoline','경유':'diesel','고급휘발유':'premium','실내등유':'kerosene','자동차LPG':'lpg'};
 const q=s=>document.querySelector(s),fmt=n=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:0});
 const state={position:null,items:[],token:0,failed:false};
+const SETTINGS_KEY='oilpick-nearby-search-v2';
+const DEFAULT_RADIUS=10000;
+function readSearchSettings(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
+  return {radius:[5000,10000,15000,20000,25000,30000].includes(Number(saved.radius))?Number(saved.radius):DEFAULT_RADIUS,sort:saved.sort==='1'?'1':'2'};
+ }catch{return {radius:DEFAULT_RADIUS,sort:'2'}}
+}
+function saveSearchSettings(){
+ try{localStorage.setItem(SETTINGS_KEY,JSON.stringify({radius:Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS,sort:q('#oilNearbySort')?.value||'2'}))}catch{}
+}
+const queryCache=new Map();
+async function cachedAround(params){
+ const key=params.toString(),cached=queryCache.get(key);
+ if(cached&&Date.now()-cached.timestamp<15*60*1000)return cached.data;
+ const response=await fetch(API+'/api/stations/around?'+params);
+ const body=await response.json();
+ if(!response.ok)throw Error(body.message||body.error||'조회 실패');
+ queryCache.set(key,{timestamp:Date.now(),data:body});
+ return body;
+}
 function status(msg){const el=q('#oilNearbyStatus');if(el)el.textContent=msg}
 function coordsToKATEC(lat,lng){if(typeof proj4!=='function')throw Error('위치 좌표 변환 모듈을 사용할 수 없습니다.');return proj4('EPSG:4326',KATEC,[lng,lat])}
 function kakaoSearch(station,route=false){const name=String(station.name||'주유소');if(station.x!=null&&station.y!=null&&typeof proj4==='function'){try{const [lng,lat]=proj4(KATEC,'EPSG:4326',[Number(station.x),Number(station.y)]);if(lng>=123&&lng<=133&&lat>=32&&lat<=40)return 'https://map.kakao.com/link/'+(route?'to':'map')+'/'+encodeURIComponent(name)+','+lat.toFixed(6)+','+lng.toFixed(6)}catch{}}const term=[name,station.address].filter(Boolean).join(' ');return 'https://map.kakao.com/?q='+encodeURIComponent(term)}
@@ -13,20 +34,25 @@ async function lookup(){const token=++state.token,button=q('#oilNearbyGps');if(!
 const position=await (async()=>{if(!window.isSecureContext)throw Error('GPS 위치 검색은 HTTPS 사이트에서만 실행됩니다.');const options=[{enableHighAccuracy:true,timeout:12000,maximumAge:30000},{enableHighAccuracy:false,timeout:15000,maximumAge:60000}];let error;for(const option of options){try{return await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,option))}catch(e){error=e;if(e.code===1)break}}throw error})();
 if(token!==state.token)return;state.position={lat:position.coords.latitude,lng:position.coords.longitude};
 const [x,y]=coordsToKATEC(state.position.lat,state.position.lng);
-const wantedRadius=Number(q('#oilNearbyRadius').value),fuel=FUELS[q('#fuel')?.value]||'gasoline',sort=q('#oilNearbySort').value;
+const wantedRadius=Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS,fuel=FUELS[q('#fuel')?.value]||'gasoline',sort=q('#oilNearbySort')?.value||'2';
+saveSearchSettings();
 const centers=[[x,y]];
-// Official Opinet aroundAll.do accepts at most 5,000 m per request.
-// For a larger selected radius sample six evenly spaced outer points.
-// This is exploratory coverage only, not an exhaustive 30 km station search.
-if(wantedRadius>5000){const offset=Math.max(1000,wantedRadius-3500);for(let k=0;k<6;k++){const a=k*Math.PI/3;centers.push([x+Math.cos(a)*offset,y+Math.sin(a)*offset])}}
+// Opinet limits one aroundAll.do call to 5 km. Cover the requested 10 km
+// circle with one central tile and eight outer tiles. Larger ranges use a
+// limited sample rather than claiming exhaustive search.
+if(wantedRadius===10000){
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;centers.push([x+Math.cos(a)*7500,y+Math.sin(a)*7500])}
+}else if(wantedRadius>5000){
+ const offset=Math.max(1000,wantedRadius-3500);
+ for(let k=0;k<6;k++){const a=k*Math.PI/3;centers.push([x+Math.cos(a)*offset,y+Math.sin(a)*offset])}
+}
 const unique=new Map();let succeeded=0,failed=0;const failureReasons=[];
 for(let i=0;i<centers.length;i++){
  if(token!==state.token)return;
  status('오피넷 실제 가격 검색 중 · '+(i+1)+'/'+centers.length+'개 검색 지점');
  const c=centers[i],params=new URLSearchParams({x:String(c[0]),y:String(c[1]),radius:'5000',sort,fuel});
  try{
-  const response=await fetch(API+'/api/stations/around?'+params);
-  const body=await response.json();if(!response.ok)throw Error(body.message||body.error||'조회 실패');
+  const body=await cachedAround(params);
   succeeded++;
   for(const item of body.items||[]){
    if(item.x===null||item.y===null||!Number.isFinite(Number(item.x))||!Number.isFinite(Number(item.y)))continue;
@@ -39,10 +65,10 @@ for(let i=0;i<centers.length;i++){
  }catch(e){failed++;failureReasons.push(String(e.message||'네트워크 오류'))}
 }
 if(token!==state.token)return;
-state.items=[...unique.values()].sort((a,b)=>sort==='2'?a.distanceMeters-b.distanceMeters:Number(a.price)-Number(b.price)).slice(0,20);
+state.items=[...unique.values()].sort((a,b)=>(a.distanceMeters-b.distanceMeters)||(Number(a.price)-Number(b.price))).slice(0,20);
 state.failed=succeeded===0;
 fillResults();
-const partial=wantedRadius>5000;
+const partial=wantedRadius>10000;
 if(state.failed){
  const reason=[...new Set(failureReasons)].join(' / ').slice(0,240);
  status('오피넷 서버 조회 실패 ('+failed+'/'+centers.length+'건) · '+reason+' · 아래 지역 최저가 검색 또는 다시 검색을 이용하세요.');
@@ -77,6 +103,18 @@ async function searchArea(){
  }catch(e){if(token===state.token)status('지역 검색 실패: '+e.message)}
  finally{if(btn.isConnected)btn.disabled=false}
 }
-window.oilNearbyMount=()=>{const button=q('#oilNearbyGps');if(!button||button.dataset.bound)return;button.dataset.bound='1';button.onclick=lookup;ensureManualArea();for(const id of ['#oilNearbyRadius','#oilNearbySort'])q(id).onchange=()=>{if(state.position)lookup()};fillResults();};
+window.oilNearbyMount=()=>{
+ const radius=q('#oilNearbyRadius'),sort=q('#oilNearbySort');
+ const preferences=readSearchSettings();
+ if(radius)radius.value=String(preferences.radius);
+ if(sort)sort.value='2'; // Always present nearest stations first.
+ const button=q('#oilNearbyGps');if(!button)return;
+ if(!button.dataset.bound){
+  button.dataset.bound='1';button.onclick=lookup;ensureManualArea();
+  if(radius)radius.onchange=()=>{saveSearchSettings();if(state.position)lookup()};
+  if(sort)sort.onchange=()=>{sort.value='2';saveSearchSettings();if(state.position)lookup()};
+ }
+ fillResults();
+};
 if(q('#oilNearbyGps'))window.oilNearbyMount();
 })();
