@@ -46,6 +46,32 @@ const partial=wantedRadius>5000;
 status('실제 오피넷 주유소 '+state.items.length+'곳 · 반경 '+wantedRadius/1000+'km · '+succeeded+'/'+centers.length+'개 지점 조회'+(partial?' · 일부 지점 표본 검색이므로 반경 내 모든 주유소를 포함하지 않습니다.':'')+(failed?' · '+failed+'개 지점 조회 실패':''));
 
 }catch(e){if(token===state.token)status(e.code===1?'GPS 권한이 거부되었습니다. 휴대폰 위치 서비스와 브라우저 사이트 위치 권한을 허용하거나 아래 지역 검색을 이용하세요.':e.code===2?'현재 위치를 확인할 수 없습니다.':e.code===3?'GPS 조회 시간이 초과됐습니다. 지역별 검색을 이용할 수 있습니다.':e.message)}finally{if(button.isConnected)button.disabled=false}}
-window.oilNearbyMount=()=>{const button=q('#oilNearbyGps');if(!button||button.dataset.bound)return;button.dataset.bound='1';button.onclick=lookup;for(const id of ['#oilNearbyRadius','#oilNearbySort'])q(id).onchange=()=>{if(state.position)lookup()};fillResults();showKakaoLinks();};
+
+const MOBILE_AREAS=[['01','서울'],['02','경기'],['03','강원'],['04','충북'],['05','충남'],['06','전북'],['20','광주·전남'],['08','경북'],['09','경남'],['10','부산'],['11','제주'],['14','대구'],['15','인천'],['17','대전'],['18','울산'],['19','세종']];
+function ensureManualArea(){
+ const bar=q('.oil-nearby-toolbar');if(!bar||q('#oilMobileArea'))return;
+ const section=document.createElement('div');section.className='oil-manual-area';
+ const label=document.createElement('label');label.textContent='GPS가 안 될 때 ';
+ const select=document.createElement('select');select.id='oilMobileArea';select.setAttribute('aria-label','검색 시도');
+ select.add(new Option('지역 선택',''));for(const [id,name] of MOBILE_AREAS)select.add(new Option(name,id));
+ label.append(select);const btn=document.createElement('button');btn.type='button';btn.id='oilMobileAreaSearch';btn.className='iconbtn';btn.textContent='지역 최저가 검색';section.append(label,btn);bar.after(section);btn.onclick=searchArea;
+ const st=document.createElement('style');st.textContent='.oil-manual-area{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}.oil-manual-area label{display:flex;gap:7px;align-items:center;font-size:12px;color:#627565}.oil-manual-area select{min-height:40px;border:1px solid #dae8df;border-radius:9px;background:white;padding:6px 12px}.oil-nearby-card a.iconbtn{display:inline-block;margin-top:7px}@media(max-width:740px){.oil-manual-area{display:grid;grid-template-columns:1fr}.oil-manual-area label,.oil-manual-area select,.oil-manual-area button{width:100%;min-height:44px}.oil-nearby-card a.iconbtn{min-height:42px;padding:9px 12px}}';document.head.append(st)
+}
+async function searchArea(){
+ const code=q('#oilMobileArea')?.value;if(!code){status('검색할 지역을 선택하세요.');return}
+ const token=++state.token,btn=q('#oilMobileAreaSearch');btn.disabled=true;status('지역별 오피넷 실제 최저가 검색 중…');
+ try{
+  const params=new URLSearchParams({area:code,cnt:'20',fuel:FUELS[q('#fuel')?.value]||'gasoline'});
+  const response=await fetch(API+'/api/prices/lowest?'+params),body=await response.json();
+  if(!response.ok)throw Error(body.message||body.error||'오피넷 조회 오류');
+  if(token!==state.token)return;
+  state.items=(body.items||[]).filter(item=>item.price!==null&&Number.isFinite(Number(item.price))).slice(0,20);
+  state.position=null;fillResults();showKakaoLinks();
+  const label=MOBILE_AREAS.find(row=>row[0]===code)?.[1]||'선택 지역';
+  status(label+' 지역 최저가 '+state.items.length+'곳 조회 · GPS를 이용하지 않는 지역별 검색 결과입니다.');
+ }catch(e){if(token===state.token)status('지역 검색 실패: '+e.message)}
+ finally{if(btn.isConnected)btn.disabled=false}
+}
+window.oilNearbyMount=()=>{const button=q('#oilNearbyGps');if(!button||button.dataset.bound)return;button.dataset.bound='1';button.onclick=lookup;ensureManualArea();for(const id of ['#oilNearbyRadius','#oilNearbySort'])q(id).onchange=()=>{if(state.position)lookup()};fillResults();showKakaoLinks();};
 if(q('#oilNearbyGps'))window.oilNearbyMount();
 })();
