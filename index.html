@@ -10,7 +10,93 @@
 .leaflet-container .leaflet-tile-pane img,.leaflet-container .leaflet-marker-pane img{max-width:none!important;max-height:none!important}
 .leaflet-zoom-animated{transform-origin:0 0}.leaflet-pane{z-index:400}.leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}.leaflet-shadow-pane{z-index:500}.leaflet-marker-pane{z-index:600}.leaflet-tooltip-pane{z-index:650}.leaflet-popup-pane{z-index:700}
 .leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}.leaflet-top{top:0}.leaflet-right{right:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}.leaflet-control{position:relative;z-index:800;pointer-events:auto;clear:both}.leaflet-top .leaflet-control{margin-top:10px}.leaflet-left .leaflet-control{margin-left:10px}.leaflet-bottom .leaflet-control{margin-bottom:10px}.leaflet-right .leaflet-control{margin-right:10px}.leaflet-control-zoom a{display:block;width:30px;height:30px;text-align:center;line-height:30px;text-decoration:none;background:#fff;color:#333;font-size:20px}.leaflet-control-zoom{border:2px solid #ffffffa8;border-radius:5px;overflow:hidden}.leaflet-control-attribution{background:#fffc;color:#444;font-size:10px;padding:2px 5px}.leaflet-popup{position:absolute;text-align:center;margin-bottom:20px}.leaflet-popup-content-wrapper{background:#fff;border-radius:12px;box-shadow:0 4px 18px #0003;padding:8px}.leaflet-popup-content{margin:9px 12px}.leaflet-popup-tip-container{position:absolute;left:50%;margin-left:-20px;width:40px;height:20px;overflow:hidden}.leaflet-popup-tip{background:white;width:16px;height:16px;transform:rotate(45deg);margin:-9px auto 0;box-shadow:0 2px 8px #0002}
- .mapBox{height:410px;min-height:310px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-top:12px}.mapSwitch{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:8px 0}.mapSwitch button{padding:8px 13px;border:1px solid #d7e5d9;border-radius:9px;background:white;color:#146747;cursor:pointer;font-weight:700}.mapSwitch button.active{background:#146747;color:white}.rvPanel{border:1px solid #dce8de;border-radius:12px;padding:14px;background:#f7faf8;margin-top:12px}.rvPanel input{padding:9px;border:1px solid #ccd8cd;border-radius:8px;width:min(100%,350px)}.rvCanvas{width:100%;height:360px;margin-top:10px;border-radius:10px;background:#e5ece7;overflow:hidden}.mapLegend{font-size:12px;color:#596d60;margin:8px 0}.mapPrice{display:inline-block;background:#146747;color:white;border-radius:18px;padding:3px 8px;font-weight:800;box-shadow:0 2px 6px #0003;white-space:nowrap}.leaflet-div-icon{background:transparent;border:0}.leaflet-popup-content{line-height:1.7}.mapActions{display:flex;gap:8px;flex-wrap:wrap} @media(max-width:740px){.mapBox{height:350px}} </style></head><body><main class="shell"><header class="top"><div class="brand">⛽ 오일픽 <span class="sub">OIL PICK</span></div><div class="topright"><button class="pill active" id="nearTop">내 주변</button><button class="pill" id="savedTop">저장한 곳 <span id="savedCount">0</span></button></div></header>
+ .mapBox{height:410px;min-height:310px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-top:12px}.mapSwitch{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:8px 0}.mapSwitch button{padding:8px 13px;border:1px solid #d7e5d9;border-radius:9px;background:white;color:#146747;cursor:pointer;font-weight:700}.mapSwitch button.active{background:#146747;color:white}.rvPanel{border:1px solid #dce8de;border-radius:12px;padding:14px;background:#f7faf8;margin-top:12px}.rvPanel input{padding:9px;border:1px solid #ccd8cd;border-radius:8px;width:min(100%,350px)}.rvCanvas{width:100%;height:360px;margin-top:10px;border-radius:10px;background:#e5ece7;overflow:hidden}.mapLegend{font-size:12px;color:#596d60;margin:8px 0}.mapPrice{display:inline-block;background:#146747;color:white;border-radius:18px;padding:3px 8px;font-weight:800;box-shadow:0 2px 6px #0003;white-space:nowrap}.leaflet-div-icon{background:transparent;border:0}.leaflet-popup-content{line-height:1.7}.mapActions{display:flex;gap:8px;flex-wrap:wrap} @media(max-width:740px){.mapBox{height:350px}} 
+/* OILPICK mobile responsive layout v1.4 */
+html{overflow-x:hidden;-webkit-text-size-adjust:100%}
+body{min-width:0;overflow-x:hidden}
+.shell,.panel,.hero,.intro,.heroCard,.toolbar,.station,.stationTitle,.sectionHead,.row,.grid>*,.mapBox{min-width:0}
+button,input,select{max-width:100%}
+input,select{font-size:16px}
+.menu{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain}
+.menu .tab{scroll-snap-align:start;flex:none;min-height:42px}
+.mapBox{width:100%}
+.leaflet-container{font:12px/1.5 system-ui,"Malgun Gothic",sans-serif}
+.leaflet-control-attribution{max-width:80vw;white-space:normal}
+[hidden]{display:none!important}
+@media(max-width:900px){
+ .shell{max-width:100%;padding:18px 16px 36px}
+ .hero{grid-template-columns:1.08fr .92fr;gap:12px}
+ .heroCard{min-height:155px}
+ .toolbar.panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px}
+ .toolbar.panel label{min-width:0;display:flex;justify-content:space-between;gap:6px}
+ .toolbar.panel input,.toolbar.panel select{min-width:0;max-width:62%}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .station .row{flex-wrap:wrap}
+ .mapBox{height:430px}
+}
+@media(max-width:600px){
+ .shell{padding:12px 12px calc(30px + env(safe-area-inset-bottom))}
+ .top{margin-bottom:14px;gap:8px;align-items:center}
+ .brand{font-size:20px;white-space:nowrap}
+ .brand .sub{font-size:10px}
+ .topright{gap:5px}
+ .topright .pill{font-size:11px;padding:8px 10px;white-space:nowrap}
+ .intro{padding:4px 2px}
+ .hero{grid-template-columns:1fr;gap:10px;margin-bottom:8px}
+ .intro h1{font-size:clamp(29px,8vw,39px);line-height:1.17;letter-spacing:-1.2px;margin:8px 0}
+ .intro p{font-size:12px;margin:6px 0}
+ .heroCard{min-height:110px;border-radius:17px;padding:15px 17px;gap:6px}
+ .heroCard .big{font-size:26px;line-height:1.2}
+ .menu{position:sticky;top:0;z-index:1100;background:var(--bg);margin:0 -12px;padding:9px 12px 10px;gap:6px;border-bottom:1px solid #e5ebe6}
+ .menu .tab{padding:9px 12px;font-size:12px;min-height:40px}
+ .panel{padding:14px;border-radius:14px}
+ .toolbar.panel{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0;gap:10px}
+ .toolbar.panel label{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:11px}
+ .toolbar.panel input,.toolbar.panel select{max-width:none;width:100%;font-size:16px;min-height:40px}
+ .notice{font-size:11px;padding:10px 12px;line-height:1.6}
+ .sectionHead{margin:17px 0 9px;align-items:flex-start;gap:7px;flex-wrap:wrap}
+ .sectionHead h2{font-size:18px}
+ .grid,.grid.two{grid-template-columns:1fr;gap:9px}
+ .stat{font-size:25px}
+ .row{flex-wrap:wrap;gap:8px}
+ .station{margin:9px 0}
+ .station .row>div:first-child{flex:1 1 170px}
+ .station .row>div:last-child{text-align:right;margin-left:auto}
+ .station h3{font-size:15px}
+ .station .price{font-size:19px}
+ .actions{gap:6px;margin-top:11px}
+ .actions>*{flex:1 1 auto;text-align:center;min-height:38px}
+ .toolbar:not(.panel){gap:8px;display:flex;flex-wrap:wrap}
+ .toolbar:not(.panel)>.search{flex:1 1 100%;width:100%}
+ .toolbar:not(.panel) label{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:5px}
+ .toolbar:not(.panel) select,.toolbar:not(.panel) input{min-width:0}
+ .toolbar:not(.panel) .primary{flex:1 1 100%;min-height:43px}
+ .mapSwitch{gap:6px}
+ .mapSwitch button{flex:1 1 0;min-width:0;padding:10px 6px;font-size:12px;min-height:42px}
+ .mapSwitch input{flex:1 1 100%}
+ .mapBox{height:clamp(310px,95vw,440px);min-height:310px;border-radius:12px}
+ .rvCanvas{height:clamp(280px,90vw,430px)}
+ .rvPanel{padding:12px}
+ .mapLegend{font-size:11px}
+ .leaflet-control-zoom a{width:34px;height:34px;line-height:34px}
+ .mapPrice{font-size:11px;padding:3px 6px}
+ .tablewrap{max-width:100%;-webkit-overflow-scrolling:touch}
+ table{font-size:12px}
+ th,td{padding:9px 10px}
+ .filters{gap:6px}
+ .footer{font-size:11px;line-height:1.7}
+ dialog{width:calc(100% - 24px);max-height:calc(100dvh - 36px);overflow:auto;padding:17px}
+}
+@media(max-width:370px){
+ .shell{padding-left:9px;padding-right:9px}
+ .menu{margin-left:-9px;margin-right:-9px;padding-left:9px;padding-right:9px}
+ .brand{font-size:18px}
+ .topright .pill{padding:7px 8px;font-size:10px}
+ .intro h1{font-size:29px}
+ .toolbar.panel{gap:7px;padding:11px}
+ .mapBox{height:320px}
+}
+</style></head><body><main class="shell"><header class="top"><div class="brand">⛽ 오일픽 <span class="sub">OIL PICK</span></div><div class="topright"><button class="pill active" id="nearTop">내 주변</button><button class="pill" id="savedTop">저장한 곳 <span id="savedCount">0</span></button></div></header>
 <section class="hero"><div class="intro"><div class="eyebrow">FIND YOUR BETTER PRICE</div><h1>주유는 가볍게,<br><span>비교는 똑똑하게.</span></h1><p>유가와 주행 비용을 비교해 내게 맞는 주유소를 찾아보세요.</p></div><div class="heroCard"><strong>실질 순절약 계산</strong><div class="big" id="heroSaving">—</div><div class="small">기준가·주유량·우회 연료비를 반영한 예시</div></div></section>
 <nav id="menu" class="menu" aria-label="주유정보 메뉴"></nav><section class="toolbar panel"><label>유종 <select id="fuel"><option>고급휘발유</option><option selected>휘발유</option><option>경유</option><option>실내등유</option><option>자동차LPG</option></select></label><label>공인연비 <input id="eff" type="number" min=".1" step=".1" value="14.8">km/L</label><label>주유량 <input id="lit" type="number" min="1" value="40">L</label><label>기준가 <input id="base" type="number" min="0" value="1700">원/L</label></section><div class="notice">ⓘ 현재 주유소명·거리·가격은 <strong>화면 검증용 가상 데이터</strong>입니다. 오피넷 실시간 유가와 실제 지도·경로 API는 아직 연동되지 않았습니다. 실제 주유 판단에 사용하지 마세요.</div><section id="view"></section><footer class="footer">오일픽 · 독립형 웹앱 데모 · <a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷에서 실제 가격 확인</a></footer></main><dialog id="details"><div id="detailBody"></div><button class="primary" id="closeDetails">닫기</button></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script>
@@ -45,4 +131,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 document.addEventListener('input',e=>{if(e.target.id==='search'){search=e.target.value;render();$('#search').focus();$('#search').setSelectionRange(search.length,search.length)}if(['eff','lit','base','fuel'].includes(e.target.id)){localStorage.setItem('oilpick-car-v2',JSON.stringify(Object.fromEntries(['eff','lit','base','fuel'].map(k=>[k,$('#'+k).value]))));render()}});
 document.addEventListener('change',e=>{if(e.target.id==='radius'){radius=+e.target.value;render()}if(e.target.id==='sort'){sort=e.target.value;render()}if(e.target.id==='self'){selfOnly=e.target.checked;render()}if(e.target.id==='road'){road=e.target.value;render()}if(e.target.id==='direction'){direction=e.target.value;render()}});
 render();
+window.addEventListener('resize',()=>{if(mapInstance&&document.getElementById('stationMap')&&tab===1)requestAnimationFrame(()=>mapInstance&&mapInstance.invalidateSize())});
+window.addEventListener('orientationchange',()=>{if(mapInstance)requestAnimationFrame(()=>mapInstance&&mapInstance.invalidateSize())});
 </script></body></html>
