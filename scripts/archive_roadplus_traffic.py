@@ -29,6 +29,29 @@ DIRECTIONS = ("상행", "하행", "서울방향", "부산방향", "인천방향"
               "문산방향", "양주방향", "양방향", "서울", "부산", "강릉", "인천")
 
 
+DATE_PATTERN = re.compile(r"(?<!\\d)(?:(20\\d{2})[-./](\\d{1,2})[-./](\\d{1,2})|(\\d{2})[-./](\\d{1,2})[-./](\\d{1,2}))(?!\\d)")
+TIME_PATTERN = re.compile(r"(?<!\\d)([01]?\\d|2[0-3]):([0-5]\\d)(?!\\d)")
+
+
+def bulletin_date(message):
+    """Only explicit bulletin update dates qualify as today's information.
+
+    Pages contain old notices alongside current entries, so capture time alone
+    must never turn old messages into today's traffic news.
+    """
+    hits = []
+    for match in DATE_PATTERN.finditer(message):
+        if match.group(1):
+            y, m, d = map(int, match.group(1, 2, 3))
+        else:
+            y, m, d = 2000 + int(match.group(4)), int(match.group(5)), int(match.group(6))
+        try:
+            hits.append(dt.date(y, m, d))
+        except ValueError:
+            continue
+    return max(hits) if hits else None
+
+
 def norm(text):
     return re.sub(r"\s+", " ", str(text or "")).strip()
 
@@ -85,11 +108,15 @@ def extract_records(tables):
                 # Strict: traffic bulletin must include geographic / incident context.
                 if not re.search(r"사고|공사|정체|차단|통제|주의|작업|고장|분기점|나들목|휴게소|터널|교량|[0-9]+(?:\.[0-9]+)?[Kk]", message):
                     continue
+                day = bulletin_date(message)
+                # Only entries explicitly timestamped today may reach the driver UI.
+                if day != dt.datetime.now(KST).date():
+                    continue
                 key = (route, direction or "", message)
                 if key in seen:
                     continue
                 seen.add(key)
-                records.append({"route": route, "direction": direction, "text": message})
+                records.append({"route": route, "direction": direction, "text": message, "eventDate": day.isoformat()})
     return records
 
 
@@ -113,61 +140,49 @@ async def capture():
 
 def main():
     now = dt.datetime.now(dt.timezone.utc)
+    today = now.astimezone(KST).date().isoformat()
     old = {}
     if DEST.exists():
         try:
             old = json.loads(DEST.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             pass
-    history = []
-    for entry in old.get("history", []):
-        try:
-            observed = dt.datetime.fromisoformat(entry["observedAt"].replace("Z", "+00:00"))
-            if observed.tzinfo and now - RETENTION <= observed <= now:
-                history.append(entry)
-        except (KeyError, TypeError, ValueError):
-            pass
 
+    # Day rollover clears all past records, even if upstream is unavailable.
+    previous = old.get("current", []) if old.get("date") == today else []
+    prior_by_key = {
+        (r.get("route"), r.get("direction"), r.get("text")): r
+        for r in previous if r.get("eventDate") == today
+    }
     try:
-        current = asyncio.run(capture())
+        collected = asyncio.run(capture())
     except Exception as exc:
-        print("Capture failed; previous verified data retained:", type(exc).__name__, str(exc)[:160])
-        current = None
+        print("Roadplus capture unavailable:", type(exc).__name__, str(exc)[:160])
+        collected = None
 
-    if current is not None and current:
-        timestamp = now.isoformat()
-        active = []
-        existing = {(x.get("route"), x.get("direction"), x.get("text")) for x in history}
-        for record in current:
-            data = {**record, "observedAt": timestamp}
-            active.append(data)
-            key = (record["route"], record["direction"], record["text"])
-            if key not in existing:
-                history.append(data)
-                existing.add(key)
-        doc = {"schema": 1, "source": "한국도로공사 로드플러스", "sourceUrl": TARGET,
-               "capturedAt": timestamp, "captureStatus": "ok", "current": active,
-               "history": history[-1200:]}
+    if collected:
+        observed_at = now.isoformat()
+        current = []
+        for item in collected:
+            key = (item["route"], item["direction"], item["text"])
+            first_seen = prior_by_key.get(key, {}).get("firstSeenAt", observed_at)
+            current.append({**item, "firstSeenAt": first_seen, "observedAt": observed_at})
+        doc = {"schema": 2, "source": "한국도로공사 로드플러스",
+               "sourceUrl": TARGET, "date": today, "capturedAt": observed_at,
+               "captureStatus": "ok", "current": current, "history": []}
     else:
-        # Blank or failed page is not proof of 'no incidents'. Keep last verified
-        # bulletin and label it as saved, not current/live.
-        print("No independently verified bulletin rows; keeping last successful capture.")
-        doc = {"schema": 1, "source": "한국도로공사 로드플러스", "sourceUrl": TARGET,
-               "capturedAt": old.get("capturedAt"), "captureStatus": "unverified",
-               "current": old.get("current", []), "history": history[-1200:]}
-    # Remove old 'current' bulletin snapshots after two days.
-    if doc["capturedAt"]:
-        try:
-            t = dt.datetime.fromisoformat(doc["capturedAt"].replace("Z", "+00:00"))
-            if now - t > RETENTION:
-                doc["current"] = []
-                doc["capturedAt"] = None
-        except (ValueError, TypeError):
-            doc["current"] = []
-            doc["capturedAt"] = None
+        # A failed/empty capture is not proof that accidents have cleared.
+        # Only preserve entries whose source explicitly states today's date.
+        current = list(prior_by_key.values())
+        doc = {"schema": 2, "source": "한국도로공사 로드플러스",
+               "sourceUrl": TARGET, "date": today,
+               "capturedAt": old.get("capturedAt") if old.get("date") == today else None,
+               "captureStatus": "unverified", "current": current, "history": []}
+
     DEST.parent.mkdir(parents=True, exist_ok=True)
-    DEST.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    print("Latest confirmed:", len(doc["current"]), "48-hour history:", len(doc["history"]), "status:", doc["captureStatus"])
+    DEST.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\\n", encoding="utf-8")
+    print("KST date:", today, "today's confirmed bulletins:", len(doc["current"]),
+          "capture:", doc["captureStatus"])
 
 
 if __name__ == "__main__":
