@@ -53,5 +53,5 @@ window.oilMobileMount=()=>{
  const host=root();if(!host)return;
  paint();if(!loaded){loaded=true;load()}
 };
-if(root())window.oilMobileMount();
+if(root())window.oilMobileMount();else if(document.getElementById('oilMobileFuelAverages')&&!document.getElementById('oilMobileFuelAverages').hidden)window.oilMobileAverageMount();
 })();
