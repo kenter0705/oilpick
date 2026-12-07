@@ -83,7 +83,7 @@ def extract_records(tables):
                 if len(message) > 1200:
                     continue
                 # Strict: traffic bulletin must include geographic / incident context.
-                if not re.search(r"사고|공사|정체|차단|통제|주의|작업|고장|분기점|나들목|휴게소|터널|교량|[0-9]+(?:\\.[0-9]+)?[Kk]", message):
+                if not re.search(r"사고|공사|정체|차단|통제|주의|작업|고장|분기점|나들목|휴게소|터널|교량|[0-9]+(?:\.[0-9]+)?[Kk]", message):
                     continue
                 key = (route, direction or "", message)
                 if key in seen:
@@ -104,7 +104,7 @@ async def capture():
             tables = await page.locator("table").evaluate_all("""tables =>
               tables.map(t => [...t.querySelectorAll('tr')].map(tr =>
                 [...tr.children].filter(c=>c.matches('th,td')).map(c=>
-                  (c.innerText||'').replace(/\\s+/g,' ').trim())))""")
+                  (c.innerText||'').replace(/\s+/g,' ').trim())))""")
             print("Roadplus tables:", len(tables), "rows:", sum(map(len, tables)))
             return extract_records(tables)
         finally:
