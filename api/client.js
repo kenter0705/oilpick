@@ -103,7 +103,23 @@ target.before(panel);
 const q=s=>panel.querySelector(s),status=(t,ok=false)=>{q('#oilApiStatus').textContent=t;q('#oilApiBadge').textContent=ok?'중계 서버 연결':'미연결'};
 q('#oilApiUrl').value='https://oilpick-api.kenter6746060.workers.dev';
 function base(){const s=q('#oilApiUrl').value.trim();let u;try{u=new URL(s)}catch{throw Error('올바른 서버 주소를 입력해 주세요.')};if(u.protocol!=='https:')throw Error('HTTPS 서버만 허용합니다.');return u.origin}
-async function api(path){const u=base()+path;const controller=new AbortController();const id=setTimeout(()=>controller.abort(),12000);try{const r=await fetch(u,{signal:controller.signal,headers:{Accept:'application/json'}});let data;try{data=await r.json()}catch{throw Error('서버에서 JSON이 아닌 응답을 받았습니다.')};if(!r.ok)throw Error(data.message||data.error||'HTTP '+r.status);return data}finally{clearTimeout(id)}}
+async function api(path){
+ // Share the verified daily snapshot across every user. No Opinet call for these views.
+ if(path.startsWith('/api/prices/average')||path.startsWith('/api/prices/lowest')){
+  const url=new URL(path,'https://oilpick.local');
+  const area=url.searchParams.get('area');
+  if(path.startsWith('/api/prices/average')||!area){
+   const r=await fetch('./data/daily-prices.json',{cache:'no-store'});
+   if(!r.ok)throw Error('서버 저장 가격 파일 접근 실패');
+   const snap=await r.json();
+   const average=path.startsWith('/api/prices/average');
+   const item=average?snap.averages:snap.lowest?.[url.searchParams.get('fuel')||'gasoline'];
+   if(!Array.isArray(item?.items)||!item.items.length)throw Error('서버에 저장된 실제 가격이 아직 없습니다.');
+   const cnt=Number(url.searchParams.get('cnt')||20);
+   return {source:'Opinet saved daily prices',fetchedAt:item.collectedAt,items:average?item.items:item.items.slice(0,cnt)};
+  }
+ }
+ const u=base()+path;const controller=new AbortController();const id=setTimeout(()=>controller.abort(),12000);try{const r=await fetch(u,{signal:controller.signal,headers:{Accept:'application/json'}});let data;try{data=await r.json()}catch{throw Error('서버에서 JSON이 아닌 응답을 받았습니다.')};if(!r.ok)throw Error(data.message||data.error||'HTTP '+r.status);return data}finally{clearTimeout(id)}}
 panel.querySelectorAll('[data-live-tab]').forEach(btn=>{btn.onclick=()=>{panel.querySelectorAll('[data-live-tab]').forEach(b=>{const chosen=b===btn;b.classList.toggle('active',chosen);b.setAttribute('aria-selected',String(chosen))});panel.querySelectorAll('[data-live-pane]').forEach(p=>p.hidden=p.dataset.livePane!==btn.dataset.liveTab)}});
 q('#oilApiConnect').onclick=async()=>{status('서버 연결을 확인하고 있습니다…');try{const j=await api('/api/health');if(!j.ok)throw Error('상태 응답이 올바르지 않습니다.');localStorage.setItem(key,base());status(j.opinetConfigured?'중계 서버 연결됨 · 오피넷 키 설정됨':'서버 연결됨 · 오피넷 키 미등록',true)}catch(e){status('연결 실패: '+e.message)}};
 q('#oilApiFetch').onclick=async()=>{const output=q('#oilApiResults');output.replaceChildren();status('오피넷 유가 조회 중…');try{const fuels={'휘발유':'gasoline','경유':'diesel','고급휘발유':'premium','실내등유':'kerosene','자동차LPG':'lpg'};const selected=document.getElementById('fuel')?.value||'휘발유';const params=new URLSearchParams({fuel:fuels[selected]||'gasoline',cnt:q('#oilTopCount').value});if(q('#oilTopArea').value)params.set('area',q('#oilTopArea').value);const j=await api('/api/prices/lowest?'+params);const items=Array.isArray(j.items)?j.items:[];status('오피넷 실시간 API 응답 · '+items.length+'곳 · '+new Date(j.fetchedAt).toLocaleString('ko-KR'),true);if(!items.length){output.textContent='요청은 성공했지만 주유소 가격 데이터가 없습니다.';return}const table=document.createElement('table');const head=document.createElement('thead');head.innerHTML='<tr><th>주유소명</th><th>원/L</th><th>주소</th></tr>';table.append(head);const body=document.createElement('tbody');for(const s of items){const tr=document.createElement('tr');for(const value of [s.name,Number(s.price).toLocaleString('ko-KR'),s.address||'정보 없음']){const td=document.createElement('td');td.textContent=value;tr.append(td)}body.append(tr)}table.append(body);const wrap=document.createElement('div');wrap.className='tablewrap';wrap.append(table);output.append(wrap)}catch(e){status('조회 실패: '+e.message);output.textContent='데모 정보와 실제 데이터를 혼동하지 않도록 조회 실패 시 임의 가격은 표시하지 않습니다.'}};
