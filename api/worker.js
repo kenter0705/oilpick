@@ -15,7 +15,7 @@ function price(p){const n=Number(p);return Number.isFinite(n)&&n>0?n:null}
 function oilPrices(v){return (Array.isArray(v)?v:(v?[v]:[])).map(p=>({fuelCode:String(p.PRODCD||''),price:price(p.PRICE),date:String(p.TRADE_DT||''),time:String(p.TRADE_TM||'')})).filter(p=>p.fuelCode&&p.price!==null)}
 function dataAgeDays(v){if(!/^\d{8}$/.test(v))return null;const d=Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8));const now=Date.now();return Number.isFinite(d)?Math.floor((now-d)/86400000):null}
 export default {async fetch(request,env){const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
-const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'2.2'},200,headersOrigin);
+const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'2.3'},200,headersOrigin);
 if(!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
 try{
  if(u.pathname==='/api/stations/urea'){
@@ -82,7 +82,7 @@ try{
  if(area&&!/^(?:[0-9]{2}|[0-9]{4})$/.test(area))return reply({error:'INVALID_AREA',message:'지역코드는 시·도 2자리 또는 시·군·구 4자리 숫자여야 합니다.'},400,headersOrigin);
  if(!Number.isInteger(count)||count<1||count>20)return reply({error:'INVALID_COUNT',message:'조회 건수는 1~20이어야 합니다.'},400,headersOrigin);
  const params={prodcd:type==='lpg'?'K105':FUELS[type],cnt:String(count)};if(area)params.area=area;
- const j=await opinet('lowTop10.do',params,env.OPINET_API_KEY);if(!items(j).length)return reply({error:'OPINET_EMPTY',message:'오피넷에서 최저가 목록이 비어 있습니다. 인증키 유효성, API 승인 범위, 상위 서버 응답을 점검하세요.',endpoint:'lowTop10.do',fuel:type},502,headersOrigin);const arr=items(j).map(o=>({id:String(o.UNI_ID??o.OS_NM??''),name:o.OS_NM||'주유소',brand:o.POLL_DIV_CD||o.POLL_DIV_CO||'',address:o.NEW_ADR||o.VAN_ADR||'',price:price(o.PRICE),fuel:type,rawLocationAvailable:Boolean(o.GIS_X_COOR&&o.GIS_Y_COOR)})).filter(o=>o.price!==null);return reply({source:'Opinet',scope:area?'지역별 최저가':'전국 최저가',query:{area:area||null,cnt:count,fuel:type},fetchedAt:new Date().toISOString(),items:arr},200,headersOrigin)}
+ const j=await opinet('lowTop10.do',params,env.OPINET_API_KEY);if(!items(j).length)return reply({error:'OPINET_EMPTY',message:'오피넷에서 최저가 목록이 비어 있습니다. 인증키 유효성, API 승인 범위, 상위 서버 응답을 점검하세요.',endpoint:'lowTop10.do',fuel:type},502,headersOrigin);const arr=items(j).map(o=>({id:String(o.UNI_ID??o.OS_NM??''),name:o.OS_NM||'주유소',brand:o.POLL_DIV_CD||o.POLL_DIV_CO||'',address:o.NEW_ADR||o.VAN_ADR||'',price:price(o.PRICE),fuel:type,coordinateSystem:'KATEC',x:price(o.GIS_X_COOR),y:price(o.GIS_Y_COOR),rawLocationAvailable:Boolean(o.GIS_X_COOR&&o.GIS_Y_COOR)})).filter(o=>o.price!==null);return reply({source:'Opinet',scope:area?'지역별 최저가':'전국 최저가',query:{area:area||null,cnt:count,fuel:type},fetchedAt:new Date().toISOString(),items:arr},200,headersOrigin)}
  return reply({error:'NOT_FOUND'},404,headersOrigin)
 }catch(e){return reply({error:'UPSTREAM_ERROR',message:'오피넷 조회에 실패했습니다. API 키 권한과 제공 데이터 범위를 확인하세요.',reason:String(e?.message||'unknown').replace(/[A-Za-z0-9]{24,}/g,'[redacted]')},502,headersOrigin)}
 }};
