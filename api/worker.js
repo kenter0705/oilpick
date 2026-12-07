@@ -99,7 +99,7 @@ if(u.pathname==='/api/highway/alerts'){
   if(!response.ok)throw Error('EX_ALERTS_HTTP_'+response.status);
   const raw=await response.text();
   let j;try{j=JSON.parse(raw)}catch{throw Error('EX_ALERTS_BAD_JSON')}
-  const list=Array.isArray(j?.list)?j.list:Array.isArray(j?.items)?j.items:Array.isArray(j?.data)?j.data:Array.isArray(j?.realTimeSms)?j.realTimeSms:null;
+  const list=Array.isArray(j?.realTimeSMSList)?j.realTimeSMSList:Array.isArray(j?.list)?j.list:Array.isArray(j?.items)?j.items:Array.isArray(j?.data)?j.data:Array.isArray(j?.realTimeSms)?j.realTimeSms:(Number(j?.count)===0?[]:null);
   if(!list)throw Error('EX_ALERTS_UNEXPECTED_FORMAT');
   const norm=v=>String(v||'').replace(/고속도로|선|도로|[\s·-]/g,'').trim();
   const routeAlias={'경부':'경부','서해안':'서해안','영동':'영동','중부':'중부','중부내륙':'중부내륙','호남':'호남','남해':'남해','중앙':'중앙'};
