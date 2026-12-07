@@ -256,6 +256,34 @@ body[data-oil-tab="0"] .notice{display:none}
  .oil-dash-head{flex-wrap:wrap}
  .oil-dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Improved desktop navigation typography and prominent fuel price chart */
+@media(min-width:1000px){
+ .menu{width:244px;padding:90px 13px 24px!important}
+ .shell{margin-left:244px}
+ .menu::before{font-size:23px!important;top:28px;left:23px;letter-spacing:.1px}
+ .menu .tab{font-size:17px!important;font-weight:750!important;line-height:1.4!important;min-height:53px!important;padding:13px 16px!important;border-radius:11px!important;margin-bottom:5px!important}
+ .menu .tab.active{background:#eaf5e8!important;color:#10472e!important;box-shadow:0 2px 11px #0b2b1c25}
+ .menu .tab:hover:not(.active){background:#336b50!important;color:white!important}
+ .brand{font-size:27px!important}
+ .topright .pill{font-size:14px;min-height:42px}
+ .oil-dash-chart-feature{margin-bottom:14px;background:linear-gradient(180deg,#fff,#fcfefc);padding:20px 24px}
+ .oil-dash-chart-feature h3{font-size:19px}
+ .oil-dash-chart-feature .oil-dash-chart{max-height:270px}
+ .oil-dash-periods{display:flex;gap:5px;margin-left:auto}
+ .oil-dash-periods button{border:1px solid #dfebe1;background:white;border-radius:8px;padding:7px 14px;font-size:13px;color:#617d68;min-width:60px;cursor:pointer}
+ .oil-dash-periods button.active{background:#176b4c;color:white;border-color:#176b4c;font-weight:800}
+ .oil-dash-mini-averages{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+ .oil-dash-mini-averages>div{padding:14px;background:#f5f9f5;border:1px solid #edf1eb;border-radius:11px;display:flex;flex-direction:column;gap:3px}
+ .oil-dash-mini-averages span{color:#718477;font-size:12px}
+ .oil-dash-mini-averages strong{font-size:18px;color:#1d664b}
+}
+@media(min-width:1000px) and (max-width:1199px){
+ .menu{width:205px}.shell{margin-left:205px}
+ .menu .tab{font-size:15px!important;padding:12px 10px!important}
+ .oil-dash-head{flex-wrap:wrap}
+ .oil-dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style></head><body><main class="shell"><header class="top"><div class="brand">⛽ 오일픽 <span class="sub">OIL PICK</span></div><div class="topright"><button class="pill active" id="nearTop">내 주변</button><button class="pill" id="savedTop">저장한 곳 <span id="savedCount">0</span></button></div></header>
 <section class="hero"><div class="intro"><div class="eyebrow">FIND YOUR BETTER PRICE</div><h1>주유는 가볍게,<br><span>비교는 똑똑하게.</span></h1><p>유가와 주행 비용을 비교해 내게 맞는 주유소를 찾아보세요.</p></div><div class="heroCard"><strong>실질 순절약 계산</strong><div class="big" id="heroSaving">—</div><div class="small">기준가·주유량·우회 연료비를 반영한 예시</div></div></section>
 <nav id="menu" class="menu" aria-label="주유정보 메뉴"></nav><section class="toolbar panel"><label>유종 <select id="fuel"><option>고급휘발유</option><option selected>휘발유</option><option>경유</option><option>실내등유</option><option>자동차LPG</option></select></label><label>공인연비 <input id="eff" type="number" min=".1" step=".1" value="14.8">km/L</label><label>주유량 <input id="lit" type="number" min="1" value="40">L</label><label>기준가 <input id="base" type="number" min="0" value="1700">원/L</label></section><div class="notice">ⓘ 실시간 유가는 오피넷 API 조회 결과를 사용합니다. 일부 기존 예시 카드와 거리·절약 계산은 화면 검증용 데이터이므로 실제 주유 결정 전 공식 가격과 이동 경로를 확인하세요.</div><section id="view"></section><footer class="footer">오일픽 · 독립형 웹앱 데모 · <a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷에서 실제 가격 확인</a><div class="owner-credit" style="margin-top:9px;font-size:11px;line-height:1.6;font-weight:400;color:#829087;letter-spacing:0"><div>Copyright © Kim Hyun-sik</div><div>Email: <a href="mailto:kenter6746060@gmail.com" style="color:inherit;text-decoration:none">kenter6746060@gmail.com</a></div></div></footer></main><dialog id="details"><div id="detailBody"></div><button class="primary" id="closeDetails">닫기</button></dialog>
