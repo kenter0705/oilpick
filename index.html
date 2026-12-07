@@ -1100,8 +1100,9 @@ body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!import
   const body=document.createElement('tbody');
   for(const x of rows){
    const tr=document.createElement('tr');
+   const dateText=when&&Number.isFinite(Date.parse(when))?new Date(when).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'기준일 미확인';
    for(const v of [x.name||'상호 미확인',(Number(x.price)||0).toLocaleString('ko-KR')+'원/L',x.address||'주소 없음']){
-    const td=document.createElement('td');td.textContent=v;tr.append(td);
+    const td=document.createElement('td');td.textContent=v;if(v===((Number(x.price)||0).toLocaleString('ko-KR')+'원/L')){const small=document.createElement('small');small.style.cssText='display:block;font-size:11px;color:#75857a';small.textContent='기준 '+dateText;td.append(small)}tr.append(td);
    }
    const td=document.createElement('td'),a=document.createElement('a');a.href='https://map.kakao.com/?q='+encodeURIComponent([x.name,x.address].filter(Boolean).join(' '));a.target='_blank';a.rel='noopener noreferrer';a.textContent='지도';td.append(a);tr.append(td);body.append(tr);
   }
