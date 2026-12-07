@@ -13,9 +13,22 @@ function price(p){const n=Number(p);return Number.isFinite(n)&&n>0?n:null}
 function oilPrices(v){return (Array.isArray(v)?v:(v?[v]:[])).map(p=>({fuelCode:String(p.PRODCD||''),price:price(p.PRICE),date:String(p.TRADE_DT||''),time:String(p.TRADE_TM||'')})).filter(p=>p.fuelCode&&p.price!==null)}
 function dataAgeDays(v){if(!/^\d{8}$/.test(v))return null;const d=Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8));const now=Date.now();return Number.isFinite(d)?Math.floor((now-d)/86400000):null}
 export default {async fetch(request,env){const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
-const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'1.6'},200,headersOrigin);
+const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'1.7'},200,headersOrigin);
 if(!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
 try{
+ if(u.pathname==='/api/prices/sigun-average'){
+ const sido=(u.searchParams.get('sido')||'').trim();
+ const sigun=(u.searchParams.get('sigun')||'').trim();
+ const fuel=(u.searchParams.get('fuel')||'').trim();
+ if(!/^\d{2}$/.test(sido))return reply({error:'INVALID_SIDO',message:'시·도코드는 2자리 숫자여야 합니다.'},400,headersOrigin);
+ if(sigun&&(!/^\d{4}$/.test(sigun)||!sigun.startsWith(sido)))return reply({error:'INVALID_SIGUN',message:'시·군·구코드는 해당 시·도의 4자리 코드여야 합니다.'},400,headersOrigin);
+ if(fuel&&!Object.hasOwn(FUELS,fuel))return reply({error:'INVALID_FUEL'},400,headersOrigin);
+ const p={sido};if(sigun)p.sigun=sigun;if(fuel)p.prodcd=FUELS[fuel];
+ const j=await opinet('avgSigunPrice.do',p,env.OPINET_API_KEY);
+ const arr=items(j).map(o=>({sigunCode:String(o.SIGUNCD||''),sigunName:String(o.SIGUNNM||''),fuelCode:String(o.PRODCD||''),price:price(o.PRICE),difference:Number.isFinite(Number(o.DIFF))?Number(o.DIFF):null})).filter(o=>o.sigunCode&&o.fuelCode&&o.price!==null);
+ if(!arr.length)return reply({error:'OPINET_EMPTY',endpoint:'avgSigunPrice.do',message:'선택 지역의 평균 유가 데이터가 없습니다. 인증키 권한, 호출 한도, 지역코드를 확인하세요.'},502,headersOrigin);
+ return reply({source:'Opinet',scope:'sigun-average',fetchedAt:new Date().toISOString(),query:{sido,sigun:sigun||null,fuel:fuel||null},count:arr.length,items:arr},200,headersOrigin);
+ }
  if(u.pathname==='/api/areas'){
  const code=(u.searchParams.get('area')||'').trim();
  if(code && !/^[0-9]{2,5}$/.test(code))return reply({error:'INVALID_AREA_CODE',message:'오피넷 지역코드는 2~5자리 숫자만 허용합니다.'},400,headersOrigin);
