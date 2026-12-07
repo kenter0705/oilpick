@@ -1,0 +1,35 @@
+name: Mobile UI viewport check
+on:
+  push:
+    paths:
+      - "index.html"
+      - "api/**"
+      - "tests/mobile-layout.cjs"
+      - ".github/workflows/mobile-viewport.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile-layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser driver
+        run: npm install --no-save playwright-core
+      - name: Serve local app
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/oilpick-server.log 2>&1 &
+          sleep 2
+      - name: Validate mobile viewports
+        run: node tests/mobile-layout.cjs
+      - name: Upload mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oilpick-mobile-viewport-screenshots
+          path: mobile-test-results/*.png
+          if-no-files-found: ignore
