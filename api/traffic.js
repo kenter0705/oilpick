@@ -4,6 +4,9 @@ const API='https://oilpick-api.kenter6746060.workers.dev/api/highway/traffic';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 let route='',direction='',sequence=0,lastKey='',lastAt=0,cached=null;
+const REFRESH_MS=120000;
+let refreshTimer=null;
+function isTrafficVisible(){const el=$('oilTrafficContent');return !!(el&&el.isConnected&&!document.hidden&&el.getClientRects().length)}
 function norm(v){return String(v||'').replace(/고속도로|선|도로|\s/g,'')}
 function directionMatches(v,want){
  const s=String(v||'').trim();
@@ -45,7 +48,7 @@ async function update(nextRoute,nextDirection,force=false){
  const d=String(nextDirection||document.querySelector('[data-highway-direction].active')?.dataset.highwayDirection||'상행');
  route=r;direction=d;
  const key=norm(r);
- if(!force&&cached&&lastKey===key&&Date.now()-lastAt<3*60*1000){render(cached);return}
+ if(!force&&cached&&lastKey===key&&Date.now()-lastAt<REFRESH_MS){render(cached);return}
  const ticket=++sequence;
  render([], '한국도로공사 공식 '+r+' 소통정보를 불러오는 중입니다…');
  try{
@@ -68,6 +71,7 @@ function mount(){
  if(!btn)return;
  btn.onclick=()=>update($('oilHighwayRouteMain')?.value,document.querySelector('[data-highway-direction].active')?.dataset.highwayDirection,true);
  update();
+ if(refreshTimer===null){refreshTimer=setInterval(()=>{if(isTrafficVisible())update($('oilHighwayRouteMain')?.value,document.querySelector('[data-highway-direction].active')?.dataset.highwayDirection,true)},REFRESH_MS)}
 }
 if($('oilTrafficRefresh'))mount();
 })();
