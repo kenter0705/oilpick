@@ -915,9 +915,9 @@ body[data-oil-tab="4"] .toolbar.panel.oil-car-controls:not([hidden]){
  color:#74553b;
  line-height:1.6;
 }
-</style></head><body><main class="shell"><header class="top"><button type="button" class="brand oil-home-logo" data-tab="0" aria-label="오일픽 홈 화면으로 이동" title="홈 화면으로 이동">⛽ 오일픽 <span class="sub">OIL PICK</span></button><div class="topright"><button class="pill active" id="nearTop">내 주변</button><button class="pill" id="savedTop">저장한 곳 <span id="savedCount">0</span></button></div></header>
+</style></head><body><main class="shell"><header class="top"><button type="button" class="brand oil-home-logo" data-tab="0" aria-label="오일픽 홈 화면으로 이동" title="홈 화면으로 이동">⛽ 오일픽 <span class="sub">OIL PICK</span></button><div class="topright"><button type="button" class="pill oil-install-trigger" id="oilInstallTop" aria-haspopup="dialog" aria-controls="oilInstallDialog">📲 앱 설치</button><button class="pill active" id="nearTop">내 주변</button><button class="pill" id="savedTop">저장한 곳 <span id="savedCount">0</span></button></div></header>
 <section class="hero"><div class="intro"><div class="eyebrow">FIND YOUR BETTER PRICE</div><h1>주유는 가볍게,<br><span>비교는 똑똑하게.</span></h1><p>유가와 주행 비용을 비교해 내게 맞는 주유소를 찾아보세요.</p></div><div class="heroCard"><strong>실질 순절약 계산</strong><div class="big" id="heroSaving">—</div><div class="small">기준가·주유량·우회 연료비를 반영한 예시</div></div></section>
-<nav id="menu" class="menu" aria-label="주유정보 메뉴"></nav><section class="toolbar panel oil-car-controls" aria-label="경로별 주유소 차량정보"><label><span class="oil-car-label">유종</span><select id="fuel"><option>고급휘발유</option><option selected>휘발유</option><option>경유</option><option>실내등유</option><option>자동차LPG</option></select></label><label><span class="oil-car-label">공인연비</span><span class="oil-car-input"><input id="eff" type="number" min=".1" step=".1" value="14.8"><span class="oil-car-unit">km/L</span></span></label><label><span class="oil-car-label">주유량</span><span class="oil-car-input"><input id="lit" type="number" min="1" value="40"><span class="oil-car-unit">L</span></span></label><label><span class="oil-car-label">기준가</span><span class="oil-car-input"><input id="base" type="number" min="0" value="1700"><span class="oil-car-unit">원/L</span></span></label></section><section id="oilMobileFuelAverages" class="panel oil-mobile-average-strip" hidden aria-label="전국 유종별 평균가격" aria-live="polite"></section><div class="notice">ⓘ 실시간 유가는 오피넷 API 조회 결과를 사용합니다. 일부 기존 예시 카드와 거리·절약 계산은 화면 검증용 데이터이므로 실제 주유 결정 전 공식 가격과 이동 경로를 확인하세요.</div><section id="view"></section><footer class="footer">오일픽 · 독립형 웹앱 데모 · <a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷에서 실제 가격 확인</a><div class="owner-credit" style="margin-top:9px;font-size:11px;line-height:1.6;font-weight:400;color:#829087;letter-spacing:0"><div>Copyright © Kim Hyun-sik</div><div>Email: <a href="mailto:kenter6746060@gmail.com" style="color:inherit;text-decoration:none">kenter6746060@gmail.com</a></div></div></footer></main><dialog id="details"><div id="detailBody"></div><button class="primary" id="closeDetails">닫기</button></dialog>
+<section class="oil-install-home" id="oilInstallHome" aria-label="오일픽 앱 설치 안내"><span class="oil-install-home-icon" aria-hidden="true">📲</span><div><strong>오일픽을 홈 화면에 설치하세요</strong><small>휴대폰과 PC에서 앱처럼 바로 실행 · 기존 기능 그대로</small></div><button type="button" class="oil-install-trigger oil-install-home-button" id="oilInstallHomeButton">설치 방법 보기</button></section><nav id="menu" class="menu" aria-label="주유정보 메뉴"></nav><section class="toolbar panel oil-car-controls" aria-label="경로별 주유소 차량정보"><label><span class="oil-car-label">유종</span><select id="fuel"><option>고급휘발유</option><option selected>휘발유</option><option>경유</option><option>실내등유</option><option>자동차LPG</option></select></label><label><span class="oil-car-label">공인연비</span><span class="oil-car-input"><input id="eff" type="number" min=".1" step=".1" value="14.8"><span class="oil-car-unit">km/L</span></span></label><label><span class="oil-car-label">주유량</span><span class="oil-car-input"><input id="lit" type="number" min="1" value="40"><span class="oil-car-unit">L</span></span></label><label><span class="oil-car-label">기준가</span><span class="oil-car-input"><input id="base" type="number" min="0" value="1700"><span class="oil-car-unit">원/L</span></span></label></section><section id="oilMobileFuelAverages" class="panel oil-mobile-average-strip" hidden aria-label="전국 유종별 평균가격" aria-live="polite"></section><div class="notice">ⓘ 실시간 유가는 오피넷 API 조회 결과를 사용합니다. 일부 기존 예시 카드와 거리·절약 계산은 화면 검증용 데이터이므로 실제 주유 결정 전 공식 가격과 이동 경로를 확인하세요.</div><section id="view"></section><footer class="footer">오일픽 · 독립형 웹앱 데모 · <a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷에서 실제 가격 확인</a><div class="owner-credit" style="margin-top:9px;font-size:11px;line-height:1.6;font-weight:400;color:#829087;letter-spacing:0"><div>Copyright © Kim Hyun-sik</div><div>Email: <a href="mailto:kenter6746060@gmail.com" style="color:inherit;text-decoration:none">kenter6746060@gmail.com</a></div></div></footer></main><dialog id="details"><div id="detailBody"></div><button class="primary" id="closeDetails">닫기</button></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script>
 'use strict';const tabs=['종합현황','내 주변','지역별','고속도로 EX-OIL','경로별 주유소','가격동향','공급사별 비교','즐겨찾기·상세정보'],fuels=['고급휘발유','휘발유','경유','실내등유','자동차LPG'];
 const data=[{id:1,n:'그린에너지 정릉점',brand:'GS칼텍스',area:'서울 성북구 정릉로',km:.7,self:true,wash:false,maint:true,cvs:true,day:true,p:[1898,1698,1558,1390,1018]},{id:2,n:'행복주유소 길음점',brand:'알뜰주유소',area:'서울 성북구 길음로',km:1.2,self:true,wash:true,maint:false,cvs:true,day:false,p:[1879,1679,1539,1370,999]},{id:3,n:'북악셀프주유소',brand:'SK에너지',area:'서울 성북구 아리랑로',km:1.8,self:true,wash:false,maint:true,cvs:false,day:true,p:[1915,1715,1575,1410,1035]},{id:4,n:'한마음 주유소',brand:'HD현대오일뱅크',area:'서울 성북구 보국문로',km:2.4,self:false,wash:true,maint:false,cvs:true,day:false,p:[1948,1748,1608,1440,1068]},{id:5,n:'성북대로 주유소',brand:'S-OIL',area:'서울 성북구 동소문로',km:3.1,self:true,wash:false,maint:false,cvs:true,day:false,p:[1888,1688,1548,1380,1008]},{id:6,n:'삼양주유소',brand:'GS칼텍스',area:'서울 강북구 삼양로',km:3.8,self:false,wash:true,maint:true,cvs:true,day:true,p:[1929,1729,1589,1420,1049]}];
@@ -964,4 +964,48 @@ render();
 window.addEventListener('popstate',()=>{tab=screenFromUrl()??(window.matchMedia('(min-width:1000px)').matches?0:1);mobileMoreOpen=false;render()});
 window.addEventListener('resize',()=>{if(mapInstance&&document.getElementById('stationMap')&&tab===1)requestAnimationFrame(()=>mapInstance&&mapInstance.invalidateSize())});
 window.addEventListener('orientationchange',()=>{if(mapInstance)requestAnimationFrame(()=>mapInstance&&mapInstance.invalidateSize())});
-</script><script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js" defer></script><script src="./api/nearby.js?v=20261208-persist-results1" defer></script><script src="./api/client.js?v=20261208-savedcsv1"></script><script src="./api/trends.js"></script><script src="./api/desktop.js?v=20261208-snapshot1"></script><script src="./api/highway.js?v=20261208-snapshotweekly1"></script><script src="./api/traffic.js?v=20261208-keydiagnosis1"></script><script src="./api/mobile.js?v=20261208-snapshot1"></script></body></html>
+</script><script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js" defer></script><script src="./api/nearby.js?v=20261208-persist-results1" defer></script><script src="./api/client.js?v=20261208-savedcsv1"></script><script src="./api/trends.js"></script><script src="./api/desktop.js?v=20261208-snapshot1"></script><script src="./api/highway.js?v=20261208-snapshotweekly1"></script><script src="./api/traffic.js?v=20261208-keydiagnosis1"></script><script src="./api/mobile.js?v=20261208-snapshot1"></script><style>
+.oil-install-home{display:flex;align-items:center;gap:13px;margin:0 0 14px;padding:13px 16px;background:#eef7ef;border:1px solid #cce4d2;border-radius:13px;color:#194a34}
+.oil-install-home-icon{font-size:26px}.oil-install-home>div{flex:1;min-width:0}.oil-install-home strong{display:block;font-size:15px}.oil-install-home small{display:block;color:#5c7768;font-size:12px;margin-top:3px}
+.oil-install-home-button{font:inherit;cursor:pointer;background:#146747;color:#fff;border:0;border-radius:9px;padding:10px 14px;font-weight:750;white-space:nowrap}
+#oilInstallTop{cursor:pointer}
+.oil-install-dialog{border:1px solid #d6e5d9;border-radius:17px;box-shadow:0 20px 65px #152a2145;padding:0;max-width:min(460px,calc(100vw - 30px));width:100%;color:#1d382a;background:#fff}
+.oil-install-dialog::backdrop{background:#152b2290}
+.oil-install-dialog-inner{padding:24px}.oil-install-dialog h2{font-size:22px;margin:0 0 10px}.oil-install-dialog p{font-size:14px;line-height:1.7;margin:0 0 13px}.oil-install-dialog .oil-install-instruction{padding:14px;background:#f2f7f3;border-radius:10px;color:#375845;white-space:pre-line}
+.oil-install-dialog-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:15px}.oil-install-dialog-actions button{padding:11px 17px;border-radius:9px;font:inherit;font-weight:750;cursor:pointer}.oil-install-close{background:white;border:1px solid #cfddd3}.oil-install-confirm{background:#146747;color:white;border:1px solid #146747}
+@media(max-width:740px){.oil-install-home{flex-wrap:wrap;padding:12px;gap:8px}.oil-install-home>div{flex-basis:calc(100% - 46px)}.oil-install-home-button{width:100%;min-height:44px}.oil-install-home strong{font-size:14px}.oil-install-dialog-inner{padding:20px}}
+</style>
+<dialog id="oilInstallDialog" class="oil-install-dialog" aria-labelledby="oilInstallTitle"><div class="oil-install-dialog-inner"><h2 id="oilInstallTitle">📲 오일픽 앱 설치</h2><p>오일픽을 휴대폰 홈 화면이나 PC에 추가해 앱처럼 사용할 수 있습니다.</p><div class="oil-install-instruction" id="oilInstallInstruction" role="status">사용 중인 기기에 맞는 설치 방법을 확인하세요.</div><div class="oil-install-dialog-actions"><button type="button" class="oil-install-close" id="oilInstallClose">닫기</button><button type="button" class="oil-install-confirm" id="oilInstallConfirm">설치하기</button></div></div></dialog>
+<script>
+(function(){
+ let deferredInstall=null;
+ const dialog=document.getElementById('oilInstallDialog'), info=document.getElementById('oilInstallInstruction'), action=document.getElementById('oilInstallConfirm');
+ if(!dialog||!info||!action)return;
+ const ua=navigator.userAgent||'';
+ const ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const android=/Android/i.test(ua);
+ const standalone=window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true;
+ function update(){
+  if(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true){
+   info.textContent='오일픽이 이미 앱으로 설치되어 실행 중입니다.';
+   action.hidden=true;return;
+  }
+  if(deferredInstall){
+   info.textContent='설치하기 버튼을 누르면 브라우저의 앱 설치 창이 표시됩니다.';
+   action.hidden=false;action.textContent='설치하기';return;
+  }
+  action.hidden=true;
+  if(ios)info.textContent='아이폰·아이패드: Safari에서 오일픽을 연 뒤 공유 버튼(□↑) → 홈 화면에 추가 → 추가를 누르세요. 다른 브라우저에서는 Safari로 열어 진행하세요.';
+  else if(android)info.textContent='안드로이드: Chrome에서 오른쪽 위 ⋮ 메뉴 → 앱 설치 또는 홈 화면에 추가를 선택하세요.';
+  else info.textContent='PC: Chrome 또는 Edge의 주소창 설치 아이콘을 누르거나, 브라우저 메뉴에서 앱 설치를 선택하세요. 설치 메뉴가 안 보이면 브라우저에서 이 사이트의 설치 가능 여부를 확인하세요.';
+ }
+ function show(){update();if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');}
+ document.querySelectorAll('.oil-install-trigger').forEach(el=>el.addEventListener('click',show));
+ document.getElementById('oilInstallClose')?.addEventListener('click',()=>dialog.close?.()||dialog.removeAttribute('open'));
+ action.addEventListener('click',async()=>{if(!deferredInstall){update();return;}const prompt=deferredInstall;deferredInstall=null;try{await prompt.prompt();await prompt.userChoice;}catch(e){console.warn('App install unavailable',e);}update();});
+ window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();deferredInstall=ev;update();});
+ window.addEventListener('appinstalled',()=>{deferredInstall=null;update();});
+ if(standalone)document.getElementById('oilInstallHome')?.setAttribute('hidden','');
+ update();
+})();
+</script></body></html>
