@@ -1,0 +1,33 @@
+name: Save daily fuel price snapshot
+on:
+  schedule:
+    - cron: "15 1 * * *" # 10:15 KST daily
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: oilpick-daily-price-snapshot
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect verified prices via API gateway
+        run: python scripts/archive_daily_snapshot.py
+      - name: Publish stored snapshot when it changed
+        run: |
+          if git diff --quiet -- data/daily-prices.json && ! git ls-files --others --exclude-standard -- data/daily-prices.json | grep -q .; then
+            echo "No new verified price data"
+            exit 0
+          fi
+          git config user.name "oilpick-snapshot[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/daily-prices.json
+          git commit -m "data: update verified daily fuel price snapshot"
+          git push
