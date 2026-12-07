@@ -1123,9 +1123,10 @@ body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!import
     const response=await fetch('./data/daily-prices.json',{cache:'no-store'});
     if(response.ok){
      const snapshot=await response.json();
-     const source=state.fuel==='gasoline'?snapshot.regions?.[state.sido]:null;
+     const source=snapshot.regions?.[state.sido]?.[state.fuel];
      if(source?.items?.length){
-      const filtered=state.sigun?source.items.filter(x=>String(x.address||'').includes($('oilRegionDistrict')?.selectedOptions?.[0]?.text||'_____')):source.items;
+      const selectedDistrict=state.sigun?$('oilRegionDistrict')?.selectedOptions?.[0]?.text?.trim():'';
+      const filtered=selectedDistrict?source.items.filter(x=>String(x.address||'').includes(selectedDistrict)):source.items;
       if(filtered.length)entry={items:filtered,fetchedAt:source.collectedAt,scope:'saved-province-top20'};
      }
     }
