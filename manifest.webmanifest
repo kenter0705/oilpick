@@ -12,10 +12,16 @@
   "lang": "ko",
   "icons": [
     {
-      "src": "./icons/oilpick.svg",
+      "src": "./icons/oilpick.svg?v=won2",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/oilpick.svg?v=won2",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
