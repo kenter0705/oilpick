@@ -2,6 +2,8 @@
 (()=>{'use strict';
 const ENDPOINT='https://oilpick-api.kenter6746060.workers.dev/api/highway/alerts';
 const TTL=120000;
+const FAILURE_TTL=10*60*1000;
+let pauseUntil=0;
 const state={route:'',direction:'',pending:0,cache:new Map(),timer:null};
 const el=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -28,13 +30,12 @@ function lineText(row){
 function render(rows,status,observed){
  const box=el('oilTrafficAlerts');if(!box)return;
  const exact=rows.filter(x=>directionOf(x)===state.direction);
- const unknown=rows.filter(x=>!directionOf(x));
- // Present exact-direction events first; unknown events must be marked explicitly.
- const selected=[...exact,...unknown].slice(0,8);
- const heading='<div style="font-weight:700;margin-bottom:7px">'+esc(state.route)+' · '+esc(state.direction)+' 교통속보</div>';
+ // Do not assign direction-unknown alerts to the user's chosen direction.
+ const selected=exact.slice(0,8);
+ const heading='';
  if(!rows.length){
   const note=status==='error'?'현재 공식 속보를 연결하지 못했습니다.':status==='loading'?'선택 구간 속보 확인 중…':'선택 노선에 등록된 속보가 없습니다. 원활하다는 의미는 아닙니다.';
-  box.innerHTML=heading+'<p class="oil-traffic-status" style="margin:0">'+esc(note)+' <a href="https://www.roadplus.co.kr/sokbo" target="_blank" rel="noopener noreferrer">로드플러스에서 확인</a></p>';
+  box.innerHTML='<p style="margin:0;font-size:13px;color:#6f7c74">'+esc(note)+' <a href="https://www.roadplus.co.kr/sokbo" target="_blank" rel="noopener noreferrer">공식 속보 보기</a></p>';
   return;
  }
  if(!selected.length){
@@ -56,6 +57,7 @@ async function update(route,direction,force=false){
  state.direction=String(direction||document.querySelector('[data-highway-direction].active')?.dataset.highwayDirection||'상행');
  const key=wantedRoute(state.route);
  const cached=state.cache.get(key);
+ if(Date.now()<pauseUntil){if(cached)render(cached.rows,'ok',cached.stamp);else render([],'error','');return}
  if(!force&&cached&&Date.now()-cached.at<TTL){render(cached.rows,'ok',cached.stamp);return}
  const req=++state.pending;
  if(cached){render(cached.rows,'ok',cached.stamp)}else render([],'loading','');
@@ -74,6 +76,7 @@ async function update(route,direction,force=false){
   render(rows,'ok',stamp);
  }catch(e){
   if(req!==state.pending)return;
+  pauseUntil=Date.now()+FAILURE_TTL;
   if(cached)render(cached.rows,'ok',cached.stamp);
   else render([],'error','');
   console.warn('Highway SMS source unavailable',String(e?.message||e));
