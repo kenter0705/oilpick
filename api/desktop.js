@@ -180,24 +180,41 @@ async function loadRefinery(){
 }
 
 function fuelChangeCompare(){
- const rows=FUELS.map(f=>({name:f[1],diff:Number(avgFor(f[0])?.difference),valid:avgFor(f[0])?.difference!=null&&Number.isFinite(Number(avgFor(f[0])?.difference))}));
- if(!rows.some(r=>r.valid))return '<p class="oil-dash-empty">전일 대비 실제 변동 자료를 불러오지 못했습니다. 실시간 오피넷 API 연결 시 표시됩니다.</p>';
+ const rows=FUELS.map(f=>{
+  const data=avgFor(f[0]);
+  const raw=data?.difference;
+  const valid=state.averageSource==='api'&&raw!==null&&raw!==undefined&&String(raw).trim()!==''&&Number.isFinite(Number(raw));
+  return {name:f[1],diff:valid?Number(raw):null,valid};
+ });
+ const hasReal=rows.some(r=>r.valid);
+ if(!hasReal){
+  return '<div class="oil-dash-change-rows">'+rows.map(r=>
+   '<div class="oil-dash-change-row"><span>'+escape(r.name)+'</span><div class="oil-dash-change-track"><span style="width:0%"></span></div><strong>—</strong></div>'
+  ).join('')+'</div><p class="oil-dash-note">전일 대비 공식 변동값을 아직 수집하지 못했습니다. 확인된 값만 표시하며 과거 가격을 오늘의 변동값으로 사용하지 않습니다.</p>';
+ }
  const max=Math.max(...rows.filter(r=>r.valid).map(r=>Math.abs(r.diff)),1);
  return '<div class="oil-dash-change-rows">'+rows.map(r=>{
-  const amount=r.valid?(r.diff>0?'+':'')+fmt(r.diff)+'원':'조회 안 됨';
+  const amount=r.valid?(r.diff>0?'+':'')+fmt(r.diff)+'원':'—';
   const pct=r.valid?Math.max(0,Math.min(100,Math.abs(r.diff)/max*100)):0;
-  return '<div class="oil-dash-change-row"><span>'+escape(r.name)+'</span><div class="oil-dash-change-track"><span style="width:'+pct+'%;background:'+(r.diff>0?'#c77b5e':'#287d5b')+'"></span></div><strong class="'+(r.diff>0?'up':'down')+'">'+escape(amount)+'</strong></div>';
- }).join('')+'</div><p class="oil-dash-note">오피넷 전국 평균가 전일 대비 실제 변동값. 상승은 주황, 하락은 녹색으로 표시합니다.</p>';
+  return '<div class="oil-dash-change-row"><span>'+escape(r.name)+'</span><div class="oil-dash-change-track"><span style="width:'+pct+'%;background:'+(r.diff>0?'#c77b5e':r.diff<0?'#287d5b':'#a2afa6')+'"></span></div><strong class="'+(r.diff>0?'up':r.diff<0?'down':'')+'">'+escape(amount)+'</strong></div>';
+ }).join('')+'</div><p class="oil-dash-note">오피넷 전국 평균가 전일 대비 공식 변동값 · '+escape(state.averageDate||'관측 시점 미상')+' · 상승 주황 / 하락 녹색</p>';
 }
 function fuelQuantityCompare(){
- const m=state.stations.length?Math.min(...state.stations.map(st=>Number(st.price)).filter(Number.isFinite)):null;
- const avg=averageValue(state.fuel);
- if(m==null||avg==null)return '<p class="oil-dash-empty">선택 유종의 실제 최저가 또는 전국 평균가를 조회하면 주유량별 차이를 보여줍니다.</p>';
- const diff=Math.max(0,avg-m),quantities=[20,40,60,80],maximum=Math.max(diff*80,1);
- return '<div class="oil-dash-volume-rows">'+quantities.map(lit=>{
+ const prices=state.stations.map(st=>Number(st.price)).filter(n=>Number.isFinite(n)&&n>0);
+ const min=prices.length?Math.min(...prices):null;
+ const a=Number(averageValue(state.fuel));
+ const avg=state.averageSource==='api'&&Number.isFinite(a)&&a>0?a:null;
+ const volumes=[20,40,60,80];
+ if(min===null||avg===null){
+  return '<div class="oil-dash-volume-rows">'+volumes.map(lit=>
+   '<div class="oil-dash-volume-row"><span>'+lit+'L</span><div class="oil-dash-volume-track"><span style="width:0%"></span></div><strong>—</strong></div>'
+  ).join('')+'</div><p class="oil-dash-note">실제 최저가와 전국 평균가가 모두 수집되면 자동 계산됩니다. 임의의 가격으로 절감액을 표시하지 않습니다.</p>';
+ }
+ const diff=avg-min,maximum=Math.max(Math.abs(diff)*80,1);
+ return '<div class="oil-dash-volume-rows">'+volumes.map(lit=>{
   const money=diff*lit;
-  return '<div class="oil-dash-volume-row"><span>'+lit+'L</span><div class="oil-dash-volume-track"><span style="width:'+Math.max(0,money/maximum*100)+'%"></span></div><strong>'+fmt(Math.round(money))+'원</strong></div>';
- }).join('')+'</div><p class="oil-dash-note">현재 조회된 최저가와 전국 평균가의 가격차만 계산합니다. 우회거리·시간·추가 연료비는 제외됩니다.</p>';
+  return '<div class="oil-dash-volume-row"><span>'+lit+'L</span><div class="oil-dash-volume-track"><span style="width:'+Math.max(0,Math.abs(money)/maximum*100)+'%;background:'+(money>=0?'#287d5b':'#c77b5e')+'"></span></div><strong>'+(money>0?'+':'')+fmt(Math.round(money))+'원</strong></div>';
+ }).join('')+'</div><p class="oil-dash-note">전국 평균 '+fmt(avg)+'원/L − 조회 최저 '+fmt(min)+'원/L · '+escape(state.stamp||state.averageDate||'')+' · 경로 우회비용 제외</p>';
 }
 function render(){const root=getRoot();if(!root)return;
 const opts=(arr,val)=>arr.map(([v,title])=>'<option value="'+escape(v)+'"'+(v===val?' selected':'')+'>'+escape(title)+'</option>').join('');
