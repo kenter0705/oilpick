@@ -1,0 +1,51 @@
+const { chromium } = require('playwright-core');
+const fs = require('fs');
+const widths = [320, 360, 390, 430, 768];
+const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']};
+(async()=>{
+ const browser=await chromium.launch(browserOptions);
+ let errors=0; fs.mkdirSync('mobile-test-results',{recursive:true});
+ for(const width of widths){
+  const page=await browser.newPage({viewport:{width,height:760},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+  const uiErrors=[];page.on('pageerror',e=>uiErrors.push(e.message));
+  await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:25000});
+  await page.waitForSelector('#menu .oil-mobile-nav',{timeout:15000});
+  await page.screenshot({path:'mobile-test-results/home-'+width+'.png',fullPage:false});
+  const state=await page.evaluate(()=>{
+   const nav=[...document.querySelectorAll('#menu .oil-mobile-nav')].filter(el=>getComputedStyle(el).display!=='none');
+   const rects=nav.map(el=>el.getBoundingClientRect());
+   const visible=rects.every(r=>r.left>=-1&&r.right<=innerWidth+1&&r.width>0);
+   const docOverflow=document.documentElement.scrollWidth-innerWidth;
+   const navCount=nav.length;
+   const menu=document.getElementById('menu').getBoundingClientRect();
+   return {navCount,visible,docOverflow,navBottom:Math.round(menu.bottom),height:innerHeight,positions:rects.map(r=>[Math.round(r.left),Math.round(r.right)])};
+  });
+  if(state.navCount!==4||!state.visible||state.docOverflow>1||state.navBottom>state.height+1){
+   errors++;console.error('FAIL',width,JSON.stringify(state));
+  }else console.log('PASS home',width,JSON.stringify(state));
+  await page.locator('#menu .oil-mobile-more-button').click();
+  const extras=await page.locator('#oilMobileExtra .oil-mobile-extra').count();
+  if(extras!==5){errors++;console.error('FAIL extra menu count',width,extras)}
+  await page.locator('#oilMobileExtra [data-tab="2"]').click();
+  await page.waitForTimeout(100);
+  const regionState=await page.evaluate(()=>({
+   width:innerWidth,
+   docOverflow:document.documentElement.scrollWidth-innerWidth,
+   nav:[...document.querySelectorAll('#menu .oil-mobile-nav')].filter(e=>getComputedStyle(e).display!=='none').length
+  }));
+  if(regionState.docOverflow>1){errors++;console.error('FAIL region overflow',width,JSON.stringify(regionState))}
+  await page.locator('#menu [data-tab="1"].oil-mobile-nav').click();
+  await page.screenshot({path:'mobile-test-results/nearby-'+width+'.png',fullPage:false});
+  const inputBox=await page.evaluate(()=>{
+   const btn=document.querySelector('#oilNearbyGps');
+   const rect=btn?.getBoundingClientRect();
+   return {exists:!!btn,left:rect?.left,right:rect?.right};
+  });
+  if(!inputBox.exists||inputBox.left<0||inputBox.right>width+1){errors++;console.error('FAIL GPS button',width,JSON.stringify(inputBox))}
+  if(uiErrors.length)console.warn('Page JS warnings',width,uiErrors.slice(0,3));
+  await page.close();
+ }
+ await browser.close();
+ if(errors){console.error(errors+' mobile layout failures');process.exit(1)}
+ console.log('All mobile viewport containment checks passed');
+})().catch(e=>{console.error(e);process.exit(1)});
