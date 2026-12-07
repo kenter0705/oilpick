@@ -33,6 +33,23 @@ jobs:
           fi
           git config user.name "oilpick-snapshot[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/daily-prices.json data/daily-prices-history.csv
-          git commit -m "data: update verified daily fuel price snapshot"
-          git push
+          cp data/daily-prices.json /tmp/oilpick-daily-price.json
+          cp data/daily-prices-history.csv /tmp/oilpick-daily-price-history.csv
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/oilpick-daily-price.json data/daily-prices.json
+            cp /tmp/oilpick-daily-price-history.csv data/daily-prices-history.csv
+            git add data/daily-prices.json data/daily-prices-history.csv
+            if git diff --cached --quiet; then
+              echo "No changed price snapshot to publish"
+              exit 0
+            fi
+            git commit -m "data: update verified daily fuel price snapshot"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Concurrent repo update; retrying publish ($attempt/3)"
+          done
+          echo "::error::Could not publish daily price data"
+          exit 1
