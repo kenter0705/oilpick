@@ -66,10 +66,11 @@ function officialPriceText(item){
 }
 function loadOfficial(){
  if(officialRows||officialPromise)return;
- officialPromise=fetch(API+'/api/highway/prices').then(async r=>{
-  const j=await r.json();if(!r.ok)throw Error(j.message||j.error||'API 오류');
-  if(!Array.isArray(j.items))throw Error('응답 형식 오류');
-  officialRows=j.items;officialError='';
+ officialPromise=fetch('./data/daily-prices.json',{cache:'no-store'}).then(async r=>{
+  const snapshot=await r.json();if(!r.ok)throw Error('가격 저장 파일을 불러오지 못했습니다.');
+  const archived=snapshot.highway;
+  if(!Array.isArray(archived?.items)||!archived.items.length)throw Error('저장된 고속도로 판매가격이 아직 없습니다.');
+  officialRows=archived.items;officialError='';
  }).catch(e=>{officialError=String(e.message||e)}).finally(()=>{officialPromise=null;show()});
 }
 let priceFuel='gasoline';
@@ -160,7 +161,7 @@ function show(){
  if(!rows){list.textContent='공개 휴게소 목록을 불러오는 중입니다…';load();return}
  const found=rows.filter(item=>item.route===route&&(item.direction===direction||item.direction==='양방향'));
  if(counter)counter.textContent=found.length+'곳 (공개자료 일부, 완전한 목록 아님)';
- const apiState=$('#oilHighwayApiStatus');if(apiState)apiState.textContent=officialRows?'한국도로공사 주유가격 연결 · 휴게소명과 방향이 일치하는 가격만 표시':officialError?'고속도로 가격 API 연결 안 됨: '+officialError+' · Cloudflare EX_API_KEY 등록과 최신 Worker 배포 상태를 확인하세요.':'한국도로공사 공식 판매가격 조회 중…';
+ const apiState=$('#oilHighwayApiStatus');if(apiState)apiState.textContent=officialRows?'한국도로공사 주유가격 연결 · 휴게소명과 방향이 일치하는 가격만 표시':officialError?'서버 저장 가격 미확인: '+officialError+' · Cloudflare EX_API_KEY 등록과 최신 Worker 배포 상태를 확인하세요.':'한국도로공사 공식 판매가격 조회 중…';
  if(!found.length){
   list.innerHTML='<p class="oil-dash-empty">'+(error?'목록 불러오기 실패: '+esc(error):'선택 노선·방향에 등록된 휴게소 자료가 없습니다. 미등록을 휴게소가 없다는 의미로 해석하면 안 됩니다.')+'</p>';
   return;
@@ -177,7 +178,8 @@ function show(){
    '<a href="'+officialSearch+'" target="_blank" rel="noopener noreferrer">한국도로공사 자료</a><div class="oil-highway-price-check"><button type="button" class="oil-highway-price-button" data-highway-price-index="'+rows.indexOf(item)+'">실제 주유가격 조회</button><span class="oil-highway-price-out" role="status">가격 조회를 누르면 오피넷과 이름·위치를 대조합니다.</span></div></div></details>';
  }).join('');
  list.querySelectorAll('[data-highway-price-index]').forEach(btn=>btn.onclick=()=>lookUpStop(Number(btn.dataset.highwayPriceIndex),btn));
- startAutoPrices();
+ // Automatic per-card Opinet calls are disabled. Prices appear from the daily server snapshot.
+ // Manual price lookup remains available for a requested station only.
 }
 function mount(){
  const selector=$('#oilHighwayRouteMain');if(!selector)return;
