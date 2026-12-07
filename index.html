@@ -133,4 +133,4 @@ document.addEventListener('change',e=>{if(e.target.id==='radius'){radius=+e.targ
 render();
 window.addEventListener('resize',()=>{if(mapInstance&&document.getElementById('stationMap')&&tab===1)requestAnimationFrame(()=>mapInstance&&mapInstance.invalidateSize())});
 window.addEventListener('orientationchange',()=>{if(mapInstance)requestAnimationFrame(()=>mapInstance&&mapInstance.invalidateSize())});
-</script></body></html>
+</script><script src="./api/client.js"></script></body></html>
