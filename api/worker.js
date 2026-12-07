@@ -121,6 +121,25 @@ if(u.pathname==='/api/highway/prices'){
 }
 if(!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
 try{
+ if(u.pathname==='/api/diagnostics/opinet-auth'){
+  // Explicit, on-demand check: two calls total. No secrets, request URLs, or response bodies disclosed.
+  const results={};
+  for(const field of ['code','certkey']){
+   try{
+    const endpoint=new URL('https://www.opinet.co.kr/api/avgAllPrice.do');
+    endpoint.searchParams.set('out','json');
+    endpoint.searchParams.set(field,env.OPINET_API_KEY);
+    const r=await fetch(endpoint.toString(),{headers:{Accept:'application/json'}});
+    const raw=await r.text();
+    let j=null;try{j=JSON.parse(raw)}catch{}
+    const oil=j?.RESULT?.OIL;
+    const count=Array.isArray(oil)?oil.length:oil&&typeof oil==='object'?1:0;
+    results[field]={httpStatus:r.status,recordCount:count,responseShape:Array.isArray(oil)?'array':oil===undefined?'missing':typeof oil,successful:r.ok&&count>0};
+   }catch(e){results[field]={successful:false,errorType:'NETWORK_OR_UPSTREAM_ERROR'}}
+  }
+  return reply({source:'Opinet',checkedAt:new Date().toISOString(),testedEndpoint:'avgAllPrice.do',results,notice:'인증키 값은 출력하지 않습니다. 이 진단은 호출 한도에서 최대 2회를 사용합니다.'},200,headersOrigin);
+ }
+
  if(u.pathname==='/api/stations/urea'){
  const area=(u.searchParams.get('area')||'').trim();
  if(area&&!/^[0-9]{2}$/.test(area))return reply({error:'INVALID_AREA',message:'요소수 조회 지역코드는 시·도 2자리만 허용합니다.'},400,headersOrigin);
