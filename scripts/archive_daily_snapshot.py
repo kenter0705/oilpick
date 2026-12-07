@@ -17,6 +17,12 @@ HISTORY = pathlib.Path("data/daily-prices-history.csv")
 CSV_FIELDS = ("date", "kind", "fuel", "station_id", "price")
 FUEL_CODES = ("gasoline", "diesel", "premium", "kerosene", "lpg")
 MAX_STATIONS = 20
+# Exactly 6 routine Opinet calls + at most 4 rotating province queries per run.
+# No per-user/per-filter price calls are part of the scheduled snapshot.
+MAX_OPINET_CALLS = 10
+PROVINCES = ('01','02','03','04','05','06','07','08','09','10','11','14','15','17','18','19','20')
+REGION_BATCH = 4
+
 
 def fetch(path):
     req = urllib.request.Request(BASE + path, headers={
@@ -46,14 +52,25 @@ def main():
         "averages": old.get("averages"),
         "lowest": old.get("lowest", {}),
         "highway": old.get("highway"),
+        "regions": old.get("regions", {}),
     }
     errors = []
     succeeded = 0
     collected = {}
     jobs = [("averages", "/api/prices/average")]
     jobs += [("lowest:" + fuel, "/api/prices/lowest?fuel=" + fuel + "&cnt=20") for fuel in FUEL_CODES]
-    jobs += [("highway", "/api/highway/prices")]
+    # Rotate four province snapshots per day; all 17 provinces covered over five days.
+    day_slot = (dt.date.fromisoformat(today).toordinal() * REGION_BATCH) % len(PROVINCES)
+    chosen = [PROVINCES[(day_slot + i) % len(PROVINCES)] for i in range(REGION_BATCH)]
+    jobs += [("region:" + code, "/api/prices/lowest?fuel=gasoline&area=" + code + "&cnt=20") for code in chosen]
+    jobs += [("highway", "/api/highway/prices")]  # Expressway API, not Opinet.
+    op_calls = 0
     for label, url in jobs:
+        if label != "highway":
+            if op_calls >= MAX_OPINET_CALLS:
+                errors.append(label + ": local collection cap reached")
+                continue
+            op_calls += 1  # Count failures too, never retry upstream in a loop.
         try:
             payload = fetch(url)
             rows = payload.get("items")
@@ -63,7 +80,7 @@ def main():
                 clean = [p for p in rows if p.get("fuelCode") and valid_price(p.get("price"))]
                 if len(clean) < 3:
                     raise ValueError("too few valid average fuel prices")
-            elif label.startswith("lowest:"):
+            elif label.startswith("lowest:") or label.startswith("region:"):
                 clean = [p for p in rows[:MAX_STATIONS] if p.get("name") and valid_price(p.get("price"))]
                 if not clean:
                     raise ValueError("no valid station prices")
@@ -77,6 +94,9 @@ def main():
             collected[label] = entry
             if label.startswith("lowest:"):
                 snap["lowest"][label.partition(":")[2]] = entry
+            elif label.startswith("region:"):
+                code = label.partition(":")[2]
+                snap["regions"][code] = entry
             else:
                 snap[label] = entry
             succeeded += 1
@@ -117,6 +137,8 @@ def main():
         print("No usable source today; existing saved data preserved. Errors:", errors)
         return
     snap["lastSuccessfulCollection"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    snap["scheduledOpinetCallAttempts"] = op_calls
+    snap["scheduledOpinetCallCap"] = MAX_OPINET_CALLS
     DEST.parent.mkdir(parents=True, exist_ok=True)
     DEST.write_text(json.dumps(snap, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print("Daily snapshot: successful sources =", succeeded, "failed =", len(errors))
