@@ -35,6 +35,29 @@ async function obtainPrice(item,fuel){
  priceCache.set(key,{timestamp:Date.now(),result});
  return result;
 }
+
+let officialRows=null,officialError='',officialPromise=null;
+function normRoute(v){return String(v||'').replace(/고속도로|\\s|[-·]/g,'').replace(/선$/,'')}
+function stopCore(v){return String(v||'').split('(')[0].replace(/휴게소|주유소|\\s/g,'')}
+function officialMatch(item){
+ if(!officialRows)return null;
+ const suffix=(item.name.match(/\\(([^)]*)\\)/)||[])[1]||'';
+ const same=officialRows.filter(o=>normRoute(o.routeName)===normRoute(item.route)&&stopCore(o.serviceAreaName)===stopCore(item.name));
+ const dir=same.filter(o=>o.direction===item.direction||(suffix&&(o.direction.includes(suffix)||o.serviceAreaName.includes('('+suffix+')'))));
+ return dir.length===1?dir[0]:same.length===1&&item.direction==='양방향'?same[0]:null;
+}
+function officialPriceText(item){
+ const o=officialMatch(item),n=Number(o?.prices?.[priceFuel]);
+ return Number.isFinite(n)&&n>0?'<strong class="oil-highway-summary-price">'+n.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사</small>':'<span class="oil-highway-price-missing">가격 미확인</span>';
+}
+function loadOfficial(){
+ if(officialRows||officialPromise)return;
+ officialPromise=fetch(API+'/api/highway/prices').then(async r=>{
+  const j=await r.json();if(!r.ok)throw Error(j.message||j.error||'API 오류');
+  if(!Array.isArray(j.items))throw Error('응답 형식 오류');
+  officialRows=j.items;officialError='';
+ }).catch(e=>{officialError=String(e.message||e)}).finally(()=>{officialPromise=null;show()});
+}
 let priceFuel='gasoline';
 async function lookUpStop(index,btn){
  const item=rows?.[index];if(!item||!btn)return;
@@ -70,6 +93,7 @@ function show(){
  if(!rows){list.textContent='공개 휴게소 목록을 불러오는 중입니다…';load();return}
  const found=rows.filter(item=>item.route===route&&(item.direction===direction||item.direction==='양방향'));
  if(counter)counter.textContent=found.length+'곳 (공개자료 일부, 완전한 목록 아님)';
+ const apiState=$('#oilHighwayApiStatus');if(apiState)apiState.textContent=officialRows?'한국도로공사 주유가격 연결 · 휴게소명과 방향이 일치하는 가격만 표시':officialError?'가격 연동 대기: '+officialError:'한국도로공사 공식 판매가격 조회 중…';
  if(!found.length){
   list.innerHTML='<p class="oil-dash-empty">'+(error?'목록 불러오기 실패: '+esc(error):'선택 노선·방향에 등록된 휴게소 자료가 없습니다. 미등록을 휴게소가 없다는 의미로 해석하면 안 됩니다.')+'</p>';
   return;
@@ -79,7 +103,7 @@ function show(){
   const dirLabel=item.direction==='양방향'?'양방향':direction;
   const label=item.name.includes('휴게소')?item.name:item.name+' 휴게소';
   const officialSearch='https://data.ex.co.kr/';
-  return '<details class="oil-highway-stop"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div></summary>'+
+  return '<details class="oil-highway-stop"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
    '<div class="oil-highway-stop-body"><p>휴게소별 주유소 운영 여부, LPG·충전시설, 실시간 가격 및 진입 방향은 공식 데이터와 현장에서 추가 확인해야 합니다. 본 목록은 주행 순서가 아닙니다.</p>'+
    '<a href="'+kakao(term)+'" target="_blank" rel="noopener noreferrer">카카오맵에서 위치 확인</a>'+
    '<a href="'+kakao(route+' '+direction+' '+item.name+' 주유소')+'" target="_blank" rel="noopener noreferrer">주유소 검색</a>'+
@@ -96,6 +120,7 @@ function mount(){
   btn.onclick=()=>{direction=btn.dataset.highwayDirection;show()};
  });
  show();
+ loadOfficial();
 }
 window.oilHighwayMount=mount;
 if($('#oilHighwayRouteMain'))mount();
