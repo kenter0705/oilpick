@@ -18,36 +18,39 @@ export default {async fetch(request,env){const origin=request.headers.get('Origi
 const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),version:'2.4'},200,headersOrigin);
 
 if(u.pathname==='/api/highway/traffic'){
- if(!env.EX_API_KEY)return reply({error:'EX_API_NOT_CONFIGURED',message:'한국도로공사 공개키를 Cloudflare Worker의 EX_API_KEY 비밀값에 등록하고 Worker를 배포해야 합니다.'},503,headersOrigin);
+ if(!env.EX_API_KEY)return reply({error:'EX_API_NOT_CONFIGURED',message:'한국도로공사 공개키를 Cloudflare Worker EX_API_KEY Secret에 등록한 뒤 배포해야 합니다.'},503,headersOrigin);
  const route=(u.searchParams.get('route')||'').trim();
  if(route.length>45||(/[<>{}]/.test(route)))return reply({error:'INVALID_ROUTE'},400,headersOrigin);
  try{
-  const endpoint=new URL('https://data.ex.co.kr/openapi/trafficInfo/trafficRealTime');
+  // Korea Expressway Corporation OpenAPI: real-time traffic speed/grade by VDS.
+  const endpoint=new URL('https://data.ex.co.kr/openapi/odtraffic/trafficAmountByRealtime');
   endpoint.searchParams.set('key',env.EX_API_KEY);
   endpoint.searchParams.set('type','json');
-  // Filter locally: upstream route-name conventions may vary (e.g. 경부선/경부고속도로).
-  const response=await fetch(endpoint.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:180,cacheEverything:true}});
+  const response=await fetch(endpoint.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:120,cacheEverything:true}});
   if(!response.ok)throw Error('EX_TRAFFIC_HTTP_'+response.status);
   const raw=await response.text();
   let data;try{data=JSON.parse(raw)}catch{throw Error('EX_TRAFFIC_BAD_JSON')}
-  const source=Array.isArray(data?.list)?data.list:Array.isArray(data?.items)?data.items:Array.isArray(data?.data)?data.data:null;
+  const source=Array.isArray(data?.list)?data.list:Array.isArray(data?.trafficAmountByRealtime)?data.trafficAmountByRealtime:null;
   if(!source)throw Error('EX_TRAFFIC_UNEXPECTED_FORMAT');
-  const n=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;const f=Number(String(v).replace(/,/g,''));return Number.isFinite(f)&&f>=0?f:null};
-  const val=(o,...keys)=>keys.map(k=>o[k]).find(v=>v!==undefined&&v!==null&&String(v).trim()!=='')??'';
+  const number=v=>{const n=Number(v);return v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(n)&&n>=0?n:null};
+  const directionCodes={S:'상행',N:'상행',E:'하행',W:'하행'};
+  const grades={'1':'원활','2':'서행','3':'정체'};
   const items=source.map(o=>({
-   routeName:String(val(o,'routeName','routeNm','roadName','roadNm')),
-   routeNo:String(val(o,'routeNo','routeCode')),
-   direction:String(val(o,'direction','updownType','upDownType','directionName','dirName','updownName','updown')),
-   section:String(val(o,'conzoneName','conzoneNm','sectionName','sectionNm','section','sectionDesc')),
-   speedKmh:n(val(o,'speed','avgSpeed','speedKmh','averageSpeed')),
-   trafficVolume:n(val(o,'trafficAmout','trafficAmount','trafficVolume','traffic')),
-   congestionCode:String(val(o,'trafficGrade','congestion','congestionLevel','trafficStatus')),
-   observedAt:String(val(o,'stdDate','stdDateTime','createdAt','date','collectTime'))
-  })).filter(o=>o.routeName||o.routeNo);
+   routeName:String(o.routeName??''),
+   routeNo:String(o.routeNo??''),
+   direction:directionCodes[String(o.updownTypeCode??'')]??'',
+   directionCode:String(o.updownTypeCode??''),
+   section:String(o.conzoneName??''),
+   speedKmh:number(o.speed),
+   trafficVolume:number(o.trafficAmout),
+   congestionCode:String(o.grade??''),
+   congestionLabel:grades[String(o.grade??'')]??'',
+   observedAt:[o.stdDate,o.stdHour].filter(Boolean).join(' ')
+  })).filter(o=>o.routeName&&o.section);
   const norm=v=>String(v||'').replace(/고속도로|선|\s/g,'');
-  const filtered=route?items.filter(o=>norm(o.routeName)===norm(route)||norm(o.routeName).includes(norm(route))):items;
-  return reply({source:'Korea Expressway Corporation',scope:'realtime-highway-traffic',fetchedAt:new Date().toISOString(),query:{route:route||null},count:filtered.length,items:filtered.slice(0,600),notice:'공식 API 관측 데이터이며, 통행속도·혼잡도는 제공 항목에 한해 표시합니다. 데이터가 없으면 원활로 해석하지 않습니다.'},200,headersOrigin);
- }catch(err){return reply({error:'EX_TRAFFIC_UPSTREAM_ERROR',message:'한국도로공사 실시간 소통정보를 조회할 수 없습니다. API 응답 형식과 키 활성화를 확인하세요.',reason:String(err?.message||'unknown').slice(0,100)},502,headersOrigin)}
+  const filtered=route?items.filter(o=>norm(o.routeName)===norm(route)):items;
+  return reply({source:'Korea Expressway Corporation',scope:'realtime-highway-traffic',fetchedAt:new Date().toISOString(),query:{route:route||null},count:filtered.length,items:filtered.slice(0,1500),notice:'데이터는 실시간 관측값입니다. 관측 시각과 소통등급은 원자료 기준이며, 미수집 구간을 원활로 해석하지 않습니다.'},200,headersOrigin);
+ }catch(err){return reply({error:'EX_TRAFFIC_UPSTREAM_ERROR',message:'한국도로공사 실시간 소통정보 조회에 실패했습니다. 인증키 활성화 및 응답을 확인하세요.',reason:String(err?.message||'unknown').slice(0,100)},502,headersOrigin)}
 }
 if(u.pathname==='/api/highway/prices'){
  if(!env.EX_API_KEY)return reply({error:'EX_API_NOT_CONFIGURED',message:'한국도로공사 공개키를 Cloudflare Worker의 EX_API_KEY Secret에 등록해야 가격을 조회할 수 있습니다.'},503,headersOrigin);
