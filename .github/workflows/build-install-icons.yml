@@ -1,0 +1,55 @@
+name: Build Oilpick install icons
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'icons/oilpick-logo-source.webp.base64'
+      - 'scripts/build_install_icons.py'
+      - '.github/workflows/build-install-icons.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: oilpick-icon-generation
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install imaging library
+        run: python -m pip install Pillow==11.3.0
+      - name: Generate verified PWA icons
+        run: python scripts/build_install_icons.py
+      - name: Publish PNG icons
+        shell: bash
+        run: |
+          cp icons/oilpick-{64,192,512}.png /tmp/ 2>/dev/null || true
+          cp icons/oilpick-touch-180.png /tmp/oilpick-touch-180.png
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/oilpick-64.png icons/oilpick-64.png
+            cp /tmp/oilpick-192.png icons/oilpick-192.png
+            cp /tmp/oilpick-512.png icons/oilpick-512.png
+            cp /tmp/oilpick-touch-180.png icons/oilpick-touch-180.png
+            git add icons/oilpick-64.png icons/oilpick-192.png icons/oilpick-512.png icons/oilpick-touch-180.png
+            if git diff --cached --quiet; then
+              echo "PNG icons unchanged"
+              exit 0
+            fi
+            git config user.name "oilpick-icons[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "assets: install correct Oilpick nozzle launcher icons"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Concurrent change; retry ($attempt/3)"
+          done
+          exit 1
