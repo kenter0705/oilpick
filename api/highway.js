@@ -47,6 +47,7 @@ function officialMatch(item){
  return dir.length===1?dir[0]:same.length===1&&item.direction==='양방향'?same[0]:null;
 }
 function officialPriceText(item){
+ if(!officialRows)return '<span class="oil-highway-price-missing">'+(officialError?'가격 API 미연결':'가격 조회 중')+'</span>';
  const o=officialMatch(item),n=Number(o?.prices?.[priceFuel]);
  return Number.isFinite(n)&&n>0?'<strong class="oil-highway-summary-price">'+n.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사</small>':'<span class="oil-highway-price-missing">가격 미확인</span>';
 }
@@ -94,7 +95,7 @@ function show(){
  if(!rows){list.textContent='공개 휴게소 목록을 불러오는 중입니다…';load();return}
  const found=rows.filter(item=>item.route===route&&(item.direction===direction||item.direction==='양방향'));
  if(counter)counter.textContent=found.length+'곳 (공개자료 일부, 완전한 목록 아님)';
- const apiState=$('#oilHighwayApiStatus');if(apiState)apiState.textContent=officialRows?'한국도로공사 주유가격 연결 · 휴게소명과 방향이 일치하는 가격만 표시':officialError?'가격 연동 대기: '+officialError:'한국도로공사 공식 판매가격 조회 중…';
+ const apiState=$('#oilHighwayApiStatus');if(apiState)apiState.textContent=officialRows?'한국도로공사 주유가격 연결 · 휴게소명과 방향이 일치하는 가격만 표시':officialError?'고속도로 가격 API 연결 안 됨: '+officialError+' · Cloudflare EX_API_KEY 등록과 최신 Worker 배포 상태를 확인하세요.':'한국도로공사 공식 판매가격 조회 중…';
  if(!found.length){
   list.innerHTML='<p class="oil-dash-empty">'+(error?'목록 불러오기 실패: '+esc(error):'선택 노선·방향에 등록된 휴게소 자료가 없습니다. 미등록을 휴게소가 없다는 의미로 해석하면 안 됩니다.')+'</p>';
   return;
