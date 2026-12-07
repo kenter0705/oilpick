@@ -121,6 +121,7 @@ function mount(){
   btn.onclick=()=>{direction=btn.dataset.highwayDirection;show()};
  });
  show();
+ window.oilTrafficMount?.();
  loadOfficial();
 }
 window.oilHighwayMount=mount;
