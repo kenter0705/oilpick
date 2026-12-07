@@ -13,9 +13,11 @@ const priceCache=new Map();
 const PRICE_STORAGE='oilpick-highway-prices-v1';
 const PRICE_RETENTION_MS=30*24*60*60*1000; // Preserve last verified prices; mark old values by date.
 const PRICE_FRESH_MS=6*60*60*1000;
-let autoObserver=null,autoCalls=0,autoBlocked=false,autoActive=0;
-const AUTO_MAX=8; // Protect the shared 300-requests/day Opinet quota.
+let autoCalls=0,autoBlocked=false,autoActive=0;
+const AUTO_MAX=8; // Strict per-page-session cap; Worker enforces shared daily quota.
 const autoQueue=[];
+const autoAttempted=new Set();
+const autoQueued=new Set();
 try{
  const saved=JSON.parse(localStorage.getItem(PRICE_STORAGE)||'{}');
  for(const [k,v] of Object.entries(saved))if(v&&Date.now()-v.timestamp<PRICE_RETENTION_MS&&v.result?.station?.price>0)priceCache.set(k,v);
@@ -164,38 +166,49 @@ function applyPrice(card,found,fuel){
 function officialMatchForFuel(card,fuel){return card.dataset.official==='1'&&fuel===priceFuel}
 function processAutoQueue(){
  while(autoActive<2&&autoQueue.length&&!autoBlocked&&autoCalls<AUTO_MAX){
-  const job=autoQueue.shift();
-  if(!job.card.isConnected||job.fuel!==priceFuel)continue;
-  const cache=priceCache.get(keyFor(job.item,job.fuel));
-  if(cache&&Date.now()-cache.timestamp<(cache.result?6*60*60*1000:15*60*1000)){applyPrice(job.card,cache.result,job.fuel);continue}
-  autoActive++;autoCalls++;
-  const output=job.card.querySelector('.oil-highway-price-out');
-  if(output)output.textContent='오피넷 가격 자동 조회 중…';
-  obtainPrice(job.item,job.fuel).then(found=>applyPrice(job.card,found,job.fuel))
-  .catch(e=>{autoBlocked=true;if(job.card.isConnected&&output)output.textContent='자동 가격 조회 실패: '+String(e.message||'서버 오류')+' · 수동 재조회 가능';})
-  .finally(()=>{autoActive--;processAutoQueue()});
+  const job=autoQueue.shift(),key=keyFor(job.item,job.fuel);
+  autoQueued.delete(key);
+  if(autoAttempted.has(key))continue;
+  const cached=priceCache.get(key);
+  if(cached&&Date.now()-cached.timestamp<(cached.result?PRICE_FRESH_MS:15*60*1000))continue;
+  autoAttempted.add(key);autoActive++;autoCalls++;
+  // The item is matched by road, direction, name and coordinate, never an unrelated nearby forecourt.
+  obtainPrice(job.item,job.fuel).then(found=>{
+   const card=[...document.querySelectorAll('#oilHighwayList .oil-highway-stop')]
+    .find(el=>Number(el.dataset.priceIndex)===job.index&&el.dataset.priceFuel===job.fuel);
+   if(card&&found)applyPrice(card,found,job.fuel);
+   if(card&&!found){
+    const top=card.querySelector('.oil-highway-summary-amount');
+    if(top&&!officialMatchForFuel(card,job.fuel))top.textContent='가격 확인 불가';
+   }
+  }).catch(e=>{
+   const message=String(e?.message||'');
+   if(/OPINET_BUDGET|LIMIT|429|503|OPINET_EMPTY|UPSTREAM/i.test(message))autoBlocked=true;
+   const card=[...document.querySelectorAll('#oilHighwayList .oil-highway-stop')]
+    .find(el=>Number(el.dataset.priceIndex)===job.index&&el.dataset.priceFuel===job.fuel);
+   if(card){
+    const top=card.querySelector('.oil-highway-summary-amount');
+    if(top&&!officialMatchForFuel(card,job.fuel))top.textContent='가격 조회 지연';
+   }
+  }).finally(()=>{autoActive--;processAutoQueue()});
  }
 }
 function startAutoPrices(){
- if(autoObserver)autoObserver.disconnect();
- autoQueue.length=0;
- if(officialRows||autoBlocked||autoCalls>=AUTO_MAX)return;
- const cards=[...document.querySelectorAll('#oilHighwayList .oil-highway-stop')];
- const scheduled=new Set();
- autoObserver=new IntersectionObserver(entries=>{
-  for(const e of entries){
-   if(!e.isIntersecting)continue;
-   const card=e.target;autoObserver.unobserve(card);
-   const index=Number(card.dataset.priceIndex),item=rows?.[index];
-   if(!item||scheduled.has(index))continue;
-   scheduled.add(index);
-   const cached=priceCache.get(keyFor(item,priceFuel));
-   if(cached&&Date.now()-cached.timestamp<(cached.result?6*60*60*1000:15*60*1000)){applyPrice(card,cached.result,priceFuel);continue}
-   autoQueue.push({card,item,fuel:priceFuel});
-  }
-  processAutoQueue();
- },{rootMargin:'120px 0px'});
- cards.forEach(card=>autoObserver.observe(card));
+ if(!rows||autoBlocked||autoCalls>=AUTO_MAX)return;
+ // First reuse saved valid prices. Only uncached, unmatched stations consume calls.
+ for(const card of document.querySelectorAll('#oilHighwayList .oil-highway-stop')){
+  const index=Number(card.dataset.priceIndex),item=rows[index];
+  if(!item||item.route!==route||!(item.direction===direction||item.direction==='양방향'))continue;
+  if(card.dataset.official==='1')continue;
+  const key=keyFor(item,priceFuel),cached=priceCache.get(key);
+  if(cached?.result?.station?.price>0)continue;
+  if(cached&&Date.now()-cached.timestamp<15*60*1000)continue;
+  if(autoAttempted.has(key)||autoQueued.has(key))continue;
+  autoQueued.add(key);autoQueue.push({index,item,fuel:priceFuel});
+  const top=card.querySelector('.oil-highway-summary-amount');
+  if(top)top.textContent='오피넷 가격 조회 중…';
+ }
+ processAutoQueue();
 }
 async function load(){
  if(rows||request)return request;
@@ -217,13 +230,14 @@ function show(){
  const fuelSelect=$('#oilHighwayPriceFuel');if(fuelSelect)priceFuel=fuelSelect.value;
  if(!rows){list.textContent='공개 휴게소 목록을 불러오는 중입니다…';load();return}
  const found=rows.filter(item=>item.route===route&&(item.direction===direction||item.direction==='양방향'));
+ // Manual details remain optional; price collection starts for visible route automatically.
  if(counter)counter.textContent=found.length+'곳 (공개자료 일부, 완전한 목록 아님)';
  const apiState=$('#oilHighwayApiStatus');
  if(apiState){
   const savedCount=found.filter(item=>officialPriceText(item).includes('oil-highway-summary-price')).length;
   apiState.textContent= savedCount
     ? '확인된 저장 가격 '+savedCount+'곳 표시 · 실시간 가격과 다를 수 있으니 기준일을 확인하세요.'
-    : officialPromise?'등록된 휴게소 가격을 확인하고 있습니다…':'현재 등록된 가격이 없습니다. 개별 휴게소에서 실제 주유가격 조회를 누르면 확인된 가격을 저장해 재표시합니다.';
+    : officialPromise?'등록된 휴게소 가격을 확인하고 있습니다…':'오피넷 가격을 자동 조회합니다. 확인된 가격은 저장해 재사용하며 조회 한도를 지킵니다.';
  }
  if(!found.length){
   list.innerHTML='<p class="oil-dash-empty">'+(error?'목록 불러오기 실패: '+esc(error):'선택 노선·방향에 등록된 휴게소 자료가 없습니다. 미등록을 휴게소가 없다는 의미로 해석하면 안 됩니다.')+'</p>';
@@ -236,15 +250,15 @@ function show(){
   const officialSearch='https://data.ex.co.kr/';
   const more=weeklyMatch(item);
   const weeklyInfo=more?'<p class="oil-highway-weekly-info">주간 확인 정보 · '+[more.company?'정유사 '+more.company:'',more.phone?'전화 '+more.phone:'',more.lpgAvailable?'LPG '+more.lpgAvailable:''].filter(Boolean).map(esc).join(' · ')+'</p>':'';
-  return '<details class="oil-highway-stop" data-price-index="'+rows.indexOf(item)+'" data-official="'+(Number(officialMatch(item)?.prices?.[priceFuel])>0?'1':'0')+'"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
+  return '<details class="oil-highway-stop" data-price-index="'+rows.indexOf(item)+'" data-price-fuel="'+esc(priceFuel)+'" data-official="'+(Number(officialMatch(item)?.prices?.[priceFuel])>0?'1':'0')+'"><summary><div><div class="oil-highway-stop-name">'+esc(label)+'</div><div class="oil-highway-stop-sub">'+esc(route)+' · '+esc(dirLabel)+' · 위치 정보 참조</div></div><div class="oil-highway-summary-amount">'+officialPriceText(item)+'</div></summary>'+
    '<div class="oil-highway-stop-body">'+weeklyInfo+'<p>휴게소별 주유소 운영 여부, LPG·충전시설, 실시간 가격 및 진입 방향은 공식 데이터와 현장에서 추가 확인해야 합니다. 본 목록은 주행 순서가 아닙니다.</p>'+
    '<a href="'+kakao(term)+'" target="_blank" rel="noopener noreferrer">카카오맵에서 위치 확인</a>'+
    '<a href="'+kakao(route+' '+direction+' '+item.name+' 주유소')+'" target="_blank" rel="noopener noreferrer">주유소 검색</a>'+
-   '<a href="'+officialSearch+'" target="_blank" rel="noopener noreferrer">한국도로공사 자료</a><div class="oil-highway-price-check"><button type="button" class="oil-highway-price-button" data-highway-price-index="'+rows.indexOf(item)+'">실제 주유가격 조회</button><span class="oil-highway-price-out" role="status">가격 조회를 누르면 오피넷과 이름·위치를 대조합니다.</span></div></div></details>';
+   '<a href="'+officialSearch+'" target="_blank" rel="noopener noreferrer">한국도로공사 자료</a><div class="oil-highway-price-check"><button type="button" class="oil-highway-price-button" data-highway-price-index="'+rows.indexOf(item)+'">가격 다시 확인</button><span class="oil-highway-price-out" role="status">판매가격은 목록에서 자동 조회됩니다. 이 버튼은 필요할 때만 사용하세요.</span></div></div></details>';
  }).join('');
  list.querySelectorAll('[data-highway-price-index]').forEach(btn=>btn.onclick=()=>lookUpStop(Number(btn.dataset.highwayPriceIndex),btn));
- // Automatic per-card Opinet calls are disabled. Prices appear from the daily server snapshot.
- // Manual price lookup remains available for a requested station only.
+ // Fill summary prices without opening a card or pressing its detail button.
+ startAutoPrices();
 }
 function mount(){
  const selector=$('#oilHighwayRouteMain');if(!selector)return;
