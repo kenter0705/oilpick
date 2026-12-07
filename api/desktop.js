@@ -4,18 +4,24 @@ const ENDPOINT='https://oilpick-api.kenter6746060.workers.dev';
 const FUELS=[['gasoline','휘발유','B027'],['diesel','경유','D047'],['premium','고급휘발유','B034'],['kerosene','실내등유','C004'],['lpg','LPG','K015']];
 const AREAS=[['','전국'],['01','서울'],['02','경기'],['03','강원'],['04','충북'],['05','충남'],['06','전북'],['20','광주·전남'],['08','경북'],['09','경남'],['10','부산'],['11','제주'],['14','대구'],['15','인천'],['17','대전'],['18','울산'],['19','세종']];
 const fmt=n=>n==null||!Number.isFinite(+n)?'—':Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2});
-const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',request:0};
+const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',request:0,averageSource:'loading',averageDate:'',averageError:''};
 const getRoot=()=>document.getElementById('oilDesktopDashboard');
 const escape=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const fuelInfo=()=>FUELS.find(row=>row[0]===state.fuel)||FUELS[0];
-function avgFor(key){const code=FUELS.find(f=>f[0]===key)?.[2];return state.averages.find(r=>r.fuelCode===code)||null}
+function avgFor(key){
+ const code=FUELS.find(f=>f[0]===key)?.[2];if(!code)return null;
+ return state.averages.find(r=>String(r.fuelCode||'').trim().toUpperCase()===code)
+ ||state.averages.find(r=>{const name=String(r.fuelName||'');return key==='gasoline'?name.includes('보통휘발유')||name==='휘발유':key==='diesel'?name.includes('경유'):key==='premium'?name.includes('고급휘발유'):key==='kerosene'?name.includes('등유'):key==='lpg'?name.includes('LPG'):false})||null;
+}
 function averageValue(key){return avgFor(key)?.price??null}
+function dateLabel(){return state.averageSource==='api'?'오피넷 API · '+(state.averageDate||'조회 시점'):state.averageSource==='csv'?'업로드 CSV · 2026-12-06 (과거 자료)':state.averageSource==='loading'?'조회 중':'조회 실패'}
 function button(label,data,cls=''){return '<button type="button" data-desktop="'+data+'" class="'+cls+'">'+label+'</button>'}
 function metric(label,value,meta){return '<div class="oil-dash-card"><div class="kicker">'+escape(label)+'</div><div class="metric">'+value+'</div><div class="meta">'+escape(meta)+'</div></div>'}
 function changeFor(key){const v=avgFor(key);return v?.difference==null?'전일 대비 정보 없음':'전일 대비 '+(Number(v.difference)>0?'+':'')+fmt(v.difference)+'원'}
-function cards(){const min=state.stations.length?Math.min(...state.stations.map(s=>+s.price)) :null;
-const selected=state.stations.find(s=>+s.price===min),ref=averageValue(state.fuel);
-return '<section class="oil-dash-metrics">'+metric('전국 휘발유 평균',fmt(averageValue('gasoline'))+'<small> 원/L</small>',changeFor('gasoline'))+metric('전국 경유 평균',fmt(averageValue('diesel'))+'<small> 원/L</small>',changeFor('diesel'))+metric('선택지역 최저가',fmt(min)+'<small> 원/L</small>',selected?selected.name:'주유소 검색 결과 없음')+metric('전국 고급휘발유 평균',fmt(averageValue('premium'))+'<small> 원/L</small>',changeFor('premium'))+'</section>'}
+function cards(){
+ const fuels=FUELS.map(f=>metric('전국 '+f[1]+' 평균',fmt(averageValue(f[0]))+'<small> 원/L</small>',state.averageSource==='csv'?'2026-12-06 CSV · 실시간 아님':changeFor(f[0])));
+ return '<section class="oil-dash-metrics oil-dash-fuel-metrics">'+fuels.join('')+'</section><p class="oil-dash-average-source" role="status">평균가격 자료: '+escape(dateLabel())+(state.averageError?' · '+escape(state.averageError):'')+'</p>';
+}
 function rows(){if(!state.stations.length)return '<tr><td colspan="4" class="oil-dash-empty">'+(state.error?escape(state.error):'선택 지역의 주유소 조회 결과가 없습니다.')+'</td></tr>';
 return state.stations.slice(0,8).map((s,i)=>'<tr><td>'+(i+1)+'</td><td><div style="font-weight:700">'+escape(s.name)+'</div><div class="meta">'+escape(s.address||s.brand||'주소 정보 없음')+'</div></td><td><strong>'+fmt(s.price)+'</strong><span style="font-size:11px"> 원/L</span></td><td><a href="https://map.kakao.com/?q='+encodeURIComponent([s.name,s.address].filter(Boolean).join(' '))+'" target="_blank" rel="noopener noreferrer">지도 열기</a></td></tr>').join('')}
 function savings(){const min=state.stations.length?Math.min(...state.stations.map(s=>+s.price)):null,avg=averageValue(state.fuel),lit=Number(document.getElementById('lit')?.value)||40;const amount=min!=null&&avg!=null?Math.max(0,(avg-min)*lit):null;
@@ -46,11 +52,32 @@ async function load(userTriggered=false){const root=getRoot();if(!root||window.i
 const area=state.area,params=new URLSearchParams({fuel:state.fuel,cnt:'20'});if(area)params.set('area',area);
 const [avg,low]=await Promise.allSettled([request('/api/prices/average'),request('/api/prices/lowest?'+params)]);
 if(token!==state.request)return;
-if(avg.status==='fulfilled')state.averages=Array.isArray(avg.value.items)?avg.value.items:[];else state.error='전국 평균가 조회 실패';
+if(avg.status==='fulfilled'&&Array.isArray(avg.value.items)&&avg.value.items.length){
+ state.averages=avg.value.items;state.averageSource='api';state.averageDate=new Date(avg.value.fetchedAt||Date.now()).toLocaleString('ko-KR');state.averageError='';
+}else{
+ state.averageError='실시간 평균가 조회 실패';
+ if(state.chart?.daily?.length){
+  const last=state.chart.daily.at(-1);
+  state.averages=FUELS.slice(0,4).map((f,i)=>({fuelCode:f[2],fuelName:f[1],price:Number(last[i+1]),difference:null}));
+  state.averageSource='csv';state.averageDate='2026-12-06';
+ }else{state.averages=[];state.averageSource='error'}
+}
+
 if(low.status==='fulfilled'){state.stations=Array.isArray(low.value.items)?low.value.items:[];state.stamp=new Date(low.value.fetchedAt||Date.now()).toLocaleString('ko-KR')}else{state.stations=[];state.error=(low.reason?.message||'실제 주유소 조회에 실패했습니다.')}
 state.loading=false;render();
 }
-function chartData(){fetch('./data/oil-price-trends.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(data=>{state.chart=Object.fromEntries(['daily','weekly','monthly'].map(k=>[k,(data[k]||[]).map(row=>[row[0].length===5?'2026-'+row[0]:row[0],...row.slice(1)])]));render()}).catch(e=>{state.chartError=e.message;render()})}
+function chartData(){
+ fetch('./data/oil-price-trends.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(data=>{
+  state.chart=Object.fromEntries(['daily','weekly','monthly'].map(k=>[k,(data[k]||[]).map(row=>[row[0].length===5?'2026-'+row[0]:row[0],...row.slice(1)])]));
+  if(state.averageSource==='error'&&state.chart.daily.length){
+   const last=state.chart.daily.at(-1);
+   state.averages=FUELS.slice(0,4).map((f,i)=>({fuelCode:f[2],fuelName:f[1],price:Number(last[i+1]),difference:null}));
+   state.averageSource='csv';
+  }
+  render();
+ }).catch(e=>{state.chartError=e.message;render()});
+}
+
 let started=false;function mount(){if(!getRoot())return;render();if(!started){started=true;chartData();load()}}
 const observer=new MutationObserver(()=>{if(getRoot()&&!getRoot().dataset.mounted){getRoot().dataset.mounted='1';mount()}});
 observer.observe(document.getElementById('view'),{childList:true});mount();
