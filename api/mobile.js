@@ -2,7 +2,9 @@
 (()=>{'use strict';
 const API='https://oilpick-api.kenter6746060.workers.dev';
 const LABELS=[['B027','휘발유'],['D047','경유'],['B034','고급휘발유'],['C004','실내등유'],['K015','LPG']];
-const cache={averages:null,stations:null,stamp:'',error:''};
+const cache={averages:null,stations:null,stamp:'',error:'',averageAt:'',lowestAt:''};
+const BACKUP_KEY='oilpick-daily-last-good-v1';
+const dateLabel=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?new Date(t).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'기준일 미확인'};
 const fmt=n=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const root=()=>document.getElementById('oilMobileHome');
@@ -11,7 +13,7 @@ function priceCards(){
  return LABELS.map(([id,name])=>{
   const v=cache.averages?.find(x=>x.fuelCode===id);
   const diff=Number(v?.difference);
-  return '<div class="oil-mobile-fuel"><div class="sub">'+name+'</div><strong>'+(v?.price!=null?fmt(v.price)+' <small>원/L</small>':'조회 전')+'</strong><div class="delta">'+(v?.difference!=null?(diff>0?'+':'')+fmt(diff)+'원 전일 대비':'가격 업데이트 필요')+'</div></div>';
+  return '<div class="oil-mobile-fuel"><div class="sub">'+name+'</div><strong>'+(v?.price!=null?fmt(v.price)+' <small>원/L</small>':'조회 전')+'</strong><div class="delta">'+(v?.difference!=null?(diff>0?'+':'')+fmt(diff)+'원 전일 대비':'가격 업데이트 필요')+'</div><small style="display:block;font-size:11px;color:#7a877e">기준 '+esc(dateLabel(cache.averageAt))+'</small></div>';
  }).join('');
 }
 function paintNearbyAverages(){
@@ -27,7 +29,7 @@ function paint(){
  const rows=(cache.stations||[]).slice(0,5).map((st,i)=>{
   const term=[st.name,st.address].filter(Boolean).join(' ');
   const link='https://map.kakao.com/?q='+encodeURIComponent(term);
-  return '<a class="oil-mobile-top-item" href="'+link+'" target="_blank" rel="noopener noreferrer"><span>'+(i+1)+'</span><span><span class="name">'+esc(st.name)+'</span><span class="sub">'+esc(st.address||st.brand||'위치 정보 확인')+'</span></span><span class="price">'+fmt(st.price)+'<small>원/L</small></span></a>';
+  return '<a class="oil-mobile-top-item" href="'+link+'" target="_blank" rel="noopener noreferrer"><span>'+(i+1)+'</span><span><span class="name">'+esc(st.name)+'</span><span class="sub">'+esc(st.address||st.brand||'위치 정보 확인')+'</span></span><span class="price">'+fmt(st.price)+'<small>원/L</small><small style="display:block;font-size:11px;color:#7a877e">기준 '+esc(dateLabel(cache.lowestAt))+'</small></span></a>';
  }).join('');
  box.innerHTML='<div class="sectionHead"><h2>종합현황</h2><span class="sub">오피넷 실제 데이터</span></div>'+
  '<section class="panel"><div class="oil-mobile-head"><h3>전국 유종별 평균가격</h3><button type="button" id="oilMobileRefresh" class="iconbtn">새로고침</button></div><div class="oil-mobile-prices">'+prices+'</div><p class="oil-mobile-source">'+(cache.stamp?esc(cache.stamp)+' 조회 · ':'')+'오피넷 전국 평균가격'+(cache.error?' · '+esc(cache.error):'')+'</p></section>'+
@@ -44,12 +46,21 @@ async function load(){
   const response=await fetch('./data/daily-prices.json',{cache:'no-store'});
   if(!response.ok)throw Error('저장된 가격 자료를 읽을 수 없습니다.');
   const snapshot=await response.json();
-  if(snapshot.averages?.items?.length)cache.averages=snapshot.averages.items;
-  if(snapshot.lowest?.gasoline?.items?.length)cache.stations=snapshot.lowest.gasoline.items;
+  if(snapshot.averages?.items?.length||snapshot.lowest?.gasoline?.items?.length)try{localStorage.setItem(BACKUP_KEY,JSON.stringify(snapshot))}catch{}
+  if(snapshot.averages?.items?.length){cache.averages=snapshot.averages.items;cache.averageAt=snapshot.averages.collectedAt||''}
+  if(snapshot.lowest?.gasoline?.items?.length){cache.stations=snapshot.lowest.gasoline.items;cache.lowestAt=snapshot.lowest.gasoline.collectedAt||''}
   const times=[snapshot.averages?.collectedAt,snapshot.lowest?.gasoline?.collectedAt].filter(Boolean);
   cache.stamp=times.length?new Date(Math.min(...times.map(t=>new Date(t).getTime()))).toLocaleString('ko-KR'):'';
   cache.error=times.length?'서버 저장 자료 · 수집 시각 기준':'수집된 실제 가격이 아직 없습니다.';
- }catch(e){cache.error='서버 저장 가격 조회 실패: '+String(e.message||e)}
+ }catch(e){
+  try{
+   const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null');
+   if(!old?.averages?.items?.length&&!old?.lowest?.gasoline?.items?.length)throw Error('No backup');
+   if(old?.averages?.items?.length){cache.averages=old.averages.items;cache.averageAt=old.averages.collectedAt||''}
+   if(old?.lowest?.gasoline?.items?.length){cache.stations=old.lowest.gasoline.items;cache.lowestAt=old.lowest.gasoline.collectedAt||''}
+   cache.error='새 가격 수신 실패 · 이전 저장 자료 사용 · 각 가격 아래 기준일 확인';
+  }catch{cache.error='가격 수신 및 저장 자료 조회 실패: '+String(e.message||e)}
+ }
  finally{busy=false;paint()}
 }
 let loaded=false;
