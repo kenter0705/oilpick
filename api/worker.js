@@ -16,6 +16,40 @@ function oilPrices(v){return (Array.isArray(v)?v:(v?[v]:[])).map(p=>({fuelCode:S
 function dataAgeDays(v){if(!/^\d{8}$/.test(v))return null;const d=Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8));const now=Date.now();return Number.isFinite(d)?Math.floor((now-d)/86400000):null}
 export default {async fetch(request,env){const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
 const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'2.3'},200,headersOrigin);
+
+if(u.pathname==='/api/highway/prices'){
+ if(!env.EX_API_KEY)return reply({error:'EX_API_NOT_CONFIGURED',message:'한국도로공사 공개키를 Cloudflare Worker의 EX_API_KEY Secret에 등록해야 가격을 조회할 수 있습니다.'},503,headersOrigin);
+ const route=(u.searchParams.get('route')||'').trim();
+ if(route.length>50||(/[<>{}]/.test(route)))return reply({error:'INVALID_ROUTE'},400,headersOrigin);
+ try{
+  const ex=new URL('https://data.ex.co.kr/openapi/business/curStateStation');
+  ex.searchParams.set('key',env.EX_API_KEY);
+  ex.searchParams.set('type','json');
+  if(route)ex.searchParams.set('routeName',route);
+  const response=await fetch(ex.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:600,cacheEverything:true}});
+  if(!response.ok)throw new Error('EX_UPSTREAM_HTTP_'+response.status);
+  const raw=await response.text();
+  let data;try{data=JSON.parse(raw)}catch{throw new Error('EX_BAD_JSON')}
+  const list=Array.isArray(data?.list)?data.list:Array.isArray(data?.data)?data.data:Array.isArray(data?.items)?data.items:Array.isArray(data?.response?.body?.items?.item)?data.response.body.items.item:[];
+  if(!Array.isArray(list))throw new Error('EX_UNEXPECTED_FORMAT');
+  const p=value=>{const t=String(value??'').replace(/,/g,'').trim();if(!t||t==='-'||t.toUpperCase()==='X')return null;const n=Number(t);return Number.isFinite(n)&&n>0?n:null};
+  const items=list.map(row=>({
+   routeCode:String(row.routeCode??''),
+   serviceAreaCode:String(row.serviceAreaCode??''),
+   routeName:String(row.routeName??''),
+   direction:String(row.direction??''),
+   serviceAreaName:String(row.serviceAreaName??''),
+   oilCompany:String(row.oilCompany??''),
+   phone:String(row.telNo??''),
+   lpgAvailable:String(row.lpgYn??''),
+   prices:{gasoline:p(row.gasolinePrice),diesel:p(row.diselPrice??row.dieselPrice),lpg:p(row.lpgPrice)}
+  })).filter(item=>item.serviceAreaName&&item.routeName);
+  if(data?.code&&String(data.code)!=='SUCCESS'&&String(data.code)!=='0'&&items.length===0){
+   return reply({error:'EX_API_ERROR',message:'한국도로공사 API가 오류를 반환했습니다. 키 활성화 및 사용 권한을 확인하세요.'},502,headersOrigin);
+  }
+  return reply({source:'Korea Expressway Corporation',scope:'highway-fuel-prices',fetchedAt:new Date().toISOString(),count:items.length,items},200,headersOrigin);
+ }catch(err){return reply({error:'EX_UPSTREAM_ERROR',message:'한국도로공사 주유가격 조회가 실패했습니다.',reason:String(err?.message||'unknown').slice(0,120)},502,headersOrigin)}
+}
 if(!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
 try{
  if(u.pathname==='/api/stations/urea'){
