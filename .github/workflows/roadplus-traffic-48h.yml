@@ -38,7 +38,23 @@ jobs:
           fi
           git config user.name "oilpick-traffic[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/highway-traffic-48h.json
-          git commit -m "data: update Roadplus traffic 48h archive"
-          git pull --rebase origin main
-          git push
+          # Another workflow may update the branch while scraping.
+          # Keep captured JSON outside git, then rebase by replacing only this file.
+          cp data/highway-traffic-48h.json /tmp/oilpick-roadplus-capture.json
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/oilpick-roadplus-capture.json data/highway-traffic-48h.json
+            git add data/highway-traffic-48h.json
+            if git diff --cached --quiet; then
+              echo "No changes to published traffic snapshot"
+              exit 0
+            fi
+            git commit -m "data: update today's Roadplus traffic bulletin snapshot"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Concurrent update; retrying publication ($attempt/3)"
+          done
+          echo "::error::Could not publish traffic snapshot after retries"
+          exit 1
