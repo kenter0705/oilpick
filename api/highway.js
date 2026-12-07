@@ -51,7 +51,21 @@ async function obtainPrice(item,fuel){
  return result;
 }
 
-let officialRows=null,officialError='',officialPromise=null;
+let officialRows=null,officialError='',officialPromise=null,officialAttempted=false;
+const OFFICIAL_STORAGE='oilpick-highway-official-prices-v1';
+const OFFICIAL_RETENTION_MS=7*24*60*60*1000;
+let officialCollectedAt='';
+try{
+ const saved=JSON.parse(localStorage.getItem(OFFICIAL_STORAGE)||'null');
+ if(Array.isArray(saved?.items)&&saved.items.length&&Date.now()-saved.savedAt<OFFICIAL_RETENTION_MS){
+  officialRows=saved.items;officialCollectedAt=saved.collectedAt||'';
+ }
+}catch{}
+function saveOfficial(rows,collectedAt){
+ if(!Array.isArray(rows)||!rows.length)return;
+ officialRows=rows;officialCollectedAt=collectedAt||new Date().toISOString();officialError='';
+ try{localStorage.setItem(OFFICIAL_STORAGE,JSON.stringify({items:rows,collectedAt:officialCollectedAt,savedAt:Date.now()}))}catch{}
+}
 let weeklyRows=[],weeklyLoaded=false;
 function weeklyMatch(item){
  const suffix=(item.name.match(/\(([^)]*)\)/)||[])[1]||'';
@@ -88,18 +102,34 @@ function savedPriceText(item,fuel){
 }
 function officialPriceText(item){
  const o=officialMatch(item),n=Number(o?.prices?.[priceFuel]);
- if(Number.isFinite(n)&&n>0)return '<strong class="oil-highway-summary-price">'+n.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사 저장 자료</small>';
+ if(Number.isFinite(n)&&n>0)return '<strong class="oil-highway-summary-price">'+n.toLocaleString('ko-KR')+'원/L</strong><small> · 한국도로공사'+(officialCollectedAt?' · '+esc(new Date(officialCollectedAt).toLocaleDateString('ko-KR')):'')+'</small>';
  return savedPriceText(item,priceFuel)||'<span class="oil-highway-price-missing">가격 정보 준비중</span>';
 }
 function loadOfficial(){
- if(officialRows||officialPromise)return;
- officialPromise=fetch('./data/daily-prices.json',{cache:'no-store'}).then(async r=>{
-  const snapshot=await r.json();if(!r.ok)throw Error('가격 저장 파일을 불러오지 못했습니다.');
-  const archived=snapshot.highway;
-  if(!Array.isArray(archived?.items)||!archived.items.length)throw Error('저장된 고속도로 판매가격이 아직 없습니다.');
-  officialRows=archived.items;officialError='';
- }).catch(e=>{officialError=String(e.message||e)}).finally(()=>{officialPromise=null;show()});
+ if(officialPromise||officialAttempted)return;
+ officialAttempted=true;
+ // Daily GitHub snapshot first: no upstream API call when registered prices exist.
+ officialPromise=fetch('./data/daily-prices.json',{cache:'no-store'})
+  .then(async r=>{
+   if(!r.ok)throw Error('가격 저장 파일을 읽지 못했습니다.');
+   const snapshot=await r.json();
+   const archived=snapshot.highway;
+   if(Array.isArray(archived?.items)&&archived.items.length){
+    saveOfficial(archived.items,archived.collectedAt);
+    return;
+   }
+   // The archive may not have collected any prices yet; query gateway once per page session.
+   const response=await fetch(API+'/api/highway/prices',{headers:{Accept:'application/json'}});
+   const live=await response.json();
+   if(!response.ok||!Array.isArray(live.items)||!live.items.length)throw Error('등록된 휴게소 주유가격을 수신하지 못했습니다.');
+   const valid=live.items.filter(x=>x?.routeName&&x?.serviceAreaName&&Object.values(x.prices||{}).some(v=>Number(v)>0));
+   if(!valid.length)throw Error('유효한 주유가격을 수신하지 못했습니다.');
+   saveOfficial(valid,live.fetchedAt);
+  })
+  .catch(e=>{officialError=String(e.message||e)})
+  .finally(()=>{officialPromise=null;show()});
 }
+
 let priceFuel='gasoline';
 async function lookUpStop(index,btn){
  const item=rows?.[index];if(!item||!btn)return;
