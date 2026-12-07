@@ -74,7 +74,7 @@ let oasisRows=[],oasisLoaded=false,oasisPending=false;
 const OASIS_URL='./data/highway-oasis-snapshot.json';
 const routeAliases={'경부고속도로':'경부선','서해안고속도로':'서해안선','영동고속도로':'영동선','중부내륙고속도로':'중부내륙선','호남고속도로':'호남선','남해고속도로':'남해선','중앙고속도로':'중앙선','중부고속도로':'중부선'};
 const destDirection={'경부선':{'상행':'서울','하행':'부산'},'서해안선':{'상행':'시흥','하행':'목포'},'영동선':{'상행':'인천','하행':'강릉'},'남해선':{'상행':'순천','하행':'부산'},'중부내륙선':{'상행':'양평','하행':'마산'},'호남선':{'상행':'논산','하행':'순천'},'중앙선':{'상행':'춘천','하행':'부산'}};
-function stopNameCore(v){return String(v||'').split('(')[0].replace(/휴게소|주유소|충전소|\\s/g,'').replace(/[^가-힣0-9]/g,'')}
+function stopNameCore(v){return String(v||'').split('(')[0].replace(/휴게소|주유소|충전소|\s/g,'').replace(/[^가-힣0-9]/g,'')}
 function priceNumber(value){const n=Number(String(value??'').replace(/[,원\\s]/g,''));return Number.isFinite(n)&&n>0?n:null}
 function oasisMatch(item){
  if(!oasisRows.length)return null;
