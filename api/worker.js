@@ -13,9 +13,17 @@ function price(p){const n=Number(p);return Number.isFinite(n)&&n>0?n:null}
 function oilPrices(v){return (Array.isArray(v)?v:(v?[v]:[])).map(p=>({fuelCode:String(p.PRODCD||''),price:price(p.PRICE),date:String(p.TRADE_DT||''),time:String(p.TRADE_TM||'')})).filter(p=>p.fuelCode&&p.price!==null)}
 function dataAgeDays(v){if(!/^\d{8}$/.test(v))return null;const d=Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8));const now=Date.now();return Number.isFinite(d)?Math.floor((now-d)/86400000):null}
 export default {async fetch(request,env){const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
-const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'1.5'},200,headersOrigin);
+const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'1.6'},200,headersOrigin);
 if(!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
 try{
+ if(u.pathname==='/api/areas'){
+ const code=(u.searchParams.get('area')||'').trim();
+ if(code && !/^[0-9]{2,5}$/.test(code))return reply({error:'INVALID_AREA_CODE',message:'오피넷 지역코드는 2~5자리 숫자만 허용합니다.'},400,headersOrigin);
+ const j=await opinet('areaCode.do',code?{area:code}:{},env.OPINET_API_KEY);
+ const areas=items(j).map(o=>({code:String(o.AREA_CD??''),name:String(o.AREA_NM??'')})).filter(o=>o.code&&o.name);
+ if(!areas.length)return reply({error:'OPINET_EMPTY',endpoint:'areaCode.do',message:'지역코드 데이터가 없습니다. API 응답 또는 호출 한도를 확인하세요.'},502,headersOrigin);
+ return reply({source:'Opinet',level:code?'sigungu':'sido',parent:code||null,fetchedAt:new Date().toISOString(),count:areas.length,items:areas},200,headersOrigin);
+ }
  if(u.pathname==='/api/stations/around'){
  const x=Number(u.searchParams.get('x')),y=Number(u.searchParams.get('y'));
  const radius=Number(u.searchParams.get('radius')||5000);
