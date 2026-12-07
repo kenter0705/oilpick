@@ -54,6 +54,17 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
   if(!routeVehicleVisible){errors++;console.error('FAIL route vehicle controls hidden',width)}
   await page.locator('#menu [data-tab="1"].oil-mobile-nav').click();
 
+  await page.locator('#menu [data-tab="3"].oil-mobile-nav').click();
+  await page.waitForSelector('#oilHighwayList .oil-highway-stop',{timeout:15000});
+  const highway=await page.evaluate(()=>{
+    const select=document.getElementById('oilHighwayPriceFuel');
+    const item=document.querySelector('#oilHighwayList .oil-highway-stop');
+    const button=item?.querySelector('.oil-highway-price-button');
+    const sel=select?.getBoundingClientRect();
+    return {fuel:!!select,stop:!!item,lookup:!!button,overflow:document.documentElement.scrollWidth-innerWidth,selectRight:sel?.right};
+  });
+  if(!highway.fuel||!highway.stop||!highway.lookup||highway.overflow>1||highway.selectRight>width+1){errors++;console.error('FAIL highway price controls',width,JSON.stringify(highway))}
+  await page.locator('#menu [data-tab="1"].oil-mobile-nav').click();
   const noDuplicate=await page.evaluate(()=>!document.querySelector('#oilNearbyRealMap')&&!document.body.textContent.includes('카카오맵 바로가기'));
   if(!noDuplicate){errors++;console.error('FAIL duplicated map shortcuts',width)}
   await page.screenshot({path:'mobile-test-results/nearby-'+width+'.png',fullPage:false});
