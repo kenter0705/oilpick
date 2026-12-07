@@ -4,7 +4,7 @@ const ENDPOINT='https://oilpick-api.kenter6746060.workers.dev';
 const FUELS=[['gasoline','휘발유','B027'],['diesel','경유','D047'],['premium','고급휘발유','B034'],['kerosene','실내등유','C004'],['lpg','LPG','K015']];
 const AREAS=[['','전국'],['01','서울'],['02','경기'],['03','강원'],['04','충북'],['05','충남'],['06','전북'],['20','광주·전남'],['08','경북'],['09','경남'],['10','부산'],['11','제주'],['14','대구'],['15','인천'],['17','대전'],['18','울산'],['19','세종']];
 const fmt=n=>n==null||!Number.isFinite(+n)?'—':Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2});
-const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',request:0,averageSource:'loading',averageDate:'',averageError:'',refinery:null,refineryError:'',refineryMonths:12};
+const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',selectedMonth:'',request:0,averageSource:'loading',averageDate:'',averageError:'',refinery:null,refineryError:'',refineryMonths:12};
 const getRoot=()=>document.getElementById('oilDesktopDashboard');
 const escape=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const fuelInfo=()=>FUELS.find(row=>row[0]===state.fuel)||FUELS[0];
@@ -60,16 +60,44 @@ function rebuildPriceHistory(){
  state.chart.monthly=[...months.values()].sort((a,b)=>a[0].localeCompare(b[0]));
 }
 restoreSnapshots();
-function chart(){const data=state.chart?.[state.period]||[];const key=FUELS.findIndex(f=>f[0]===state.fuel);if(key>=4)return '<div class="oil-dash-empty">LPG 가격의 시계열 자료는 현재 업로드 CSV에 없습니다.</div>';
-if(!data.length)return '<div class="oil-dash-empty">'+(state.chartError?'CSV 가격동향 불러오기 실패: '+escape(state.chartError):'가격동향 자료를 불러오는 중…')+'</div>';
-const rows=data.slice(state.period==='monthly'?-24:state.period==='weekly'?-23:-30),values=rows.map(x=>Number(x[key+1])).filter(Number.isFinite);if(!values.length)return '<div class="oil-dash-empty">시계열 자료가 없습니다.</div>';
-const mn=Math.min(...values),mx=Math.max(...values),low=Math.floor((mn-4)/10)*10,high=Math.ceil((mx+4)/10)*10,ran=Math.max(high-low,1),w=810,h=210,l=62,r=18,t=12,b=35;
-const X=i=>l+(w-l-r)*i/Math.max(1,rows.length-1),Y=v=>t+(h-t-b)*(high-v)/ran;
-const grid=Array.from({length:4},(_,i)=>{const val=low+ran*i/3;return '<line x1="'+l+'" x2="'+(w-r)+'" y1="'+Y(val)+'" y2="'+Y(val)+'" stroke="#e8eeea"/><text x="'+(l-9)+'" y="'+(Y(val)+4)+'" fill="#84928a" font-size="11" text-anchor="end">'+fmt(val)+'</text>'}).join('');
-const path=rows.map((row,i)=>(i?'L':'M')+X(i).toFixed(2)+','+Y(+row[key+1]).toFixed(2)).join(' ');
-const dates=[0,Math.round((rows.length-1)/2),rows.length-1].map(i=>'<text x="'+X(i)+'" y="'+(h-9)+'" font-size="11" text-anchor="middle" fill="#8a988e">'+escape(rows[i][0].slice(-5))+'</text>').join('');
-const points=rows.map((row,i)=>'<circle cx="'+X(i).toFixed(2)+'" cy="'+Y(Number(row[key+1])).toFixed(2)+'" r="3.2" fill="#ffffff" stroke="#248465" stroke-width="1.7"><title>'+escape(row[0]+' · '+fmt(row[key+1])+'원/L')+'</title></circle>').join('');
-return '<svg class="oil-dash-chart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="오피넷 업로드 CSV 기반 '+escape(fuelInfo()[1])+' 가격 추이">'+grid+'<path d="'+path+'" stroke="#248465" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>'+points+dates+'</svg>'}
+function chart(){
+ const data=state.chart?.[state.period]||[];
+ const key=FUELS.findIndex(f=>f[0]===state.fuel);
+ if(key>=4)return '<div class="oil-dash-empty">LPG 가격의 날짜별 이력은 현재 업로드 CSV에 없습니다.</div>';
+ if(!data.length)return '<div class="oil-dash-empty">'+(state.chartError?'가격동향 자료 불러오기 실패: '+escape(state.chartError):'가격동향 자료를 불러오는 중…')+'</div>';
+ let rows=[],labels=[],description='';
+ if(state.period==='daily'){
+  const mostRecent=data.filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r[0])).at(-1)?.[0]||'';
+  const month=state.selectedMonth||mostRecent.slice(0,7);
+  if(!/^\d{4}-\d{2}$/.test(month))return '<div class="oil-dash-empty">조회할 월을 선택하세요.</div>';
+  const [year,m]=month.split('-').map(Number);
+  const days=new Date(Date.UTC(year,m,0)).getUTCDate();
+  const byDate=new Map(data.filter(row=>row[0].startsWith(month+'-')).map(row=>[Number(row[0].slice(8)),row]));
+  rows=Array.from({length:days},(_,i)=>byDate.get(i+1)||null);
+  labels=rows.map((_,i)=>String(i+1));description=month+' · 1일~'+days+'일';
+ }else{
+  rows=data.slice(state.period==='monthly'?-24:-23);
+  labels=rows.map(row=>row[0].slice(-5));description=state.period==='monthly'?'월간 가격 추이':'주간 가격 추이';
+ }
+ const observed=rows.map((row,i)=>row&&Number.isFinite(Number(row[key+1]))?{i,date:row[0],price:Number(row[key+1])}:null);
+ const values=observed.filter(Boolean).map(p=>p.price);
+ const W=1010,H=270,L=66,R=22,T=20,B=50,x=i=>L+(W-L-R)*i/Math.max(rows.length-1,1);
+ const base='<svg class="oil-dash-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escape(description+' · '+fuelInfo()[1])+'">';
+ const axisLabels=labels.map((label,i)=>{
+  if(state.period!=='daily'&&i%Math.max(1,Math.ceil(labels.length/8))!==0&&i!==labels.length-1)return '';
+  return '<text x="'+x(i).toFixed(1)+'" y="'+(H-18)+'" font-size="'+(state.period==='daily'?'10':'12')+'" text-anchor="middle" fill="#75877a">'+escape(label)+'</text>';
+ }).join('');
+ const axisTitle=state.period==='daily'?'<text x="'+(W-R)+'" y="'+(H-2)+'" text-anchor="end" font-size="11" fill="#8a978e">일</text>':'';
+ if(!values.length)return base+axisLabels+axisTitle+'</svg><p class="oil-dash-note">'+escape(description)+'에 수록된 가격이 없습니다. 값이 없는 날은 추정하지 않습니다.</p>';
+ const low=Math.floor((Math.min(...values)-3)/10)*10,high=Math.ceil((Math.max(...values)+3)/10)*10,range=Math.max(high-low,1);
+ const y=n=>T+(H-T-B)*(high-n)/range;
+ const grid=Array.from({length:4},(_,i)=>{const val=low+range*i/3;return '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(val)+'" y2="'+y(val)+'" stroke="#e6eee8"/><text x="'+(L-9)+'" y="'+(y(val)+4)+'" text-anchor="end" font-size="12" fill="#87978c">'+fmt(val)+'</text>';}).join('');
+ // Missing dates deliberately break the path: no falsely interpolated prices.
+ let path='',active=false;
+ observed.forEach(point=>{if(!point){active=false;return}path+=(active?'L':'M')+x(point.i).toFixed(2)+' '+y(point.price).toFixed(2)+' ';active=true});
+ const dots=observed.filter(Boolean).map(point=>'<circle cx="'+x(point.i).toFixed(2)+'" cy="'+y(point.price).toFixed(2)+'" r="3.4" fill="#fff" stroke="#248465" stroke-width="1.6"><title>'+escape(point.date+' · '+fmt(point.price)+'원/L')+'</title></circle>').join('');
+ return base+grid+'<path d="'+path.trim()+'" stroke="#248465" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'+dots+axisLabels+axisTitle+'</svg>';
+}
 
 function refineryChart(){
  const series=state.refinery?.rows||[];
@@ -101,13 +129,14 @@ async function loadRefinery(){
 function render(){const root=getRoot();if(!root)return;
 const opts=(arr,val)=>arr.map(([v,title])=>'<option value="'+escape(v)+'"'+(v===val?' selected':'')+'>'+escape(title)+'</option>').join('');
 root.innerHTML='<div class="oil-dash-head"><div><h1>전국 주유정보 스마트 대시보드</h1><p>오피넷 공식 유가 정보 · '+(state.stamp?escape(state.stamp)+' 조회':'최신 데이터 조회')+'</p></div><div class="oil-dash-controls"><select id="oilDesktopArea" aria-label="최저가 검색 지역">'+opts(AREAS,state.area)+'</select><select id="oilDesktopFuel" aria-label="비교 유종">'+opts(FUELS.map(f=>f.slice(0,2)),state.fuel)+'</select>'+button('새로고침','refresh')+'</div></div>'+
-cards()+'<section class="oil-dash-card oil-dash-chart-feature"><div class="oil-dash-title"><h3>주유 가격 변동 추이 · '+escape(fuelInfo()[1])+'</h3><div class="oil-dash-periods">'+[['daily','일간'],['weekly','주간'],['monthly','월간']].map(([p,label])=>'<button type="button" data-oil-period="'+p+'" class="'+(state.period===p?'active':'')+'">'+label+'</button>').join('')+'</div>'+button('상세 그래프','trends','oil-dash-link')+'</div>'+chart()+'<p class="oil-dash-note">과거 CSV + 이후 오피넷 평균가격 API 날짜별 수집자료 연결 · 매일 정기 수집(오전 9:30 KST, 실행 성공 시) · 브라우저 방문 시 수신값도 임시 저장. 주간·월간 추가분은 마지막 관측값이지 공식 평균은 아닙니다.</p></section><section class="oil-dash-card oil-refinery-chart-card"><div class="oil-dash-title"><div><h3>정유사별 월간 판매가격 추이</h3><div class="oil-dash-note">SK에너지 · GS칼텍스 · HD현대오일뱅크 · S-OIL</div></div><div class="oil-dash-periods">'+[12,24,36].map(n=>'<button type="button" data-refinery-months="'+n+'" class="'+(state.refineryMonths===n?'active':'')+'">'+n+'개월</button>').join('')+'</div></div>'+refineryChart()+'<p class="oil-dash-note">자료: 오피넷 정유사 월간판매가격 회사별 CSV · 최신 2026년 10월 · 주유소 소비자 판매가격과 서로 다른 지표입니다.</p></section><div class="oil-dash-main"><section class="oil-dash-card"><div class="oil-dash-title"><h3>'+escape(AREAS.find(a=>a[0]===state.area)?.[1]||'전국')+' 주유소 최저가 TOP 8</h3>'+button('최대 20곳 더 보기','nearby','oil-dash-link')+'</div><div class="tablewrap"><table class="oil-dash-table"><thead><tr><th>순위</th><th>주유소</th><th>원/L</th><th>지도</th></tr></thead><tbody>'+rows()+'</tbody></table></div><p class="oil-dash-note">실제 오피넷 최저가 API 조회 결과 중 상위 8개입니다. 반경 검색은 ‘내 주변’ 메뉴에서 수행합니다.</p></section>'+
+cards()+'<section class="oil-dash-card oil-dash-chart-feature"><div class="oil-dash-title"><h3>주유 가격 변동 추이 · '+escape(fuelInfo()[1])+'</h3><div class="oil-dash-periods">'+[['daily','일간'],['weekly','주간'],['monthly','월간']].map(([p,label])=>'<button type="button" data-oil-period="'+p+'" class="'+(state.period===p?'active':'')+'">'+label+'</button>').join('')+'</div>'+(state.period==='daily'?'<label class="oil-month-picker">조회 월 <input id="oilDailyMonth" type="month" value="'+escape(state.selectedMonth||state.chart?.daily?.at(-1)?.[0]?.slice(0,7)||'2026-12')+'" aria-label="일간 그래프 조회 연월"></label>':'')+button('상세 그래프','trends','oil-dash-link')+'</div>'+chart()+'<p class="oil-dash-note">과거 CSV + 이후 오피넷 평균가격 API 날짜별 수집자료 연결 · 매일 정기 수집(오전 9:30 KST, 실행 성공 시) · 브라우저 방문 시 수신값도 임시 저장. 주간·월간 추가분은 마지막 관측값이지 공식 평균은 아닙니다.</p></section><section class="oil-dash-card oil-refinery-chart-card"><div class="oil-dash-title"><div><h3>정유사별 월간 판매가격 추이</h3><div class="oil-dash-note">SK에너지 · GS칼텍스 · HD현대오일뱅크 · S-OIL</div></div><div class="oil-dash-periods">'+[12,24,36].map(n=>'<button type="button" data-refinery-months="'+n+'" class="'+(state.refineryMonths===n?'active':'')+'">'+n+'개월</button>').join('')+'</div></div>'+refineryChart()+'<p class="oil-dash-note">자료: 오피넷 정유사 월간판매가격 회사별 CSV · 최신 2026년 10월 · 주유소 소비자 판매가격과 서로 다른 지표입니다.</p></section><div class="oil-dash-main"><section class="oil-dash-card"><div class="oil-dash-title"><h3>'+escape(AREAS.find(a=>a[0]===state.area)?.[1]||'전국')+' 주유소 최저가 TOP 8</h3>'+button('최대 20곳 더 보기','nearby','oil-dash-link')+'</div><div class="tablewrap"><table class="oil-dash-table"><thead><tr><th>순위</th><th>주유소</th><th>원/L</th><th>지도</th></tr></thead><tbody>'+rows()+'</tbody></table></div><p class="oil-dash-note">실제 오피넷 최저가 API 조회 결과 중 상위 8개입니다. 반경 검색은 ‘내 주변’ 메뉴에서 수행합니다.</p></section>'+
 '<section class="oil-dash-card"><div class="oil-dash-title"><h3>주유비 비교·절감 분석</h3></div>'+savings()+'<div class="oil-dash-action">'+button('GPS 주변 주유소 검색','nearby')+button('고속도로 주유소','highway')+'</div><p class="oil-dash-note">주유소별 위치·길찾기는 지도 열기 버튼을 통해 카카오맵에서 확인합니다. 지도 API 키가 필요하지 않습니다.</p><p class="oil-dash-note">주유소 정보는 유가 신고 시점의 값이며 실제 현장 가격과 다를 수 있습니다.</p></section></div>'+
 '<div class="oil-dash-bottom"><section class="oil-dash-card"><div class="oil-dash-title"><h3>전국 유종별 평균가격</h3>'+button('상세 가격동향','trends','oil-dash-link')+'</div><div class="oil-dash-mini-averages">'+FUELS.filter(f=>f[0]!=='lpg').map(f=>'<div><span>'+escape(f[1])+'</span><strong>'+fmt(averageValue(f[0]))+'원/L</strong></div>').join('')+'</div><p class="oil-dash-note">오피넷 평균가격 API 기준</p></section><section class="oil-dash-card"><div class="oil-dash-title"><h3>서비스 바로가기</h3></div><div class="oil-dash-action" style="flex-direction:column">'+button('실시간 가격 비교','live')+button('고속도로 상·하행 정보','highway')+button('공급사별 막대그래프','brands')+'</div><p class="oil-dash-note">고속도로 방향별 휴게소 데이터는 아직 공식 연동 전입니다.</p></section></div>'+
 (state.loading?'<div class="oil-dash-note">실제 오피넷 데이터를 불러오는 중입니다…</div>':'');
 root.querySelector('#oilDesktopArea').onchange=e=>{state.area=e.target.value;load(true)};
 root.querySelector('#oilDesktopFuel').onchange=e=>{state.fuel=e.target.value;load(true)};
 root.querySelectorAll('[data-oil-period]').forEach(btn=>btn.onclick=()=>{state.period=btn.dataset.oilPeriod;render()});
+const monthInput=root.querySelector('#oilDailyMonth');if(monthInput)monthInput.onchange=e=>{state.selectedMonth=e.target.value;render()};
 root.querySelectorAll('[data-refinery-months]').forEach(btn=>btn.onclick=()=>{state.refineryMonths=+btn.dataset.refineryMonths;render()});
 root.querySelectorAll('[data-desktop]').forEach(btn=>btn.onclick=()=>{const act=btn.dataset.desktop;if(act==='refresh')return load(true);const tab={nearby:1,highway:3,trends:5,brands:6,live:2}[act];if(tab!=null){document.querySelector('#menu [data-tab="'+tab+'"]')?.click();if(act==='live'){document.querySelector('[data-live-tab="lowest"]')?.click()}}});
 }
@@ -145,6 +174,7 @@ function chartData(){
  fetch('./data/oil-price-trends.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(data=>{
   state.chart=Object.fromEntries(['daily','weekly','monthly'].map(k=>[k,(data[k]||[]).map(row=>[row[0].length===5?'2026-'+row[0]:row[0],...row.slice(1)])]));
   sourceDaily=state.chart.daily.slice();
+  if(!state.selectedMonth){const last=state.chart.daily.at(-1)?.[0];if(last)state.selectedMonth=last.slice(0,7)}
   state.chart.weeklyBase=state.chart.weekly.slice();state.chart.monthlyBase=state.chart.monthly.slice();
   rebuildPriceHistory();
   if(state.averageSource==='error'&&state.chart.daily.length){
