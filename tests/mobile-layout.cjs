@@ -54,6 +54,8 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
   if(!routeVehicleVisible){errors++;console.error('FAIL route vehicle controls hidden',width)}
   await page.locator('#menu [data-tab="1"].oil-mobile-nav').click();
 
+  const noDuplicate=await page.evaluate(()=>!document.querySelector('#oilNearbyRealMap')&&!document.body.textContent.includes('카카오맵 바로가기'));
+  if(!noDuplicate){errors++;console.error('FAIL duplicated map shortcuts',width)}
   await page.screenshot({path:'mobile-test-results/nearby-'+width+'.png',fullPage:false});
   const inputBox=await page.evaluate(()=>{
    const btn=document.querySelector('#oilNearbyGps');
