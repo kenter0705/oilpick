@@ -5,6 +5,7 @@ Only the scheduled GitHub Action calls upstream services. Clients read this file
 A failed source keeps its last valid payload and original observation timestamp.
 """
 import datetime as dt
+import csv
 import json
 import pathlib
 import urllib.error
@@ -12,6 +13,8 @@ import urllib.request
 
 BASE = "https://oilpick-api.kenter6746060.workers.dev"
 DEST = pathlib.Path("data/daily-prices.json")
+HISTORY = pathlib.Path("data/daily-prices-history.csv")
+CSV_FIELDS = ("date", "kind", "fuel", "station_id", "price")
 FUEL_CODES = ("gasoline", "diesel", "premium", "kerosene", "lpg")
 MAX_STATIONS = 20
 
@@ -46,6 +49,7 @@ def main():
     }
     errors = []
     succeeded = 0
+    collected = {}
     jobs = [("averages", "/api/prices/average")]
     jobs += [("lowest:" + fuel, "/api/prices/lowest?fuel=" + fuel + "&cnt=20") for fuel in FUEL_CODES]
     jobs += [("highway", "/api/highway/prices")]
@@ -70,6 +74,7 @@ def main():
                 if not clean:
                     raise ValueError("no verified expressway prices")
             entry = {"collectedAt": dt.datetime.now(dt.timezone.utc).isoformat(), "items": clean}
+            collected[label] = entry
             if label.startswith("lowest:"):
                 snap["lowest"][label.partition(":")[2]] = entry
             else:
@@ -79,6 +84,34 @@ def main():
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError) as e:
             errors.append(label + ": " + str(e)[:90])
             print("Preserved previous snapshot for", label, "-", type(e).__name__)
+    # Compact price-only history: one row per date/fuel/station, without repeating
+    # station names and addresses every day. Never reuse stale snapshots as new data.
+    observations = []
+    for label, entry in collected.items():
+        if label == "averages":
+            observations.extend((today, "average", str(row["fuelCode"]), "", str(row["price"]))
+                                for row in entry["items"] if valid_price(row.get("price")))
+        elif label.startswith("lowest:"):
+            fuel = label.partition(":")[2]
+            observations.extend((today, "lowest", fuel, str(row.get("id") or ""), str(row["price"]))
+                                for row in entry["items"] if row.get("id") and valid_price(row.get("price")))
+    if observations:
+        saved = {}
+        if HISTORY.exists():
+            with HISTORY.open(newline="", encoding="utf-8-sig") as handle:
+                for row in csv.DictReader(handle):
+                    if row.get("date") and row.get("kind") and row.get("fuel"):
+                        key = (row["date"], row["kind"], row["fuel"], row.get("station_id", ""))
+                        saved[key] = tuple(row.get(field, "") for field in CSV_FIELDS)
+        for observation in observations:
+            saved[observation[:4]] = observation
+        HISTORY.parent.mkdir(parents=True, exist_ok=True)
+        with HISTORY.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(CSV_FIELDS)
+            writer.writerows(saved[key] for key in sorted(saved))
+        print("Saved price CSV rows today", len(observations), "total", len(saved))
+
     # Never replace valid saved information with blank responses or invented prices.
     if not succeeded:
         print("No usable source today; existing saved data preserved. Errors:", errors)
