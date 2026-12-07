@@ -10,6 +10,13 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
   const uiErrors=[];page.on('pageerror',e=>uiErrors.push(e.message));
   await page.route('**/api/highway/traffic*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({source:'test-traffic-fixture',items:[{routeName:'경부선',direction:'상행',section:'테스트IC~테스트JC',speedKmh:38,congestionCode:'3',observedAt:'test'}]})}));
 
+  if(width===390){
+   for(const [slug,expected] of [['home','0'],['nearby','1'],['regions','2'],['highway','3'],['route','4'],['trends','5'],['brands','6'],['favorites','7']]){
+    await page.goto('http://127.0.0.1:8765/?screen='+slug,{waitUntil:'domcontentloaded',timeout:25000});
+    const active=await page.evaluate(()=>document.body.dataset.oilTab);
+    if(active!==expected){errors++;console.error('FAIL direct screen link',slug,active,expected)}
+   }
+  }
   await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:25000});
   await page.waitForSelector('#menu .oil-mobile-nav',{timeout:15000});
   await page.screenshot({path:'mobile-test-results/home-'+width+'.png',fullPage:false});
