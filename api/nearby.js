@@ -35,13 +35,31 @@ function saveSearchSettings(){
  try{localStorage.setItem(SETTINGS_KEY,JSON.stringify({radius:Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS,sort:q('#oilNearbySort')?.value||'2'}))}catch{}
 }
 const queryCache=new Map();
+const AROUND_STORAGE='oilpick-around-tile-cache-v1';
+const AROUND_TTL=6*60*60*1000;
+try{
+ const saved=JSON.parse(localStorage.getItem(AROUND_STORAGE)||'{}');
+ for(const [k,v] of Object.entries(saved)){
+  if(v&&Array.isArray(v.data?.items)&&Date.now()-v.timestamp<AROUND_TTL)queryCache.set(k,v);
+ }
+}catch{}
+function saveTiles(){
+ try{
+  const valid=[...queryCache.entries()].filter(([,v])=>Date.now()-v.timestamp<AROUND_TTL).slice(-80);
+  localStorage.setItem(AROUND_STORAGE,JSON.stringify(Object.fromEntries(valid)));
+ }catch{}
+}
 async function cachedAround(params){
- const key=params.toString(),cached=queryCache.get(key);
- if(cached&&Date.now()-cached.timestamp<15*60*1000)return cached.data;
- const response=await fetch(API+'/api/stations/around?'+params);
+ // Coarsen tile coordinates to 250m; repeated nearby GPS searches share one cached tile.
+ const query=new URLSearchParams(params);
+ for(const axis of ['x','y'])query.set(axis,String(Math.round(Number(query.get(axis))/250)*250));
+ const key=query.toString(),cached=queryCache.get(key);
+ if(cached&&Date.now()-cached.timestamp<AROUND_TTL)return cached.data;
+ const response=await fetch(API+'/api/stations/around?'+query);
  const body=await response.json();
  if(!response.ok)throw Error(body.message||body.error||'조회 실패');
  queryCache.set(key,{timestamp:Date.now(),data:body});
+ saveTiles();
  return body;
 }
 function status(msg){const el=q('#oilNearbyStatus');if(el)el.textContent=msg}
