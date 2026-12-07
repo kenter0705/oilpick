@@ -25,8 +25,9 @@ function render(){
  if(!host)return;
  const snap=state.snapshot,at=snap?.capturedAt,ts=Date.parse(at||''),age=Number.isFinite(ts)?Date.now()-ts:Infinity;
  const valid=Array.isArray(snap?.current)&&age>=0&&age<=48*HOUR;
- const rows=valid?snap.current.filter(x=>norm(x.route)===norm(state.route)&&rowDirection(x)===state.direction):[];
  const today=valid&&localDay(ts)===TODAY();
+ // Store two days for traceability, but only present today's bulletins to drivers.
+ const rows=today?snap.current.filter(x=>norm(x.route)===norm(state.route)&&rowDirection(x)===state.direction):[];
  const verified=snap?.captureStatus==='ok'&&today&&age<=2*HOUR;
  if(!valid){
   host.innerHTML='<p style="margin:0;font-size:13px;color:#6b776f">아직 확인된 교통속보 저장 자료가 없습니다. <a href="https://www.roadplus.co.kr/sokbo" target="_blank" rel="noopener noreferrer">한국도로공사 속보 확인</a></p>';
