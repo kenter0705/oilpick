@@ -208,13 +208,10 @@ function loadOfficial(){
     saveOfficial(archived.items,archived.collectedAt);
     return;
    }
-   // The archive may not have collected any prices yet; query gateway once per page session.
-   const response=await fetch(API+'/api/highway/prices',{headers:{Accept:'application/json'}});
-   const live=await response.json();
-   if(!response.ok||!Array.isArray(live.items)||!live.items.length)throw Error('등록된 휴게소 주유가격을 수신하지 못했습니다.');
-   const valid=live.items.filter(x=>x?.routeName&&x?.serviceAreaName&&Object.values(x.prices||{}).some(v=>Number(v)>0));
-   if(!valid.length)throw Error('유효한 주유가격을 수신하지 못했습니다.');
-   saveOfficial(valid,live.fetchedAt);
+   // Browser never polls upstream sources for fuel prices.
+   // The scheduled job owns bulk collection; the undated OASIS CSV remains a separately labelled fallback.
+   if(officialRows?.length)return;
+   officialError='해당 노선의 최신 저장 가격이 아직 수집되지 않았습니다.';
   })
   .catch(e=>{officialError=String(e.message||e)})
   .finally(()=>{officialPromise=null;show()});
@@ -326,7 +323,7 @@ function show(){
   const savedCount=found.filter(item=>officialPriceText(item).includes('oil-highway-summary-price')).length;
   apiState.textContent= savedCount
     ? '확인된 저장 가격 '+savedCount+'곳 표시 · 실시간 가격과 다를 수 있으니 기준일을 확인하세요.'
-    : officialPromise?'등록된 휴게소 가격을 확인하고 있습니다…':'오피넷 가격을 자동 조회합니다. 확인된 가격은 저장해 재사용하며 조회 한도를 지킵니다.';
+    : officialPromise?'저장된 가격 파일을 불러오고 있습니다…':'저장된 한국도로공사 가격에 해당 항목이 없습니다. 화면 조회에 오피넷 호출을 사용하지 않습니다.';
  }
  if(!found.length){
   list.innerHTML='<p class="oil-dash-empty">'+(error?'목록 불러오기 실패: '+esc(error):'선택 노선·방향에 등록된 휴게소 자료가 없습니다. 미등록을 휴게소가 없다는 의미로 해석하면 안 됩니다.')+'</p>';
@@ -347,7 +344,7 @@ function show(){
  }).join('');
  list.querySelectorAll('[data-highway-price-index]').forEach(btn=>btn.onclick=()=>lookUpStop(Number(btn.dataset.highwayPriceIndex),btn));
  // Fill summary prices without opening a card or pressing its detail button.
- if(oasisLoaded)startAutoPrices();
+ // No per-rest-stop API calls on a page view: read saved Korea Expressway price data only.
 }
 function mount(){
  const selector=$('#oilHighwayRouteMain');if(!selector)return;
