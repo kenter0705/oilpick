@@ -8,7 +8,29 @@ const FUELS = Object.freeze({gasoline:'B027',diesel:'D047',premium:'B034',kerose
 function cors(origin){return {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin','X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=120'}}
 function reply(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json;charset=utf-8',...cors(origin)}})}
 function items(json){const a=json?.RESULT?.OIL??json?.RESPONSE?.OIL??json?.OIL??[];return Array.isArray(a)?a:(a?[a]:[])}
-async function opinet(path,params,key){const u=new URL('https://www.opinet.co.kr/api/'+path);u.searchParams.set('out','json');u.searchParams.set('code',key);for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);const r=await fetch(u.toString(),{headers:{Accept:'application/json','Cache-Control':'no-cache'}});if(!r.ok)throw new Error('UPSTREAM_HTTP_'+r.status);const body=await r.text();let json;try{json=JSON.parse(body)}catch{throw new Error('UPSTREAM_BAD_JSON')}if(!json||typeof json!=='object'||!json.RESULT||!Object.prototype.hasOwnProperty.call(json.RESULT,'OIL'))throw new Error('UPSTREAM_UNEXPECTED_RESPONSE');return json}
+async function opinet(path,params,key){
+ // 2026-10 official API guide: required key parameter is 'code'. 300 calls/day.
+ // Successful responses are shared across requests for 15 minutes to conserve quota.
+ const query=new URLSearchParams(Object.entries(params).map(([k,v])=>[k,String(v)]));
+ const cache=typeof caches!=='undefined'&&caches.default?caches.default:null;
+ const cacheRequest=cache?new Request('https://oilpick-cache.invalid/opinet/'+encodeURIComponent(path)+'?'+query.toString()):null;
+ if(cache){
+  try{const existing=await cache.match(cacheRequest);if(existing){const payload=await existing.json();if(items(payload).length)return payload}}catch{}
+ }
+ const u=new URL('https://www.opinet.co.kr/api/'+path);
+ u.searchParams.set('out','json');
+ u.searchParams.set('code',key);
+ for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
+ const response=await fetch(u.toString(),{headers:{Accept:'application/json'}});
+ if(!response.ok)throw new Error('UPSTREAM_HTTP_'+response.status);
+ const body=await response.text();let json;
+ try{json=JSON.parse(body)}catch{throw new Error('UPSTREAM_BAD_JSON')}
+ if(!json||typeof json!=='object'||!json.RESULT||!Object.prototype.hasOwnProperty.call(json.RESULT,'OIL'))throw new Error('UPSTREAM_UNEXPECTED_RESPONSE');
+ if(cache&&items(json).length){
+  try{await cache.put(cacheRequest,new Response(JSON.stringify(json),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=900'}}))}catch{}
+ }
+ return json;
+}
 function decodeXmlText(s){return String(s).replace(/&(?:amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-fA-F]+));/g,(m,d,h)=>{if(d||h){const n=parseInt(d||h,h?16:10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):''}return {'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'" }[m]||m})}
 function parseOpinetXml(xml){if(typeof xml!=='string'||xml.length>2000000||!/<RESULT(?:\s[^>]*)?>/i.test(xml))throw new Error('UPSTREAM_UNEXPECTED_XML');const list=[];for(const m of xml.matchAll(/<OIL(?:\s[^>]*)?>([\s\S]*?)<\/OIL>/gi)){const item={};for(const f of m[1].matchAll(/<([A-Z][A-Z0-9_]*)>([^<]*)<\/\1>/g))item[f[1]]=decodeXmlText(f[2]).trim();list.push(item)}return {RESULT:{OIL:list}}}
 function opinetDiagnostic(j){
