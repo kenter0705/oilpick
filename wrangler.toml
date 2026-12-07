@@ -1,0 +1,18 @@
+name = "oilpick-api"
+main = "api/worker.js"
+compatibility_date = "2026-12-08"
+workers_dev = true
+
+# Mandatory, atomic daily call counter. Without binding the Worker refuses
+# upstream Opinet requests instead of bypassing the 200-call safety budget.
+[[durable_objects.bindings]]
+name = "OPINET_BUDGET"
+class_name = "OpinetDailyBudget"
+
+[[migrations]]
+tag = "v1-opinet-daily-budget"
+new_sqlite_classes = ["OpinetDailyBudget"]
+
+# Configure OPINET_API_KEY using `npx wrangler secret put OPINET_API_KEY`.
+# Do not commit authentication credentials to this file.
+# If you use EX_API_KEY, set it as a separate secret.
