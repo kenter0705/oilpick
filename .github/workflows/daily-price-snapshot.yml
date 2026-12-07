@@ -22,12 +22,12 @@ jobs:
         run: python scripts/archive_daily_snapshot.py
       - name: Publish stored snapshot when it changed
         run: |
-          if git diff --quiet -- data/daily-prices.json && ! git ls-files --others --exclude-standard -- data/daily-prices.json | grep -q .; then
+          if git diff --quiet -- data/daily-prices.json data/daily-prices-history.csv && ! git ls-files --others --exclude-standard -- data/daily-prices.json data/daily-prices-history.csv | grep -q .; then
             echo "No new verified price data"
             exit 0
           fi
           git config user.name "oilpick-snapshot[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/daily-prices.json
+          git add data/daily-prices.json data/daily-prices-history.csv
           git commit -m "data: update verified daily fuel price snapshot"
           git push
