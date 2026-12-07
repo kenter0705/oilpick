@@ -1,5 +1,10 @@
 name: Save Roadplus traffic bulletin snapshots
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/archive_roadplus_traffic.py'
+      - '.github/workflows/roadplus-traffic-48h.yml'
   schedule:
     - cron: "*/30 * * * *" # UTC, every 30 minutes
   workflow_dispatch:
