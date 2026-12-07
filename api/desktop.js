@@ -185,7 +185,7 @@ function highwayQuickPanel(){
  const search=(term)=>'https://map.kakao.com/?q='+encodeURIComponent(term);
  const q=route+' '+direction+' 휴게소 주유소';
  const routeOptions=HIGHWAY_ROUTES.map(name=>'<option value="'+escape(name)+'"'+(name===route?' selected':'')+'>'+escape(name)+'</option>').join('');
- return '<div class="oil-highway-quick"><div class="oil-highway-quick-head"><div><span class="oil-highway-caption">고속도로 EX-OIL 바로가기</span><h4>상행·하행 휴게소 찾기</h4></div><span class="oil-highway-tag">지도 링크</span></div>'+
+ return '<div class="oil-highway-quick"><div class="oil-highway-quick-head"><div><span class="oil-highway-caption">고속도로 휴게소 검색</span><h4>상행·하행 휴게소 찾기</h4></div><span class="oil-highway-tag">지도 링크</span></div>'+
  '<div class="oil-highway-quick-controls"><label>노선 선택<select id="oilQuickHighwayRoute">'+routeOptions+'</select></label><label>주행 방향<select id="oilQuickHighwayDirection"><option value="상행"'+(direction==='상행'?' selected':'')+'>상행</option><option value="하행"'+(direction==='하행'?' selected':'')+'>하행</option></select></label></div>'+
  '<a class="oil-highway-mainlink" href="'+search(q)+'" target="_blank" rel="noopener noreferrer">↗ '+escape(route)+' · '+escape(direction)+' 휴게소 지도 검색</a>'+
  '<div class="oil-highway-shortcuts">'+HIGHWAY_ROUTES.slice(0,6).map(name=>'<a href="'+search(name+' '+direction+' 휴게소')+'" target="_blank" rel="noopener noreferrer">'+escape(name.replace('고속도로',''))+'</a>').join('')+'</div>'+
