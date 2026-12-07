@@ -1047,11 +1047,11 @@ body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!import
   state.loadingProvinces=true;status('오피넷 공식 시·도 목록을 확인하고 있습니다…');
   try{
    const data=await get('/api/areas');
-   const list=(data.items||[]).filter(x=>/^\\d{2}$/.test(String(x.code||''))&&String(x.name||'').trim());
+   const list=(data.items||[]).filter(x=>/^\d{2}$/.test(String(x.code||''))&&String(x.name||'').trim());
    if(!list.length)throw Error('시·도 목록이 비어 있습니다.');
    state.provinces=list;populateProvinces();
    status('시·도를 선택하면 실제 지역 주유가격을 조회할 수 있습니다.');
-  }catch(e){status('오피넷 지역 목록을 불러오지 못했습니다. 다시 지역별 메뉴를 열어 조회해 주세요. '+String(e.message||''))}
+  }catch(e){const el=$('oilRegionProvince');if(el)el.replaceChildren(new Option('시·도 목록 조회 실패',''));status('시·도 목록을 불러오지 못했습니다. 메뉴를 다시 열어 재시도할 수 있습니다. '+String(e.message||''))}
   finally{state.loadingProvinces=false}
  }
  function populateProvinces(){
@@ -1064,10 +1064,13 @@ body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!import
  const $=id=>document.getElementById(id);
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
  async function get(path){
-  const response=await fetch(BASE+path,{headers:{Accept:'application/json'}});
-  const body=await response.json();
-  if(!response.ok)throw Error(body.message||body.error||'조회 오류');
-  return body;
+  const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),12000);
+  try{
+   const response=await fetch(BASE+path,{headers:{Accept:'application/json'},signal:ctl.signal});
+   const body=await response.json();
+   if(!response.ok)throw Error(body.message||body.error||'조회 오류');
+   return body;
+  }finally{clearTimeout(timeout)}
  }
  function status(t){const el=$('oilRegionStatus');if(el)el.textContent=t}
  async function districts(){
