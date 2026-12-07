@@ -8,6 +8,8 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
  for(const width of widths){
   const page=await browser.newPage({viewport:{width,height:760},deviceScaleFactor:1,isMobile:true,hasTouch:true});
   const uiErrors=[];page.on('pageerror',e=>uiErrors.push(e.message));
+  await page.route('**/api/highway/traffic*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({source:'test-traffic-fixture',items:[{routeName:'경부선',direction:'상행',section:'테스트IC~테스트JC',speedKmh:38,congestionCode:'3',observedAt:'test'}]})}));
+
   await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:25000});
   await page.waitForSelector('#menu .oil-mobile-nav',{timeout:15000});
   await page.screenshot({path:'mobile-test-results/home-'+width+'.png',fullPage:false});
@@ -62,6 +64,10 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
     return {panel:!!panel,refresh:!!refresh,status:!!status,width:box?.width,right:box?.right,documentOverflow:document.documentElement.scrollWidth-innerWidth};
   });
   if(!trafficPanel.panel||!trafficPanel.refresh||!trafficPanel.status||trafficPanel.right>width+1||trafficPanel.documentOverflow>1){errors++;console.error('FAIL highway congestion panel',width,JSON.stringify(trafficPanel))}
+  try{
+   await page.waitForFunction(()=>document.querySelector('#oilTrafficContent')?.textContent?.includes('테스트IC~테스트JC'),{timeout:9000});
+  }catch{errors++;console.error('FAIL dynamic highway menu did not initialize actual traffic display',width,await page.locator('#oilTrafficContent').innerText());}
+
 
   const highway=await page.evaluate(()=>{
     const select=document.getElementById('oilHighwayPriceFuel');
