@@ -93,11 +93,14 @@ if(u.pathname==='/api/highway/traffic'){
   const endpoint=new URL('https://data.ex.co.kr/openapi/odtraffic/trafficAmountByRealtime');
   endpoint.searchParams.set('key',env.EX_API_KEY);
   endpoint.searchParams.set('type','json');
+  endpoint.searchParams.set('numOfRows','1000');
+  endpoint.searchParams.set('pageNo','1');
   const response=await fetch(endpoint.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:60,cacheEverything:true}});
   if(!response.ok)throw Error('EX_TRAFFIC_HTTP_'+response.status);
   const raw=await response.text();
   let data;try{data=JSON.parse(raw)}catch{throw Error('EX_TRAFFIC_BAD_JSON')}
   const source=Array.isArray(data?.list)?data.list:Array.isArray(data?.trafficAmountByRealtime)?data.trafficAmountByRealtime:null;
+  if(data?.code&&String(data.code).toUpperCase()!=='SUCCESS'&&String(data.code)!=='0')throw Error('EX_TRAFFIC_PROVIDER_ERROR_'+String(data.code).slice(0,24));
   if(!source)throw Error('EX_TRAFFIC_UNEXPECTED_FORMAT');
   const number=v=>{const n=Number(v);return v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(n)&&n>=0?n:null};
   const directionCodes={S:'상행',N:'상행',E:'하행',W:'하행'};
@@ -127,6 +130,8 @@ if(u.pathname==='/api/highway/prices'){
   const ex=new URL('https://data.ex.co.kr/openapi/business/curStateStation');
   ex.searchParams.set('key',env.EX_API_KEY);
   ex.searchParams.set('type','json');
+  ex.searchParams.set('numOfRows','1000');
+  ex.searchParams.set('pageNo','1');
   if(route)ex.searchParams.set('routeName',route);
   const response=await fetch(ex.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:600,cacheEverything:true}});
   if(!response.ok)throw new Error('EX_UPSTREAM_HTTP_'+response.status);
