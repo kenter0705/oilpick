@@ -1,0 +1,21 @@
+{
+  "id": "/oilpick/",
+  "name": "오일픽 OILPICK · 주유소 가격 비교",
+  "short_name": "오일픽",
+  "description": "전국 주유소 가격, 내 주변 주유소, 고속도로 주유소 정보",
+  "start_url": "/oilpick/?screen=home",
+  "scope": "/oilpick/",
+  "display": "standalone",
+  "background_color": "#eaf3eb",
+  "theme_color": "#146747",
+  "orientation": "any",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icons/oilpick.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
