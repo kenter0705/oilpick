@@ -9,17 +9,23 @@ function cors(origin){return {'Access-Control-Allow-Origin':origin,'Access-Contr
 function reply(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json;charset=utf-8',...cors(origin)}})}
 function items(json){const a=json?.RESULT?.OIL??json?.RESPONSE?.OIL??json?.OIL??[];return Array.isArray(a)?a:(a?[a]:[])}
 async function opinet(path,params,key){const u=new URL('https://www.opinet.co.kr/api/'+path);u.searchParams.set('out','json');u.searchParams.set('certkey',key);u.searchParams.set('_t',String(Date.now()));for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);const r=await fetch(u.toString(),{headers:{Accept:'application/json','Cache-Control':'no-cache'}});if(!r.ok)throw new Error('UPSTREAM_HTTP_'+r.status);const body=await r.text();let json;try{json=JSON.parse(body)}catch{throw new Error('UPSTREAM_BAD_JSON')}if(!json||typeof json!=='object'||!json.RESULT||!Object.prototype.hasOwnProperty.call(json.RESULT,'OIL'))throw new Error('UPSTREAM_UNEXPECTED_RESPONSE');return json}
+function decodeXmlText(s){return String(s).replace(/&(?:amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-fA-F]+));/g,(m,d,h)=>{if(d||h){const n=parseInt(d||h,h?16:10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):''}return {'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'" }[m]||m})}
+function parseOpinetXml(xml){if(typeof xml!=='string'||xml.length>2000000||!/<RESULT(?:\s[^>]*)?>/i.test(xml))throw new Error('UPSTREAM_UNEXPECTED_XML');const list=[];for(const m of xml.matchAll(/<OIL(?:\s[^>]*)?>([\s\S]*?)<\/OIL>/gi)){const item={};for(const f of m[1].matchAll(/<([A-Z][A-Z0-9_]*)>([^<]*)<\/\1>/g))item[f[1]]=decodeXmlText(f[2]).trim();list.push(item)}return {RESULT:{OIL:list}}}
 function price(p){const n=Number(p);return Number.isFinite(n)&&n>0?n:null}
 function oilPrices(v){return (Array.isArray(v)?v:(v?[v]:[])).map(p=>({fuelCode:String(p.PRODCD||''),price:price(p.PRICE),date:String(p.TRADE_DT||''),time:String(p.TRADE_TM||'')})).filter(p=>p.fuelCode&&p.price!==null)}
 function dataAgeDays(v){if(!/^\d{8}$/.test(v))return null;const d=Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8));const now=Date.now();return Number.isFinite(d)?Math.floor((now-d)/86400000):null}
 export default {async fetch(request,env){const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
-const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'2.1'},200,headersOrigin);
+const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),version:'2.2'},200,headersOrigin);
 if(!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
 try{
  if(u.pathname==='/api/stations/urea'){
  const area=(u.searchParams.get('area')||'').trim();
  if(area&&!/^[0-9]{2}$/.test(area))return reply({error:'INVALID_AREA',message:'요소수 조회 지역코드는 시·도 2자리만 허용합니다.'},400,headersOrigin);
- const j=await opinet('ureaPrice.do',area?{area}:{},env.OPINET_API_KEY);
+ const ureaUrl=new URL('https://www.opinet.co.kr/api/ureaPrice.do');ureaUrl.searchParams.set('out','xml');ureaUrl.searchParams.set('certkey',env.OPINET_API_KEY);if(area)ureaUrl.searchParams.set('area',area);
+ const upstream=await fetch(ureaUrl.toString(),{headers:{Accept:'application/xml'}});if(!upstream.ok)throw new Error('UPSTREAM_HTTP_'+upstream.status);
+ const body=await upstream.text();let j;
+ if(body.trimStart().startsWith('<'))j=parseOpinetXml(body);else{try{j=JSON.parse(body)}catch{throw new Error('UPSTREAM_INVALID_FORMAT')}}
+ if(!j||!j.RESULT)throw new Error('UPSTREAM_UNEXPECTED_RESPONSE');
  const arr=items(j).map(o=>{const date=String(o.TRADE_DT||'');const ageDays=dataAgeDays(date);return {id:String(o.UNI_ID||''),name:String(o.OS_NM||''),address:String(o.ADR||o.ADRESS||o.ADDRESS||''),phone:String(o.TEL||''),coordinateSystem:'KATEC',x:price(o.GIS_X_COOR),y:price(o.GIS_Y_COOR),stockReported:o.STOCK_YN==='Y'?'Y':o.STOCK_YN==='N'?'N':'UNKNOWN',pricePerLiter:price(o.PRICE),reportedDate:date,reportedTime:String(o.TRADE_TM||''),ageDays,isStale:ageDays===null?true:ageDays>1};}).filter(o=>o.id);
  if(!arr.length)return reply({error:'OPINET_EMPTY',endpoint:'ureaPrice.do',message:'요소수 주유소 목록이 비어 있습니다. API 권한·호출 한도 및 지역코드를 확인하세요.'},502,headersOrigin);
  return reply({source:'Opinet',scope:'urea-stations',fetchedAt:new Date().toISOString(),query:{area:area||null},count:arr.length,stockNotice:'재고와 가격은 신고 시각 기준입니다. 오래된 정보는 현장 확인이 필요합니다.',items:arr},200,headersOrigin);
