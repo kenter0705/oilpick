@@ -4,7 +4,7 @@ const ENDPOINT='https://oilpick-api.kenter6746060.workers.dev';
 const FUELS=[['gasoline','휘발유','B027'],['diesel','경유','D047'],['premium','고급휘발유','B034'],['kerosene','실내등유','C004'],['lpg','LPG','K015']];
 const AREAS=[['','전국'],['01','서울'],['02','경기'],['03','강원'],['04','충북'],['05','충남'],['06','전북'],['20','광주·전남'],['08','경북'],['09','경남'],['10','부산'],['11','제주'],['14','대구'],['15','인천'],['17','대전'],['18','울산'],['19','세종']];
 const fmt=n=>n==null||!Number.isFinite(+n)?'—':Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2});
-const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',selectedMonth:'',selectedYear:'',request:0,averageSource:'loading',averageDate:'',averageError:'',refinery:null,refineryError:'',refineryMonths:12,highwayRoute:'경부고속도로',highwayDirection:'상행',detourKm:0};
+const state={area:'',fuel:'gasoline',averages:[],stations:[],loading:false,error:'',stamp:'',chart:null,chartError:'',period:'daily',selectedMonth:'',selectedYear:'',request:0,averageSource:'loading',averageDate:'',averageError:'',refinery:null,refineryError:'',refineryMonths:12,refinerySelected:[0,1,2,3],highwayRoute:'경부고속도로',highwayDirection:'상행',detourKm:0};
 const getRoot=()=>document.getElementById('oilDesktopDashboard');
 const escape=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const fuelInfo=()=>FUELS.find(row=>row[0]===state.fuel)||FUELS[0];
@@ -150,8 +150,14 @@ function chart(){
 function refineryChart(){
  const series=state.refinery?.rows||[];
  if(!series.length)return '<p class="oil-dash-empty">'+(state.refineryError?'정유사 월간 자료를 불러올 수 없습니다: '+escape(state.refineryError):'정유사 월간 자료 불러오는 중…')+'</p>';
- const rows=series.slice(-state.refineryMonths), names=state.refinery.companies,colors=['#196b4c','#d96748','#387ec0','#b38b43'];
- const values=rows.flatMap(r=>r.slice(1,5)).filter(v=>Number.isFinite(v));
+ const rows=series.slice(-state.refineryMonths),names=state.refinery.companies,colors=['#196b4c','#d96748','#387ec0','#b38b43'];
+ const selected=state.refinerySelected.filter(i=>Number.isInteger(i)&&i>=0&&i<names.length);
+ const last=rows.at(-1),format=n=>Number.isFinite(Number(n))?Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2}):'—';
+ // The four cards are interactive: clicking one isolates that company.
+ const legend=names.map((name,i)=>'<button type="button" data-refinery-only="'+i+'" aria-pressed="'+(selected.length===1&&selected[0]===i)+'" class="oil-refinery-legend-item'+(selected.includes(i)?' is-selected':' is-muted')+'"><span class="oil-refinery-swatch" style="background:'+colors[i]+'"></span><span>'+escape(name)+'</span><strong>'+format(last[i+1])+' <small>원/L</small></strong></button>').join('');
+ const selectors='<div class="oil-refinery-filter"><button type="button" class="oil-refinery-all'+(selected.length===names.length?' active':'')+'" data-refinery-all="1" aria-pressed="'+(selected.length===names.length)+'">전체 보기</button><span class="oil-refinery-filter-label">비교할 정유사 선택</span>'+names.map((name,i)=>'<label class="oil-refinery-check'+(selected.includes(i)?' checked':'')+'"><input type="checkbox" data-refinery-check="'+i+'" '+(selected.includes(i)?'checked':'')+'><span class="oil-refinery-swatch" style="background:'+colors[i]+'"></span>'+escape(name)+'</label>').join('')+'</div>';
+ if(!selected.length)return '<div class="oil-refinery-legend">'+legend+'</div>'+selectors+'<p class="oil-dash-empty" role="status">비교할 정유사를 한 곳 이상 체크하면 그래프가 표시됩니다.</p>';
+ const values=rows.flatMap(r=>selected.map(j=>Number(r[j+1]))).filter(n=>Number.isFinite(n));
  const ymin=Math.floor((Math.min(...values)-18)/50)*50,ymax=Math.ceil((Math.max(...values)+18)/50)*50,delta=Math.max(ymax-ymin,1);
  const w=960,h=280,left=68,right=22,top=16,bottom=38;
  const X=i=>left+(w-left-right)*i/Math.max(rows.length-1,1);
@@ -159,15 +165,13 @@ function refineryChart(){
  const ticks=Array.from({length:5},(_,i)=>{const n=ymin+delta*i/4;return '<line x1="'+left+'" x2="'+(w-right)+'" y1="'+Y(n)+'" y2="'+Y(n)+'" stroke="#e9efea" stroke-width="1"/><text x="'+(left-10)+'" y="'+(Y(n)+4)+'" text-anchor="end" font-size="12" fill="#89958d">'+Math.round(n).toLocaleString('ko-KR')+'</text>'}).join('');
  const tickIndex=rows.map((r,i)=>i).filter(i=>i===0||i===rows.length-1||i%Math.max(1,Math.floor(rows.length/6))===0);
  const xticks=tickIndex.map(i=>'<text x="'+X(i)+'" y="'+(h-10)+'" text-anchor="middle" font-size="11" fill="#7b897e">'+escape(rows[i][0])+'</text>').join('');
- const lines=names.map((name,j)=>{
-  const d=rows.map((r,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(r[j+1]).toFixed(1)).join(' ');
-  const last=rows.at(-1)[j+1],lineColor=colors[j];
-  const dots=rows.map((r,i)=>'<circle cx="'+X(i)+'" cy="'+Y(r[j+1])+'" r="3" fill="#fff" stroke="'+lineColor+'" stroke-width="1.5"><title>'+escape(r[0]+' · '+name+' · '+r[j+1].toLocaleString('ko-KR')+'원/L')+'</title></circle>').join('');
-  return '<path d="'+d+'" stroke="'+lineColor+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>'+dots+'<circle cx="'+X(rows.length-1)+'" cy="'+Y(last)+'" r="4" fill="'+lineColor+'" stroke="white" stroke-width="2"/>';
+ const lines=selected.map(j=>{
+  const name=names[j],lineColor=colors[j];
+  const d=rows.map((r,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(Number(r[j+1])).toFixed(1)).join(' ');
+  const dots=rows.map((r,i)=>'<circle cx="'+X(i)+'" cy="'+Y(Number(r[j+1]))+'" r="3" fill="#fff" stroke="'+lineColor+'" stroke-width="1.5"><title>'+escape(r[0]+' · '+name+' · '+format(r[j+1])+'원/L')+'</title></circle>').join('');
+  return '<path d="'+d+'" stroke="'+lineColor+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>'+dots+'<circle cx="'+X(rows.length-1)+'" cy="'+Y(Number(last[j+1]))+'" r="4" fill="'+lineColor+'" stroke="white" stroke-width="2"/>';
  }).join('');
- const last=rows.at(-1);
- const legend=names.map((name,i)=>'<div class="oil-refinery-legend-item"><span class="oil-refinery-swatch" style="background:'+colors[i]+'"></span><span>'+escape(name)+'</span><strong>'+last[i+1].toLocaleString('ko-KR',{maximumFractionDigits:2})+' <small>원/L</small></strong></div>').join('');
- return '<div class="oil-refinery-legend">'+legend+'</div><svg viewBox="0 0 '+w+' '+h+'" class="oil-dash-chart" role="img" aria-label="정유사별 최근 '+rows.length+'개월 월간 판매가격 추이">'+ticks+lines+xticks+'</svg><div class="oil-refinery-foot"><span>자료 기간 '+escape(rows[0][0])+' ~ '+escape(last[0])+'</span><span>점 위에 마우스를 올리면 해당 월 가격 표시</span></div>';
+ return '<div class="oil-refinery-legend">'+legend+'</div><svg viewBox="0 0 '+w+' '+h+'" class="oil-dash-chart" role="img" aria-label="선택한 '+selected.length+'개 정유사의 최근 '+rows.length+'개월 월간 판매가격 추이">'+ticks+lines+xticks+'</svg>'+selectors+'<div class="oil-refinery-foot"><span>자료 기간 '+escape(rows[0][0])+' ~ '+escape(last[0])+'</span><span>선택 '+selected.length+'/'+names.length+'곳 · 점 위에 마우스를 올리면 가격 확인</span></div>';
 }
 async function loadRefinery(){
  try{const response=await fetch('./data/refinery-monthly.json');if(!response.ok)throw Error('HTTP '+response.status);const json=await response.json();if(!Array.isArray(json.rows)||!Array.isArray(json.companies))throw Error('데이터 구조 오류');state.refinery=json}
@@ -204,6 +208,9 @@ root.querySelectorAll('[data-oil-period]').forEach(btn=>btn.onclick=()=>{state.p
 const monthInput=root.querySelector('#oilDailyMonth');if(monthInput)monthInput.onchange=e=>{state.selectedMonth=e.target.value;render()};
 const yearInput=root.querySelector('#oilMonthlyYear');if(yearInput)yearInput.onchange=e=>{state.selectedYear=e.target.value;render()};
 root.querySelectorAll('[data-refinery-months]').forEach(btn=>btn.onclick=()=>{state.refineryMonths=+btn.dataset.refineryMonths;render()});
+root.querySelectorAll('[data-refinery-only]').forEach(btn=>btn.onclick=()=>{state.refinerySelected=[Number(btn.dataset.refineryOnly)];render()});
+root.querySelectorAll('[data-refinery-all]').forEach(btn=>btn.onclick=()=>{state.refinerySelected=[0,1,2,3];render()});
+root.querySelectorAll('[data-refinery-check]').forEach(input=>input.onchange=()=>{const i=Number(input.dataset.refineryCheck);state.refinerySelected=input.checked?[...new Set([...state.refinerySelected,i])].sort((a,b)=>a-b):state.refinerySelected.filter(j=>j!==i);render()});
 root.querySelectorAll('[data-desktop]').forEach(btn=>btn.onclick=()=>{const act=btn.dataset.desktop;if(act==='refresh')return load(true);const tab={nearby:1,highway:3,trends:5,brands:6,live:2}[act];if(tab!=null){document.querySelector('#menu [data-tab="'+tab+'"]')?.click();if(act==='live'){document.querySelector('[data-live-tab="lowest"]')?.click()}}});
 }
 async function request(path){const controller=new AbortController(),id=setTimeout(()=>controller.abort(),14000);try{const response=await fetch(ENDPOINT+path,{signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'오피넷 데이터 요청 실패');return data}finally{clearTimeout(id)}}
