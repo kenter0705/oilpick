@@ -31,11 +31,11 @@ const DEFAULT_RADIUS=15000;
 function readSearchSettings(){
  try{
   const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
-  return {radius:[5000,10000,15000,20000,25000,30000].includes(Number(saved.radius))?Number(saved.radius):DEFAULT_RADIUS,sort:saved.sort==='1'?'1':'2',fuel:FUEL_LABELS[saved.fuel]?saved.fuel:''};
- }catch{return {radius:DEFAULT_RADIUS,sort:'2',fuel:''}}
+  return {radius:[5000,10000,15000,20000,25000,30000].includes(Number(saved.radius))?Number(saved.radius):DEFAULT_RADIUS,sort:saved.sort==='price'?'price':'distance',fuel:FUEL_LABELS[saved.fuel]?saved.fuel:''};
+ }catch{return {radius:DEFAULT_RADIUS,sort:'distance',fuel:''}}
 }
 function saveSearchSettings(){
- try{localStorage.setItem(SETTINGS_KEY,JSON.stringify({radius:Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS,sort:q('#oilNearbySort')?.value||'2',fuel:selectedFuel()}))}catch{}
+ try{localStorage.setItem(SETTINGS_KEY,JSON.stringify({radius:Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS,sort:q('#oilNearbySort')?.value||'distance',fuel:selectedFuel()}))}catch{}
 }
 const queryCache=new Map();
 const AROUND_STORAGE='oilpick-around-tile-cache-v1';
@@ -68,13 +68,13 @@ async function cachedAround(params){
 function status(msg){const el=q('#oilNearbyStatus');if(el)el.textContent=msg}
 function coordsToKATEC(lat,lng){if(typeof proj4!=='function')throw Error('위치 좌표 변환 모듈을 사용할 수 없습니다.');return proj4('EPSG:4326',KATEC,[lng,lat])}
 function kakaoSearch(station,route=false){const name=String(station.name||'주유소');if(station.x!=null&&station.y!=null&&typeof proj4==='function'){try{const [lng,lat]=proj4(KATEC,'EPSG:4326',[Number(station.x),Number(station.y)]);if(lng>=123&&lng<=133&&lat>=32&&lat<=40)return 'https://map.kakao.com/link/'+(route?'to':'map')+'/'+encodeURIComponent(name)+','+lat.toFixed(6)+','+lng.toFixed(6)}catch{}}const term=[name,station.address].filter(Boolean).join(' ');return 'https://map.kakao.com/?q='+encodeURIComponent(term)}
-function fillResults(){const root=q('#oilNearbyResults');if(!root)return;root.replaceChildren();if(state.fuel!==selectedFuel()){root.classList.add('oil-nearby-is-empty');root.textContent='선택한 유종으로 검색하면 실제 가격을 표시합니다.';return}root.classList.toggle('oil-nearby-is-empty',!state.items.length);if(!state.items.length){root.textContent=state.failed?'오피넷 가격 서버에서 주유소 정보를 가져오지 못했습니다. 위의 지역 선택으로 다시 검색하거나 잠시 후 재시도하세요.':'조회 조건에 맞는 주유소가 없습니다. 반경을 확대하거나 지역별 검색을 이용하세요.';return}for(const [i,station] of state.items.entries()){const article=document.createElement('article');article.className='oil-nearby-card';const title=document.createElement('strong');title.textContent=(i+1)+'. '+(station.name||'주유소');const price=document.createElement('div');price.className='oil-nearby-price';price.textContent=fmt(station.price)+'원/L';const desc=document.createElement('div');desc.className='sub';desc.textContent=(station.distanceMeters!==null&&station.distanceMeters!==undefined?'기준점 거리 '+fmt(station.distanceMeters)+'m · ':'')+(station.brand||'상표 미상');const link=document.createElement('a');link.className='iconbtn';link.href=kakaoSearch(station);link.target='_blank';link.rel='noopener noreferrer';link.textContent='지도 보기';const direct=document.createElement('a');direct.className='iconbtn';direct.style.marginLeft='7px';direct.href=kakaoSearch(station,true);direct.target='_blank';direct.rel='noopener noreferrer';direct.textContent='길찾기';article.append(title,price,desc,link,direct);root.append(article)}}
+function fillResults(){const root=q('#oilNearbyResults');if(!root)return;root.replaceChildren();if(state.fuel!==selectedFuel()){root.classList.add('oil-nearby-is-empty');root.textContent='선택한 유종으로 검색하면 실제 가격을 표시합니다.';return}root.classList.toggle('oil-nearby-is-empty',!state.items.length);if(!state.items.length){root.textContent=state.failed?'오피넷 가격 서버에서 주유소 정보를 가져오지 못했습니다. 위의 지역 선택으로 다시 검색하거나 잠시 후 재시도하세요.':'조회 조건에 맞는 주유소가 없습니다. 반경을 확대하거나 지역별 검색을 이용하세요.';return}const ordered=[...state.items].sort((a,b)=>q('#oilNearbySort')?.value==='price'?(Number(a.price)-Number(b.price))||((a.distanceMeters??Infinity)-(b.distanceMeters??Infinity)):((a.distanceMeters??Infinity)-(b.distanceMeters??Infinity))||(Number(a.price)-Number(b.price)));for(const [i,station] of ordered.entries()){const article=document.createElement('article');article.className='oil-nearby-card';const title=document.createElement('strong');title.textContent=(i+1)+'. '+(station.name||'주유소');const price=document.createElement('div');price.className='oil-nearby-price';price.textContent=fmt(station.price)+'원/L';const desc=document.createElement('div');desc.className='sub';desc.textContent=(station.distanceMeters!==null&&station.distanceMeters!==undefined?'기준점 거리 '+fmt(station.distanceMeters)+'m · ':'')+(station.brand||'상표 미상');const link=document.createElement('a');link.className='iconbtn';link.href=kakaoSearch(station);link.target='_blank';link.rel='noopener noreferrer';link.textContent='지도 보기';const direct=document.createElement('a');direct.className='iconbtn';direct.style.marginLeft='7px';direct.href=kakaoSearch(station,true);direct.target='_blank';direct.rel='noopener noreferrer';direct.textContent='길찾기';article.append(title,price,desc,link,direct);root.append(article)}}
 async function lookup(){const fuel=requireFuel();if(!fuel)return;const token=++state.token,button=q('#oilNearbyGps');if(!button)return;if(!navigator.geolocation){status('브라우저에서 GPS를 지원하지 않습니다.');return}button.disabled=true;status('GPS 위치 권한을 요청합니다…');try{
 const position=await (async()=>{if(!window.isSecureContext)throw Error('GPS 위치 검색은 HTTPS 사이트에서만 실행됩니다.');const options=[{enableHighAccuracy:true,timeout:12000,maximumAge:30000},{enableHighAccuracy:false,timeout:15000,maximumAge:60000}];let error;for(const option of options){try{return await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,option))}catch(e){error=e;if(e.code===1)break}}throw error})();
 if(token!==state.token)return;
 const newPosition={lat:position.coords.latitude,lng:position.coords.longitude};
 const [x,y]=coordsToKATEC(newPosition.lat,newPosition.lng);
-const wantedRadius=Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS,sort=q('#oilNearbySort')?.value||'2';
+const wantedRadius=Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS,sort='2'; // Provider distance order; UI price sort is local and free.
 saveSearchSettings();
 const centers=[[x,y]];
 // Opinet limits one aroundAll.do call to 5 km. Cover the requested 10 km
@@ -126,11 +126,15 @@ const MOBILE_AREAS=[['01','서울'],['02','경기'],['03','강원'],['04','충�
 function ensureManualArea(){
  const bar=q('.oil-nearby-toolbar');if(!bar||q('#oilMobileArea'))return;
  const section=document.createElement('div');section.className='oil-manual-area';
- const label=document.createElement('label');label.textContent='GPS 없이 지역 선택';
- const select=document.createElement('select');select.id='oilMobileArea';select.setAttribute('aria-label','검색 시도');
- select.add(new Option('지역 선택',''));for(const [id,name] of MOBILE_AREAS)select.add(new Option(name,id));
- label.append(select);const btn=document.createElement('button');btn.type='button';btn.id='oilMobileAreaSearch';btn.className='iconbtn';btn.textContent='지역 최저가 검색';section.append(label,btn);bar.after(section);btn.onclick=searchArea;
-
+ const row=document.createElement('div');row.className='oil-manual-row';
+ const caption=document.createElement('span');caption.className='oil-manual-caption';caption.textContent='GPS가 안 될 때';
+ const select=document.createElement('select');select.id='oilMobileArea';select.setAttribute('aria-label','GPS 없이 검색할 지역');
+ select.add(new Option('지역 선택',''));
+ for(const [id,name] of MOBILE_AREAS)select.add(new Option(name,id));
+ row.append(caption,select);
+ const btn=document.createElement('button');btn.type='button';btn.id='oilMobileAreaSearch';btn.className='iconbtn';btn.textContent='지역 최저가 검색';
+ section.append(row,btn);bar.after(section);btn.onclick=searchArea;
+ btn.disabled=!selectedFuel();
 }
 async function searchArea(){
  const code=q('#oilMobileArea')?.value;if(!code){status('검색할 지역을 선택하세요.');return}
@@ -152,7 +156,7 @@ window.oilNearbyMount=()=>{
  const radius=q('#oilNearbyRadius'),sort=q('#oilNearbySort'),fuelInput=q('#oilNearbyFuel');
  const preferences=readSearchSettings();
  if(radius)radius.value=String(preferences.radius);
- if(sort)sort.value='2'; // Always present nearest stations first.
+ if(sort)sort.value=preferences.sort; // Switch distance/price instantly on existing saved results.
  if(fuelInput)fuelInput.value=preferences.fuel;
  const button=q('#oilNearbyGps');if(!button)return;
  if(!button.dataset.bound){
@@ -165,7 +169,7 @@ window.oilNearbyMount=()=>{
    status(selectedFuel()?'선택 유종: '+FUEL_LABELS[selectedFuel()]+' · GPS 또는 지역 검색을 실행하세요.':'휘발유·경유 등 유종을 먼저 선택하세요.');
   };
   if(radius)radius.onchange=()=>{saveSearchSettings();status('검색 반경이 '+Number(radius.value)/1000+'km로 변경되었습니다. 기존 목록은 유지됩니다. 새 조건으로 검색하려면 「내 위치로 주변 주유소 검색」을 누르세요.')};
-  if(sort)sort.onchange=()=>{sort.value='2';saveSearchSettings()};
+  if(sort)sort.onchange=()=>{saveSearchSettings();fillResults();status((state.summary||'저장된 검색 결과')+' · '+(sort.value==='price'?'가격순':'거리순')+' 정렬 · API 추가 호출 없음')};
  }
  button.disabled=!selectedFuel();
  const areaButton=q('#oilMobileAreaSearch');if(areaButton)areaButton.disabled=!selectedFuel();
