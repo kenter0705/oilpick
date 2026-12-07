@@ -1,0 +1,33 @@
+name: Weekly highway metadata refresh
+on:
+  schedule:
+    - cron: "30 1 * * 1" # Monday 10:30 KST
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: oilpick-weekly-highway-info
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh verified expressway station metadata
+        run: python scripts/archive_weekly_metadata.py
+      - name: Commit new verified metadata if available
+        run: |
+          if git diff --quiet -- data/weekly-highway-info.json && ! git ls-files --others --exclude-standard -- data/weekly-highway-info.json | grep -q .; then
+            echo "No updated verified metadata"
+            exit 0
+          fi
+          git config user.name "oilpick-weekly[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/weekly-highway-info.json
+          git commit -m "data: update weekly verified highway metadata"
+          git push
