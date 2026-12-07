@@ -21,22 +21,28 @@ function rowDirection(row){
  return null;
 }
 function render(){
- const host=el('oilTrafficAlerts');
- if(!host)return;
- const snap=state.snapshot,at=snap?.capturedAt,ts=Date.parse(at||''),age=Number.isFinite(ts)?Date.now()-ts:Infinity;
- const valid=Array.isArray(snap?.current)&&age>=0&&age<=48*HOUR;
- const today=valid&&localDay(ts)===TODAY();
- // Store two days for traceability, but only present today's bulletins to drivers.
- const rows=today?snap.current.filter(x=>norm(x.route)===norm(state.route)&&rowDirection(x)===state.direction):[];
- const verified=snap?.captureStatus==='ok'&&today&&age<=2*HOUR;
+ const host=el('oilTrafficAlerts');if(!host)return;
+ const snap=state.snapshot;
+ const day=TODAY();
+ // Trust only individual entries with today's official date.
+ const current=Array.isArray(snap?.current)&&snap.date===day?snap.current:[];
+ const at=snap?.date===day?snap.capturedAt:null,ts=Date.parse(at||'');
+ const age=Number.isFinite(ts)?Date.now()-ts:Infinity;
+ const valid=age>=0&&age<=24*HOUR;
+ const rows=valid?current.filter(x=>x.eventDate===day&&norm(x.route)===norm(state.route)&&rowDirection(x)===state.direction):[];
+ const verified=snap?.captureStatus==='ok'&&valid&&age<=2*HOUR;
  if(!valid){
-  host.innerHTML='<p style="margin:0;font-size:13px;color:#6b776f">아직 확인된 교통속보 저장 자료가 없습니다. <a href="https://www.roadplus.co.kr/sokbo" target="_blank" rel="noopener noreferrer">한국도로공사 속보 확인</a></p>';
+  host.innerHTML='<p style="margin:0;font-size:13px;color:#6b776f">오늘 확인된 교통속보가 아직 없습니다. <a href="https://www.roadplus.co.kr/sokbo" target="_blank" rel="noopener noreferrer">공식 속보 확인</a></p>';
   return;
  }
- const prefix=verified?'':'<div style="font-size:12px;color:#986d37;margin-bottom:6px">이전 저장 정보 · 최신 교통상황이 아닐 수 있습니다</div>';
- const texts=rows.slice(0,8).map(x=>'<div style="padding:9px 0;border-bottom:1px solid #e5eae6;font-size:14px;line-height:1.5">'+esc(String(x.text||'').slice(0,260))+'</div>').join('');
- host.innerHTML=prefix+(texts||'<p style="margin:0;font-size:13px;color:#6b776f">선택한 노선·방향에 대해 저장된 속보가 확인되지 않습니다. 교통 원활을 의미하지는 않습니다.</p>')+
- '<small style="display:block;margin-top:9px;font-size:11px;color:#718176">출처 한국도로공사 로드플러스 · 기준 '+esc(fmt(at))+' · '+(verified?'당일 확인 자료':'저장 자료')+' · <a href="https://www.roadplus.co.kr/sokbo" target="_blank" rel="noopener noreferrer">공식 속보 보기</a></small>';
+ const source=verified?'당일 확인':'마지막 당일 저장';
+ const prefix=verified?'':'<small style="display:block;font-size:11px;color:#986d37;margin-bottom:6px">최신 수집 미확인 · 마지막 당일 저장 정보</small>';
+ const texts=rows.slice(0,8).map(x=>{
+  const time=(String(x.text||'').match(/(?:[01]?\\d|2[0-3]):[0-5]\\d/)||[])[0]||'';
+  return '<div style="padding:8px 0;border-bottom:1px solid #e5eae6;font-size:14px;line-height:1.5">'+esc(String(x.text||'').slice(0,260))+(time?'<small style="display:block;font-size:11px;color:#718176">속보 표기 시각 '+esc(time)+'</small>':'')+'</div>';
+ }).join('');
+ host.innerHTML=prefix+(texts||'<p style="margin:0;font-size:13px;color:#6b776f">선택 노선·방향에 오늘 날짜로 확인된 속보가 없습니다. 원활을 뜻하지는 않습니다.</p>')+
+ '<small style="display:block;margin-top:9px;font-size:11px;color:#718176">출처 한국도로공사 · '+esc(day)+' · 저장 기준 '+esc(fmt(at))+' · '+source+' · <a href="https://www.roadplus.co.kr/sokbo" target="_blank" rel="noopener noreferrer">전체 속보</a></small>';
 }
 async function load(force=false){
  if(state.request)return state.request;
@@ -46,7 +52,7 @@ async function load(force=false){
    const response=await fetch(FILE,{cache:'no-store'});
    if(!response.ok)throw Error('HTTP '+response.status);
    const data=await response.json();
-   if(data?.schema!==1||!Array.isArray(data.current))throw Error('Invalid archive format');
+   if(data?.schema!==2||!Array.isArray(data.current))throw Error('Invalid archive format');
    state.snapshot=data;state.loadedAt=Date.now();state.error='';
   }catch(e){state.error=String(e?.message||e)}
   finally{state.request=null;render()}
