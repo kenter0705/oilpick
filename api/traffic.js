@@ -62,6 +62,7 @@ async function update(nextRoute,nextDirection,force=false){
  }catch(e){if(ticket===sequence)render([], '실시간 교통정보 자동조회 실패: '+String(e.message||'알 수 없는 오류')+'. 아래 로드플러스에서 직접 확인하세요.')}
 }
 window.oilTrafficUpdate=update;
+window.oilTrafficMount=mount;
 function mount(){
  const btn=$('oilTrafficRefresh');
  if(!btn)return;
