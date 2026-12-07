@@ -15,7 +15,8 @@ function lineSVG(rows,fuel){
  const path=good.map((v,i)=>(i?'L':'M')+x(v[0]).toFixed(1)+','+y(v[1]).toFixed(1)).join(' ');
  const last=good[good.length-1];const idxs=[0,Math.floor((rows.length-1)/4),Math.floor((rows.length-1)/2),Math.floor(3*(rows.length-1)/4),rows.length-1];
  const ticks=[...new Set(idxs)].map(i=>'<text x="'+x(i)+'" y="'+(H-12)+'" text-anchor="middle" fill="#77877d" font-size="12">'+esc(rows[i][0].slice(2))+'</text>').join('');
- return '<svg class="oil-chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(NAMES[fuel])+' 가격 추이 꺾은선 그래프">'+marks+'<path d="'+path+'" stroke="'+COLORS[fuel]+'" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="'+x(last[0])+'" cy="'+y(last[1])+'" r="5" fill="'+COLORS[fuel]+'" stroke="white" stroke-width="2"/>'+ticks+'</svg>';
+ const dots=good.map(([i,v])=>'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="3.2" fill="#fff" stroke="'+COLORS[fuel]+'" stroke-width="1.6"><title>'+esc(rows[i][0]+' · '+fmt(v)+'원/L')+'</title></circle>').join('');
+ return '<svg class="oil-chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(NAMES[fuel])+' 가격 추이 꺾은선 그래프">'+marks+'<path d="'+path+'" stroke="'+COLORS[fuel]+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'+dots+ticks+'</svg>';
 }
 function barsSVG(pairs,caption){
  const ordered=pairs.filter(r=>Number.isFinite(r[1])).sort((a,b)=>a[1]-b[1]), max=Math.max(...ordered.map(r=>r[1])),min=Math.min(...ordered.map(r=>r[1])),W=900,H=ordered.length*38+24,L=180,R=85;
