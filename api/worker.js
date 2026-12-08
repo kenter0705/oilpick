@@ -36,18 +36,19 @@ function cors(origin){return {'Access-Control-Allow-Origin':origin,'Access-Contr
 function reply(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json;charset=utf-8',...cors(origin)}})}
 function items(json){const a=json?.RESULT?.OIL??json?.RESPONSE?.OIL??json?.OIL??[];return Array.isArray(a)?a:(a?[a]:[])}
 async function opinet(path,params,key,env){
- // 2026-10 official API guide: required key parameter is 'code'. 300 calls/day.
+ // Public Opinet API specification uses certkey; legacy keys may require code.
  // Successful responses are shared across requests for 15 minutes to conserve quota.
  const query=new URLSearchParams(Object.entries(params).map(([k,v])=>[k,String(v)]));
  const cache=typeof caches!=='undefined'&&caches.default?caches.default:null;
- const cacheRequest=cache?new Request('https://oilpick-cache.invalid/opinet/'+encodeURIComponent(path)+'?'+query.toString()):null;
+ const cacheRequest=cache?new Request('https://oilpick-cache.invalid/opinet/v3/'+encodeURIComponent(env.OPINET_PRICE_AUTH_FIELD||'certkey')+'/'+encodeURIComponent(path)+'?'+query.toString()):null;
  if(cache){
   try{const existing=await cache.match(cacheRequest);if(existing){const payload=await existing.json();if(items(payload).length)return payload}}catch{}
  }
  const u=new URL('https://www.opinet.co.kr/api/'+path);
  u.searchParams.set('out','json');
- u.searchParams.set('certkey',key);
- u.searchParams.set('_t',String(Date.now()));
+ const authField=env.OPINET_PRICE_AUTH_FIELD||'certkey';
+ if(!['code','certkey'].includes(authField))throw new Error('OPINET_INVALID_AUTH_FIELD');
+ u.searchParams.set(authField,key.trim());
  for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
  await budgetRequest(env,'reserve');
  const response=await fetch(u.toString(),{headers:{Accept:'application/json'}});
@@ -78,7 +79,7 @@ function price(p){const n=Number(p);return Number.isFinite(n)&&n>0?n:null}
 function oilPrices(v){return (Array.isArray(v)?v:(v?[v]:[])).map(p=>({fuelCode:String(p.PRODCD||''),price:price(p.PRICE),date:String(p.TRADE_DT||''),time:String(p.TRADE_TM||'')})).filter(p=>p.fuelCode&&p.price!==null)}
 function dataAgeDays(v){if(!/^\d{8}$/.test(v))return null;const d=Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8));const now=Date.now();return Number.isFinite(d)?Math.floor((now-d)/86400000):null}
 export default {async fetch(request,env){const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
-const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),version:'2.5'},200,headersOrigin);
+const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),version:'2.6'},200,headersOrigin);
 if(u.pathname==='/api/opinet/budget'){
  try{return reply({...(await budgetRequest(env,'status')),source:'Worker Durable Object',note:'다른 앱에서 직접 사용한 호출은 포함하지 않습니다.'},200,headersOrigin)}
  catch(e){return reply({error:String(e.message||e)},503,headersOrigin)}
@@ -315,7 +316,7 @@ try{
  if(!Object.hasOwn(FUELS,type))return reply({error:'INVALID_FUEL'},400,headersOrigin);
  const j=await opinet('aroundAll.do',{x:String(x),y:String(y),radius:String(radius),sort,prodcd:FUELS[type]},env.OPINET_API_KEY,env);
  const rows=items(j).map(o=>({id:String(o.UNI_ID||''),name:String(o.OS_NM||''),brand:String(o.POLL_DIV_CD||o.POLL_DIV_CO||''),price:price(o.PRICE),distanceMeters:Number.isFinite(Number(o.DISTANCE))?Number(o.DISTANCE):null,coordinateSystem:'KATEC',x:Number(o.GIS_X_COOR)||null,y:Number(o.GIS_Y_COOR)||null})).filter(o=>o.id&&o.price!==null);
- if(!rows.length)return reply({error:'OPINET_EMPTY',endpoint:'aroundAll.do',message:'반경 내 결과가 없습니다. 호출 한도, API 응답, 좌표 및 유종을 확인하세요.',query:{radius,sort,fuel:type}},502,headersOrigin);
+ if(!rows.length)return reply({error:'OPINET_EMPTY',endpoint:'aroundAll.do',message:'반경 내 결과가 없습니다. 호출 한도, API 응답, 좌표 및 유종을 확인하세요.',query:{radius,sort,fuel:type},diagnostic:opinetDiagnostic(j)},502,headersOrigin);
  return reply({source:'Opinet',fetchedAt:new Date().toISOString(),query:{radius,sort,fuel:type,coordinateSystem:'KATEC'},count:rows.length,items:rows},200,headersOrigin);
  }
  if(u.pathname==='/api/stations/detail'){const id=(u.searchParams.get('id')||'').trim();if(!/^[A-Za-z0-9]{5,24}$/.test(id))return reply({error:'INVALID_STATION_ID'},400,headersOrigin);const j=await opinet('detailById.do',{id},env.OPINET_API_KEY,env);const a=items(j);if(!a.length)return reply({error:'OPINET_EMPTY',endpoint:'detailById.do',message:'주유소 상세정보가 비어 있습니다. API 호출 한도 및 인증권한을 확인하세요.'},502,headersOrigin);const o=a[0];const prices=oilPrices(o.OIL_PRICE);const newestDate=prices.map(p=>p.date).filter(v=>/^\d{8}$/.test(v)).sort().at(-1)||null;const ageDays=newestDate?dataAgeDays(newestDate):null;return reply({source:'Opinet',fetchedAt:new Date().toISOString(),item:{id:o.UNI_ID||id,name:o.OS_NM||'',brand:o.POLL_DIV_CD||o.POLL_DIV_CO||'',address:o.NEW_ADR||o.VAN_ADR||'',phone:o.TEL||'',carWash:o.CAR_WASH_YN==='Y',maintenance:o.MAINT_YN==='Y',convenience:o.CVS_YN==='Y',coordinateSystem:'KATEC',x:o.GIS_X_COOR||null,y:o.GIS_Y_COOR||null,lastReportedDate:newestDate,ageDays,isHistorical:ageDays===null?null:ageDays>7,prices}},200,headersOrigin)}
