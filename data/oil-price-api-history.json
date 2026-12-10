@@ -1,1 +1,1 @@
-{"source":"Opinet avgAllPrice.do via Oilpick Worker (real observed API snapshots)","fields":["date","B027","D047","B034","C004","K015"],"rows":[["2026-12-08",1852.19,1839.8,2302.58,1567.31,1177.85],["2026-12-09",1852.04,1839.69,2299.7,1567.2,1178.02]]}
+{"source":"Opinet avgAllPrice.do via Oilpick Worker (real observed API snapshots)","fields":["date","B027","D047","B034","C004","K015"],"rows":[["2026-12-08",1852.19,1839.8,2302.58,1567.31,1177.85],["2026-12-09",1852.04,1839.69,2299.7,1567.2,1178.02],["2026-12-10",1851.77,1839.67,2296.16,1567.33,1178.18]]}
