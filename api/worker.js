@@ -77,7 +77,37 @@ function opinetDiagnostic(j){
 function price(p){const n=Number(p);return Number.isFinite(n)&&n>0?n:null}
 function oilPrices(v){return (Array.isArray(v)?v:(v?[v]:[])).map(p=>({fuelCode:String(p.PRODCD||''),price:price(p.PRICE),date:String(p.TRADE_DT||''),time:String(p.TRADE_TM||'')})).filter(p=>p.fuelCode&&p.price!==null)}
 function dataAgeDays(v){if(!/^\d{8}$/.test(v))return null;const d=Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8));const now=Date.now();return Number.isFinite(d)?Math.floor((now-d)/86400000):null}
-export default {async fetch(request,env){const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
+
+async function srtBooks(request,env,u){
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Content-Type':'application/json;charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'};
+ const out=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
+ if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
+ if(request.method!=='GET')return out({error:'METHOD_NOT_ALLOWED'},405);
+ if(u.pathname==='/api/books/health')return out({ok:true,keyConfigured:!!env.YES24_API_KEY});
+ const kind=u.pathname.split('/').pop();
+ if(!['new','best'].includes(kind))return out({error:'NOT_FOUND'},404);
+ if(!env.YES24_API_KEY)return out({error:'YES24_NOT_CONFIGURED'},503);
+ const categoryId=u.searchParams.get('categoryId')||'001';
+ const page=Number(u.searchParams.get('page')||1);
+ const pageSize=Number(u.searchParams.get('pageSize')||20);
+ if(!/^001(\d{3}){0,3}$/.test(categoryId)||!Number.isInteger(page)||page<1||page>50||!Number.isInteger(pageSize)||pageSize<1||pageSize>50)return out({error:'INVALID_QUERY'},400);
+ const endpoint=new URL('https://apis.yes24.com/v1/category/'+(kind==='new'?'newproduct':'bestsellerMonthly'));
+ for(const [k,v] of Object.entries({categoryId,page,pageSize}))endpoint.searchParams.set(k,String(v));
+ const cacheKey=new Request(u.origin+'/__srt_books_cache/'+kind+'?'+endpoint.searchParams.toString());
+ const cache=typeof caches!=='undefined'?caches.default:null;
+ try{
+  if(cache){try{const hit=await cache.match(cacheKey);if(hit)return out(await hit.json())}catch{}}
+  const res=await fetch(endpoint,{headers:{'X-Api-Key':env.YES24_API_KEY,Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'});
+  if(!res.ok)return out({error:'YES24_UPSTREAM_HTTP',upstreamStatus:res.status},502);
+  const j=await res.json();
+  if(!Array.isArray(j?.data?.items))return out({error:'YES24_UNEXPECTED_RESPONSE'},502);
+  const books=j.data.items.filter(i=>i&&i.title).map(i=>({itemId:i.itemId,title:i.title,author:i.author||'',publisher:i.publisher||'',isbn13:i.isbn13||'',publishDate:i.publishDate||'',cover:i.cover||'',link:i.link||('https://www.yes24.com/product/goods/'+i.itemId),salePrice:i.salePrice??null}));
+  const data={source:'YES24',kind,categoryId,page,pageSize,total:j.data.totalCount??books.length,books,fetchedAt:new Date().toISOString()};
+  if(cache){try{await cache.put(cacheKey,new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}}))}catch{}}
+  return out(data);
+ }catch{return out({error:'YES24_CONNECTION_FAILED'},502)}
+}
+export default {async fetch(request,env){const bookUrl=new URL(request.url);if(bookUrl.pathname.startsWith('/api/books/'))return srtBooks(request,env,bookUrl);const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
 const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),version:'2.5'},200,headersOrigin);
 if(u.pathname==='/api/opinet/budget'){
  try{return reply({...(await budgetRequest(env,'status')),source:'Worker Durable Object',note:'다른 앱에서 직접 사용한 호출은 포함하지 않습니다.'},200,headersOrigin)}
