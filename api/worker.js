@@ -97,9 +97,17 @@ async function srtBooks(request,env,u){
  const cache=typeof caches!=='undefined'?caches.default:null;
  try{
   if(cache){try{const hit=await cache.match(cacheKey);if(hit)return out(await hit.json())}catch{}}
-  const res=await fetch(endpoint,{headers:{'X-Api-Key':env.YES24_API_KEY,Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'});
+  let res;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  try {
+   res=await fetch(endpoint.toString(),{headers:{'X-Api-Key':env.YES24_API_KEY,Accept:'application/json'},signal:controller.signal,redirect:'manual'});
+  } catch(e) {
+   return out({error:controller.signal.aborted?'YES24_TIMEOUT':'YES24_NETWORK_ERROR',errorType:e?.name==='TypeError'?'TypeError':'Other'},502);
+  } finally {clearTimeout(timer)}
+  if(res.status>=300&&res.status<400)return out({error:'YES24_REDIRECT',upstreamStatus:res.status},502);
   if(!res.ok)return out({error:'YES24_UPSTREAM_HTTP',upstreamStatus:res.status},502);
-  const j=await res.json();
+  let j;try{j=await res.json()}catch{return out({error:'YES24_INVALID_JSON',upstreamStatus:res.status},502)}
   if(!Array.isArray(j?.data?.items))return out({error:'YES24_UNEXPECTED_RESPONSE'},502);
   const books=j.data.items.filter(i=>i&&i.title).map(i=>({itemId:i.itemId,title:i.title,author:i.author||'',publisher:i.publisher||'',isbn13:i.isbn13||'',publishDate:i.publishDate||'',cover:i.cover||'',link:i.link||('https://www.yes24.com/product/goods/'+i.itemId),salePrice:i.salePrice??null}));
   const data={source:'YES24',kind,categoryId,page,pageSize,total:j.data.totalCount??books.length,books,fetchedAt:new Date().toISOString()};
