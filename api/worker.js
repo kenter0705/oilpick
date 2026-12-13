@@ -6,11 +6,19 @@
 // Stateful, atomic quota shared across all Worker isolates. The Worker fails closed
 // if OPINET_BUDGET Durable Object binding is missing (never bypasses the limit).
 const DAILY_WORKER_BUDGET = 150; // Hard daily cap for this Worker; shared across all API endpoints and sessions.
+const koreanDay=(timestamp=Date.now())=>new Date(timestamp+9*3600000).toISOString().slice(0,10);
+async function fetchNearby({x,y,radius,sort,type},env){
+ const j=await opinet('aroundAll.do',{x:String(x),y:String(y),radius:String(radius),sort,prodcd:FUELS[type]},env.OPINET_API_KEY,env,false);
+ const rows=items(j).map(o=>({id:String(o.UNI_ID||''),name:String(o.OS_NM||''),brand:String(o.POLL_DIV_CD||o.POLL_DIV_CO||''),price:price(o.PRICE),distanceMeters:Number.isFinite(Number(o.DISTANCE))?Number(o.DISTANCE):null,coordinateSystem:'KATEC',x:Number(o.GIS_X_COOR)||null,y:Number(o.GIS_Y_COOR)||null})).filter(o=>o.id&&o.price!==null);
+ if(!rows.length)throw new Error('OPINET_EMPTY');
+ return {source:'Opinet',fetchedAt:new Date().toISOString(),query:{radius,sort,fuel:type,coordinateSystem:'KATEC'},count:rows.length,items:rows};
+}
 export class OpinetDailyBudget {
  constructor(state,env){this.state=state;this.env=env}
  async fetch(request){
-  const date=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
   const operation=new URL(request.url).pathname;
+  if(operation==='/nearby'&&request.method==='POST')return this.nearby(await request.json());
+  const date=koreanDay();
   return this.state.storage.transaction(async tx=>{
    const prior=await tx.get('quota');
    const count=prior?.date===date?prior.count:0;
@@ -20,6 +28,37 @@ export class OpinetDailyBudget {
    await tx.put('quota',{date,count:count+1});
    return Response.json({ok:true,date,used:count+1,remaining:DAILY_WORKER_BUDGET-count-1});
   });
+ }
+ async nearby(query){
+  // One lookup per grid tile is in flight, even when several visitors search together.
+  if(!this.nearbyRequest){
+   this.nearbyRequest=this.loadNearby(query).finally(()=>{this.nearbyRequest=null;});
+  }
+  const {data,status}=await this.nearbyRequest;
+  return Response.json(data,{status});
+ }
+ async loadNearby(query){
+  const now=Date.now();
+  const saved=await this.state.storage.get('nearby');
+  const savedDay=saved?.fetchedAt?koreanDay(Date.parse(saved.fetchedAt)):null;
+  const today=koreanDay(now);
+  if(savedDay===today||savedDay===koreanDay(now-86400000)){
+   return {data:{...saved,saved:true},status:200};
+  }
+  try{
+   const data=await fetchNearby(query,this.env);
+   await this.state.storage.put('nearby',data);
+   await this.state.storage.setAlarm(Date.parse(data.fetchedAt)+172800000);
+   return {data,status:200};
+  }catch(error){
+   const reason=String(error?.message||'');
+   if(reason==='OPINET_DAILY_BUDGET')return {data:{error:reason},status:429};
+   return {data:{error:'OPINET_NEARBY_UNAVAILABLE',message:'해당 구역의 저장 자료를 찾지 못했습니다.'},status:502};
+  }
+ }
+ async alarm(){
+  const saved=await this.state.storage.get('nearby');
+  if(saved&&Date.now()-Date.parse(saved.fetchedAt)>=172800000)await this.state.storage.delete('nearby');
  }
 }
 async function budgetRequest(env,operation){
@@ -35,11 +74,11 @@ const FUELS = Object.freeze({gasoline:'B027',diesel:'D047',premium:'B034',kerose
 function cors(origin){return {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin','X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=120'}}
 function reply(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json;charset=utf-8',...cors(origin)}})}
 function items(json){const a=json?.RESULT?.OIL??json?.RESPONSE?.OIL??json?.OIL??[];return Array.isArray(a)?a:(a?[a]:[])}
-async function opinet(path,params,key,env){
+async function opinet(path,params,key,env,useCache=true){
  // 2026-10 official API guide: required key parameter is 'code'. 300 calls/day.
  // Successful responses are shared across requests for 15 minutes to conserve quota.
  const query=new URLSearchParams(Object.entries(params).map(([k,v])=>[k,String(v)]));
- const cache=typeof caches!=='undefined'&&caches.default?caches.default:null;
+ const cache=useCache&&typeof caches!=='undefined'&&caches.default?caches.default:null;
  const cacheRequest=cache?new Request('https://oilpick-cache.invalid/opinet/'+encodeURIComponent(path)+'?'+query.toString()):null;
  if(cache){
   try{const existing=await cache.match(cacheRequest);if(existing){const payload=await existing.json();if(items(payload).length)return payload}}catch{}
@@ -351,10 +390,13 @@ try{
  if(!Number.isInteger(radius)||radius<100||radius>5000)return reply({error:'INVALID_RADIUS',message:'반경은 100~5000m로 설정하세요.'},400,headersOrigin);
  if(sort!=='1'&&sort!=='2')return reply({error:'INVALID_SORT'},400,headersOrigin);
  if(!Object.hasOwn(FUELS,type))return reply({error:'INVALID_FUEL'},400,headersOrigin);
- const j=await opinet('aroundAll.do',{x:String(x),y:String(y),radius:String(radius),sort,prodcd:FUELS[type]},env.OPINET_API_KEY,env);
- const rows=items(j).map(o=>({id:String(o.UNI_ID||''),name:String(o.OS_NM||''),brand:String(o.POLL_DIV_CD||o.POLL_DIV_CO||''),price:price(o.PRICE),distanceMeters:Number.isFinite(Number(o.DISTANCE))?Number(o.DISTANCE):null,coordinateSystem:'KATEC',x:Number(o.GIS_X_COOR)||null,y:Number(o.GIS_Y_COOR)||null})).filter(o=>o.id&&o.price!==null);
- if(!rows.length)return reply({error:'OPINET_EMPTY',endpoint:'aroundAll.do',message:'반경 내 결과가 없습니다. 호출 한도, API 응답, 좌표 및 유종을 확인하세요.',query:{radius,sort,fuel:type}},502,headersOrigin);
- return reply({source:'Opinet',fetchedAt:new Date().toISOString(),query:{radius,sort,fuel:type,coordinateSystem:'KATEC'},count:rows.length,items:rows},200,headersOrigin);
+ if(!env.OPINET_BUDGET)throw new Error('OPINET_BUDGET_NOT_CONFIGURED');
+ const tile=env.OPINET_BUDGET.idFromName(`nearby-v1:${x}:${y}:${radius}:${sort}:${type}`);
+ const result=await env.OPINET_BUDGET.get(tile).fetch('https://quota.internal/nearby',{
+  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({x,y,radius,sort,type})
+ });
+ const payload=await result.json();
+ return reply(payload,result.status,headersOrigin);
  }
  if(u.pathname==='/api/stations/detail'){const id=(u.searchParams.get('id')||'').trim();if(!/^[A-Za-z0-9]{5,24}$/.test(id))return reply({error:'INVALID_STATION_ID'},400,headersOrigin);const j=await opinet('detailById.do',{id},env.OPINET_API_KEY,env);const a=items(j);if(!a.length)return reply({error:'OPINET_EMPTY',endpoint:'detailById.do',message:'주유소 상세정보가 비어 있습니다. API 호출 한도 및 인증권한을 확인하세요.'},502,headersOrigin);const o=a[0];const prices=oilPrices(o.OIL_PRICE);const newestDate=prices.map(p=>p.date).filter(v=>/^\d{8}$/.test(v)).sort().at(-1)||null;const ageDays=newestDate?dataAgeDays(newestDate):null;return reply({source:'Opinet',fetchedAt:new Date().toISOString(),item:{id:o.UNI_ID||id,name:o.OS_NM||'',brand:o.POLL_DIV_CD||o.POLL_DIV_CO||'',address:o.NEW_ADR||o.VAN_ADR||'',phone:o.TEL||'',carWash:o.CAR_WASH_YN==='Y',maintenance:o.MAINT_YN==='Y',convenience:o.CVS_YN==='Y',coordinateSystem:'KATEC',x:o.GIS_X_COOR||null,y:o.GIS_Y_COOR||null,lastReportedDate:newestDate,ageDays,isHistorical:ageDays===null?null:ageDays>7,prices}},200,headersOrigin)}
  if(u.pathname==='/api/prices/average'){const j=await opinet('avgAllPrice.do',{},env.OPINET_API_KEY,env);if(!items(j).length)return reply({error:'OPINET_EMPTY',message:'오피넷이 빈 목록을 반환했습니다. 인증키의 유효성 및 API 사용 권한을 확인하세요.',endpoint:'avgAllPrice.do',diagnostic:opinetDiagnostic(j)},502,headersOrigin);const arr=items(j).map(o=>({tradeDate:String(o.TRADE_DT||''),fuelCode:String(o.PRODCD??o.PROD_CD??''),fuelName:String(o.PRODNM||''),price:price(o.PRICE),difference:Number.isFinite(Number(o.DIFF))?Number(o.DIFF):null})).filter(o=>o.price!==null);return reply({source:'Opinet',fetchedAt:new Date().toISOString(),items:arr},200,headersOrigin)}
