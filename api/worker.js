@@ -7,6 +7,27 @@
 // if OPINET_BUDGET Durable Object binding is missing (never bypasses the limit).
 const DAILY_WORKER_BUDGET = 150; // Hard daily cap for this Worker; shared across all API endpoints and sessions.
 const koreanDay=(timestamp=Date.now())=>new Date(timestamp+9*3600000).toISOString().slice(0,10);
+async function findArchivedNearby({x,y,radius,sort,type},today,previousDay){
+ try{
+  const url='https://kenter0705.github.io/oilpick/data/daily-prices.json';
+  const response=await fetch(url,{cf:{cacheEverything:true,cacheTtl:300}});
+  if(!response.ok)return null;
+  const archive=await response.json();
+  const entry=archive.lowest?.[type];
+  const timestamp=Date.parse(entry?.collectedAt);
+  if(!Number.isFinite(timestamp)||!Array.isArray(entry.items))return null;
+  const day=koreanDay(timestamp);
+  if(day!==today&&day!==previousDay)return null;
+  const rows=entry.items.flatMap(item=>{
+   const stationX=Number(item.x),stationY=Number(item.y),price=Number(item.price);
+   if(item.coordinateSystem!=='KATEC'||!item.id||stationX<10000||stationY<10000||!Number.isFinite(price)||price<=0)return [];
+   const distanceMeters=Math.hypot(stationX-x,stationY-y);
+   return distanceMeters<=radius?[{...item,distanceMeters}]:[];
+  }).sort((a,b)=>sort==='1'?Number(a.price)-Number(b.price):a.distanceMeters-b.distanceMeters);
+  if(!rows.length)return null;
+  return {source:'Opinet archived lowest prices',fetchedAt:entry.collectedAt,saved:true,archiveSample:true,count:rows.length,items:rows};
+ }catch{return null;}
+}
 async function fetchNearby({x,y,radius,sort,type},env){
  const j=await opinet('aroundAll.do',{x:String(x),y:String(y),radius:String(radius),sort,prodcd:FUELS[type]},env.OPINET_API_KEY,env,false);
  const rows=items(j).map(o=>({id:String(o.UNI_ID||''),name:String(o.OS_NM||''),brand:String(o.POLL_DIV_CD||o.POLL_DIV_CO||''),price:price(o.PRICE),distanceMeters:Number.isFinite(Number(o.DISTANCE))?Number(o.DISTANCE):null,coordinateSystem:'KATEC',x:Number(o.GIS_X_COOR)||null,y:Number(o.GIS_Y_COOR)||null})).filter(o=>o.id&&o.price!==null);
@@ -45,6 +66,8 @@ export class OpinetDailyBudget {
   if(savedDay===today||savedDay===koreanDay(now-86400000)){
    return {data:{...saved,saved:true},status:200};
   }
+  const archived=await findArchivedNearby(query,today,koreanDay(now-86400000));
+  if(archived)return {data:archived,status:200};
   try{
    const data=await fetchNearby(query,this.env);
    await this.state.storage.put('nearby',data);
