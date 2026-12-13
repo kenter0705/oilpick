@@ -25,7 +25,7 @@ async function findArchivedNearby({x,y,radius,sort,type},today,previousDay){
    return distanceMeters<=radius?[{...item,distanceMeters}]:[];
   }).sort((a,b)=>sort==='1'?Number(a.price)-Number(b.price):a.distanceMeters-b.distanceMeters);
   if(!rows.length)return null;
-  return {source:'Opinet archived lowest prices',fetchedAt:entry.collectedAt,saved:true,archiveSample:true,count:rows.length,items:rows};
+  return {source:'Opinet archived lowest prices',fetchedAt:entry.collectedAt,saved:true,coverage:'partial',distanceKind:'straight-line',count:rows.length,items:rows};
  }catch{return null;}
 }
 async function fetchNearby({x,y,radius,sort,type},env){
@@ -68,16 +68,7 @@ export class OpinetDailyBudget {
   }
   const archived=await findArchivedNearby(query,today,koreanDay(now-86400000));
   if(archived)return {data:archived,status:200};
-  try{
-   const data=await fetchNearby(query,this.env);
-   await this.state.storage.put('nearby',data);
-   await this.state.storage.setAlarm(Date.parse(data.fetchedAt)+172800000);
-   return {data,status:200};
-  }catch(error){
-   const reason=String(error?.message||'');
-   if(reason==='OPINET_DAILY_BUDGET')return {data:{error:reason},status:429};
-   return {data:{error:'OPINET_NEARBY_UNAVAILABLE',message:'해당 구역의 저장 자료를 찾지 못했습니다.'},status:502};
-  }
+  return {data:{error:'SAVED_PRICE_UNAVAILABLE',message:'해당 구역의 당일 또는 전일 저장 가격이 없습니다.'},status:503};
  }
  async alarm(){
   const saved=await this.state.storage.get('nearby');
@@ -410,7 +401,7 @@ try{
  const sort=String(u.searchParams.get('sort')||'1');
  const type=String(u.searchParams.get('fuel')||'gasoline');
  if(!Number.isFinite(x)||!Number.isFinite(y)||x<10000||x>1000000||y<10000||y>1000000)return reply({error:'INVALID_KATEC_COORDINATES',message:'KATEC 좌표 x와 y가 필요합니다.'},400,headersOrigin);
- if(!Number.isInteger(radius)||radius<100||radius>5000)return reply({error:'INVALID_RADIUS',message:'반경은 100~5000m로 설정하세요.'},400,headersOrigin);
+ if(!Number.isInteger(radius)||radius<100||radius>30000)return reply({error:'INVALID_RADIUS',message:'반경은 100~30000m로 설정하세요.'},400,headersOrigin);
  if(sort!=='1'&&sort!=='2')return reply({error:'INVALID_SORT'},400,headersOrigin);
  if(!Object.hasOwn(FUELS,type))return reply({error:'INVALID_FUEL'},400,headersOrigin);
  if(!env.OPINET_BUDGET)throw new Error('OPINET_BUDGET_NOT_CONFIGURED');
