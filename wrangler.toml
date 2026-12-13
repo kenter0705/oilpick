@@ -4,7 +4,7 @@ compatibility_date = "2026-12-08"
 workers_dev = true
 
 # Mandatory, atomic daily call counter. Without binding the Worker refuses
-# upstream Opinet requests instead of bypassing the 200-call safety budget.
+# upstream Opinet requests instead of bypassing the daily safety budget configured in api/worker.js.
 [[durable_objects.bindings]]
 name = "OPINET_BUDGET"
 class_name = "OpinetDailyBudget"
