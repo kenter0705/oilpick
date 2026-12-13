@@ -5,6 +5,7 @@
  */
 // Stateful, atomic quota shared across all Worker isolates. The Worker fails closed
 // if OPINET_BUDGET Durable Object binding is missing (never bypasses the limit).
+const DAILY_COLLECTION_BUDGET = 10;
 const DAILY_WORKER_BUDGET = 100; // Hard daily cap for this Worker; shared across all API endpoints and sessions.
 const koreanDay=(timestamp=Date.now())=>new Date(timestamp+9*3600000).toISOString().slice(0,10);
 async function findArchivedNearby({x,y,radius,sort,type},today,previousDay){
@@ -45,7 +46,7 @@ export class OpinetDailyBudget {
    const count=prior?.date===date?prior.count:0;
    if(operation==='/status')return Response.json({date,used:count,limit:DAILY_WORKER_BUDGET,remaining:Math.max(0,DAILY_WORKER_BUDGET-count)});
    if(operation!=='/reserve')return new Response('Not Found',{status:404});
-   if(count>=DAILY_WORKER_BUDGET)return Response.json({error:'OPINET_DAILY_BUDGET',date,used:count,limit:DAILY_WORKER_BUDGET},{status:429});
+   if(count>=Math.min(DAILY_WORKER_BUDGET,DAILY_COLLECTION_BUDGET))return Response.json({error:'OPINET_DAILY_BUDGET',date,used:count,limit:DAILY_WORKER_BUDGET},{status:429});
    await tx.put('quota',{date,count:count+1});
    return Response.json({ok:true,date,used:count+1,remaining:DAILY_WORKER_BUDGET-count-1});
   });
@@ -280,7 +281,7 @@ if(u.pathname==='/api/highway/prices'){
   return reply({source:'Korea Expressway Corporation',scope:'highway-fuel-prices',fetchedAt:new Date().toISOString(),count:items.length,items},200,headersOrigin);
  }catch(err){return reply({error:'EX_UPSTREAM_ERROR',message:'한국도로공사 주유가격 조회가 실패했습니다.',reason:String(err?.message||'unknown').slice(0,120)},502,headersOrigin)}
 }
-if(!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
+if(u.pathname!=='/api/stations/around'&&!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
 try{
  if(u.pathname==='/api/diagnostics/opinet-auth'){
   // Explicit, on-demand check: two calls total. No secrets, request URLs, or response bodies disclosed.
