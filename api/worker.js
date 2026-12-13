@@ -5,7 +5,7 @@
  */
 // Stateful, atomic quota shared across all Worker isolates. The Worker fails closed
 // if OPINET_BUDGET Durable Object binding is missing (never bypasses the limit).
-const DAILY_WORKER_BUDGET = 100; // Hard daily cap for this Worker; shared across all API endpoints and sessions.
+const DAILY_WORKER_BUDGET = 150; // Hard daily cap for this Worker; shared across all API endpoints and sessions.
 export class OpinetDailyBudget {
  constructor(state,env){this.state=state;this.env=env}
  async fetch(request){
