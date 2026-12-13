@@ -44,7 +44,7 @@ export class OpinetDailyBudget {
   return this.state.storage.transaction(async tx=>{
    const prior=await tx.get('quota');
    const count=prior?.date===date?prior.count:0;
-   if(operation==='/status')return Response.json({date,used:count,limit:DAILY_WORKER_BUDGET,remaining:Math.max(0,DAILY_WORKER_BUDGET-count)});
+   if(operation==='/status')return Response.json({date,used:count,limit:DAILY_WORKER_BUDGET,collectionLimit:DAILY_COLLECTION_BUDGET,collectionRemaining:Math.max(0,DAILY_COLLECTION_BUDGET-count),remaining:Math.max(0,DAILY_WORKER_BUDGET-count)});
    if(operation!=='/reserve')return new Response('Not Found',{status:404});
    if(count>=Math.min(DAILY_WORKER_BUDGET,DAILY_COLLECTION_BUDGET))return Response.json({error:'OPINET_DAILY_BUDGET',date,used:count,limit:DAILY_WORKER_BUDGET},{status:429});
    await tx.put('quota',{date,count:count+1});
@@ -98,6 +98,7 @@ async function opinet(path,params,key,env,useCache=true){
  if(cache){
   try{const existing=await cache.match(cacheRequest);if(existing){const payload=await existing.json();if(items(payload).length)return payload}}catch{}
  }
+ if(!env.__scheduledCollection)throw new Error('SAVED_PRICE_UNAVAILABLE');
  const u=new URL('https://www.opinet.co.kr/api/'+path);
  u.searchParams.set('out','json');
  u.searchParams.set('certkey',key);
@@ -283,7 +284,8 @@ if(u.pathname==='/api/highway/prices'){
 }
 if(u.pathname!=='/api/stations/around'&&!env.OPINET_API_KEY)return reply({error:'OPINET_NOT_CONFIGURED',message:'중계 서버의 오피넷 인증키가 등록되지 않았습니다.'},503,headersOrigin);
 try{
- if(u.pathname==='/api/diagnostics/opinet-auth'){
+ if(u.pathname==='/api/diagnostics/opinet-auth')return reply({error:'COLLECTION_ONLY'},403,headersOrigin);
+ if(false){
   // Explicit, on-demand check: two calls total. No secrets, request URLs, or response bodies disclosed.
   const results={};
   for(const field of ['code','certkey']){
@@ -319,6 +321,7 @@ try{
     }
    }catch{}
   }
+  if(!env.__scheduledCollection)return reply({error:'SAVED_PRICE_UNAVAILABLE'},503,headersOrigin);
   const endpoint=new URL('https://www.opinet.co.kr/api/ureaPrice.do');
   endpoint.searchParams.set('out','xml');
   endpoint.searchParams.set('certkey',env.OPINET_API_KEY);
