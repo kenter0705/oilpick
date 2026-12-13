@@ -1,7 +1,7 @@
 /* Oilpick mobile home: authentic public Opinet data, no sample prices. */
 (()=>{'use strict';
 const API='https://oilpick-api.kenter6746060.workers.dev';
-const LABELS=[['B027','휘발유'],['D047','경유'],['B034','고급휘발유'],['C004','실내등유'],['K015','LPG']];
+const LABELS=[['B027','휘발유'],['D047','경유'],['K015','LPG'],['B034','고급휘발유'],['C004','실내등유']];
 const cache={averages:null,stations:null,stamp:'',error:'',averageAt:'',lowestAt:''};
 const BACKUP_KEY='oilpick-daily-last-good-v1';
 const dateLabel=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?new Date(t).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'기준일 미확인'};
@@ -25,14 +25,14 @@ function paintNearbyAverages(){
 function paint(){
  paintNearbyAverages();
  const box=root();if(!box)return;
- const prices=priceCards();
+ const prices=priceCards(); const shortcuts='<div class="approved-shortcuts">'+[[1,'◎','내 주변'],[2,'♧','지역별'],[3,'▣','고속도로'],[4,'↝','경로별'],[5,'▥','가격동향'],[6,'▤','공급사별'],[8,'▦','계산기'],[7,'☆','즐겨찾기']].map(([i,icon,label])=>'<button type="button" data-mobile-tab="'+i+'"><b>'+icon+'</b>'+label+'</button>').join('')+'<a href="./oilpick-bicycle.html"><b>🚲</b>자전거 길</a></div>';
  const rows=(cache.stations||[]).slice(0,5).map((st,i)=>{
   const term=[st.name,st.address].filter(Boolean).join(' ');
   const link='https://map.kakao.com/?q='+encodeURIComponent(term);
   return '<a class="oil-mobile-top-item" href="'+link+'" target="_blank" rel="noopener noreferrer"><span>'+(i+1)+'</span><span><span class="name">'+esc(st.name)+'</span><span class="sub">'+esc(st.address||st.brand||'위치 정보 확인')+'</span></span><span class="price">'+fmt(st.price)+'<small>원/L</small><small style="display:block;font-size:11px;color:#7a877e">기준 '+esc(dateLabel(cache.lowestAt))+'</small></span></a>';
  }).join('');
  box.innerHTML='<div class="sectionHead"><h2>종합현황</h2><span class="sub">오피넷 실제 데이터</span></div>'+
- '<section class="panel"><div class="oil-mobile-head"><h3>전국 유종별 평균가격</h3><button type="button" id="oilMobileRefresh" class="iconbtn">새로고침</button></div><div class="oil-mobile-prices">'+prices+'</div><p class="oil-mobile-source">'+(cache.stamp?esc(cache.stamp)+' 조회 · ':'')+'오피넷 전국 평균가격'+(cache.error?' · '+esc(cache.error):'')+'</p></section>'+
+ '<section class="panel"><div class="oil-mobile-head"><h3>전국 유종별 평균가격</h3><button type="button" id="oilMobileRefresh" class="iconbtn">새로고침</button></div><div class="oil-mobile-prices">'+prices+'</div><p class="oil-mobile-source">'+(cache.stamp?esc(cache.stamp)+' 조회 · ':'')+'오피넷 전국 평균가격'+(cache.error?' · '+esc(cache.error):'')+'</p></section>'+shortcuts+
  '<section class="panel"><div class="oil-mobile-head"><h3>전국 최저가 TOP 5 · 휘발유</h3></div><div class="oil-mobile-top">'+(rows||'<p class="sub">실제 주유소 데이터를 확인 중입니다. 조회에 실패하면 임의 가격을 표시하지 않습니다.</p>')+'</div><div class="oil-mobile-actions"><button type="button" data-mobile-tab="1">GPS 주변 검색</button><button type="button" data-mobile-tab="5">가격 변동 그래프</button></div><p class="oil-mobile-source">최저가는 오피넷 실제 조회 결과입니다. 현장 가격과 다를 수 있습니다.</p></section>';
  box.querySelector('#oilMobileRefresh')?.addEventListener('click',load);
  box.querySelectorAll('[data-mobile-tab]').forEach(btn=>btn.onclick=()=>document.querySelector('#menu [data-tab="'+btn.dataset.mobileTab+'"]')?.click());
