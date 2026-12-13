@@ -5,7 +5,7 @@
  */
 // Stateful, atomic quota shared across all Worker isolates. The Worker fails closed
 // if OPINET_BUDGET Durable Object binding is missing (never bypasses the limit).
-const DAILY_WORKER_BUDGET = 150; // Hard daily cap for this Worker; shared across all API endpoints and sessions.
+const DAILY_WORKER_BUDGET = 100; // Hard daily cap for this Worker; shared across all API endpoints and sessions.
 const koreanDay=(timestamp=Date.now())=>new Date(timestamp+9*3600000).toISOString().slice(0,10);
 async function findArchivedNearby({x,y,radius,sort,type},today,previousDay){
  try{
