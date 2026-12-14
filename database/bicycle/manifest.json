@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "products": [],
+  "sources": [],
+  "verifiedProductCount": 0,
+  "missingPriceLabel": "가격정보 없음",
+  "identityFields": [
+    "brand",
+    "model",
+    "modelYear",
+    "variant",
+    "productCode"
+  ],
+  "requiredFields": [
+    "brand",
+    "model",
+    "sourceUrl",
+    "features",
+    "performance"
+  ],
+  "note": "초기 빈 DB 인덱스. 실제 상품 등록 후 갱신."
+}
