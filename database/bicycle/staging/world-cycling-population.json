@@ -1,0 +1,144 @@
+{
+  "title": "세계 자전거 인구분포",
+  "status": "pending_source_verification",
+  "note": "이전 대화에서 제시한 수치의 원문 검증 전 공개 금지. 보유율은 실제 이용 인구와 다름.",
+  "ownership": {
+    "claimedSource": "Ipsos 2022",
+    "unit": "%",
+    "average": 42,
+    "countries": [
+      [
+        "NL",
+        72
+      ],
+      [
+        "PL",
+        69
+      ],
+      [
+        "SE",
+        68
+      ],
+      [
+        "DE",
+        55
+      ],
+      [
+        "HU",
+        54
+      ],
+      [
+        "NO",
+        52
+      ],
+      [
+        "IT",
+        49
+      ],
+      [
+        "BE",
+        48
+      ],
+      [
+        "FR",
+        47
+      ],
+      [
+        "JP",
+        47
+      ],
+      [
+        "IN",
+        46
+      ],
+      [
+        "CN",
+        42
+      ],
+      [
+        "ES",
+        39
+      ],
+      [
+        "US",
+        37
+      ],
+      [
+        "CA",
+        36
+      ],
+      [
+        "KR",
+        33
+      ],
+      [
+        "GB",
+        28
+      ],
+      [
+        "AU",
+        28
+      ],
+      [
+        "BR",
+        26
+      ],
+      [
+        "ZA",
+        20
+      ]
+    ]
+  },
+  "usage": {
+    "claimedSource": "Ipsos 2022",
+    "canRide": 63,
+    "exercise": 28,
+    "commute": 12,
+    "shared": 8
+  },
+  "bikesPer100": {
+    "claimedSource": "KiM 2020",
+    "countries": [
+      [
+        "NL",
+        130
+      ],
+      [
+        "DK",
+        80
+      ],
+      [
+        "JP",
+        60
+      ],
+      [
+        "BE",
+        50
+      ],
+      [
+        "CN",
+        40
+      ],
+      [
+        "US",
+        30
+      ]
+    ]
+  },
+  "display": {
+    "chart": "horizontal_bar",
+    "countryFlags": true,
+    "highlightCountry": "KR",
+    "linkCountryBrands": true,
+    "keepExistingDesign": true
+  },
+  "sections": [
+    "세계 자전거 인구",
+    "세계 자전거 문화",
+    "세계 자전거 브랜드",
+    "세계 자전거 기술",
+    "세계 자전거 시장",
+    "세계 명품 자전거",
+    "세계 명품 자전거길"
+  ]
+}
