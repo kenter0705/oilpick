@@ -1,8 +1,183 @@
 {
   "schemaVersion": 1,
-  "products": [],
-  "sources": [],
-  "verifiedProductCount": 0,
+  "products": [
+    {
+      "brand": "Trek",
+      "model": "FX 1",
+      "modelYear": null,
+      "variant": "Shimano Acera 8-speed",
+      "productCode": "57134",
+      "skuCodes": [
+        "5336620",
+        "5336621",
+        "5336622"
+      ],
+      "category": "complete_bicycle",
+      "sourceUrl": "https://www.trekbikes.com/us/en_US/bikes/hybrid-bikes/active-fitness-bikes/fx/f/F421/fx-1/57134/5336620/",
+      "features": [
+        "하이브리드",
+        "출퇴근 및 운동",
+        "700x35mm 타이어"
+      ],
+      "performance": [
+        "Shimano Acera 8-speed",
+        "Mechanical disc",
+        "Rigid steel",
+        "M 사이즈 13 kg"
+      ],
+      "specifications": {
+        "drivetrain": "Shimano Acera 8-speed",
+        "brakes": "Mechanical disc",
+        "fork": "Rigid steel",
+        "weightKg": 13,
+        "weightSize": "M"
+      },
+      "prices": [
+        {
+          "country": "US",
+          "currency": "USD",
+          "amount": 649.99,
+          "sourceUrl": "https://www.trekbikes.com/us/en_US/bikes/hybrid-bikes/active-fitness-bikes/fx/f/F421/fx-1/57134/5336620/",
+          "checkedDate": "2026-12-15"
+        }
+      ],
+      "imageUrl": null
+    },
+    {
+      "brand": "Trek",
+      "model": "FX 2",
+      "modelYear": null,
+      "variant": "Shimano CUES 9-speed",
+      "productCode": "57139",
+      "skuCodes": [
+        "5336668",
+        "5336682",
+        "5336678",
+        "5336681"
+      ],
+      "category": "complete_bicycle",
+      "sourceUrl": "https://www.trekbikes.com/us/en_US/bikes/hybrid-bikes/active-fitness-bikes/fx/f/F421/fx-2/57139/",
+      "features": [
+        "하이브리드",
+        "700x35mm 타이어"
+      ],
+      "performance": [
+        "Shimano CUES 9-speed",
+        "Hydraulic disc",
+        "Rigid alloy",
+        "M 사이즈 12.1 kg"
+      ],
+      "specifications": {
+        "drivetrain": "Shimano CUES 9-speed",
+        "brakes": "Hydraulic disc",
+        "fork": "Rigid alloy",
+        "weightKg": 12.1,
+        "weightSize": "M"
+      },
+      "prices": [
+        {
+          "country": "US",
+          "currency": "USD",
+          "amount": 799.99,
+          "sourceUrl": "https://www.trekbikes.com/us/en_US/bikes/hybrid-bikes/active-fitness-bikes/fx/f/F421/fx-2/57139/",
+          "checkedDate": "2026-12-15"
+        }
+      ],
+      "imageUrl": null
+    },
+    {
+      "brand": "Trek",
+      "model": "FX 2 Midstep",
+      "modelYear": null,
+      "variant": "Shimano CUES 9-speed",
+      "productCode": "57290",
+      "skuCodes": [
+        "5336698"
+      ],
+      "category": "complete_bicycle",
+      "sourceUrl": "https://www.trekbikes.com/us/en_US/bikes/hybrid-bikes/active-fitness-bikes/fx/f/F421/fx-3/57290/",
+      "features": [
+        "하이브리드",
+        "미드스텝 프레임",
+        "700x35mm 타이어"
+      ],
+      "performance": [
+        "Shimano CUES 9-speed",
+        "Hydraulic disc",
+        "Rigid alloy",
+        "M 사이즈 11.95 kg"
+      ],
+      "specifications": {
+        "drivetrain": "Shimano CUES 9-speed",
+        "brakes": "Hydraulic disc",
+        "fork": "Rigid alloy",
+        "weightKg": 11.95,
+        "weightSize": "M"
+      },
+      "prices": [
+        {
+          "country": "US",
+          "currency": "USD",
+          "amount": 799.99,
+          "sourceUrl": "https://www.trekbikes.com/us/en_US/bikes/hybrid-bikes/active-fitness-bikes/fx/f/F421/fx-3/57290/",
+          "checkedDate": "2026-12-15"
+        }
+      ],
+      "imageUrl": null
+    },
+    {
+      "brand": "Trek",
+      "model": "Marlin 5 Gen 3",
+      "modelYear": null,
+      "variant": "Shimano CUES U4000 9-speed",
+      "productCode": "57363",
+      "skuCodes": [
+        "5337026",
+        "5337016"
+      ],
+      "category": "complete_bicycle",
+      "sourceUrl": "https://www.trekbikes.com/us/en_US/bikes/mountain-bikes/cross-country-mountain-bikes/marlin/f/F321/marlin-5-gen-3/57363/",
+      "features": [
+        "하드테일 MTB",
+        "Alpha Silver Aluminum 프레임",
+        "Bontrager Connection 휠",
+        "Bontrager Montrose Comp 타이어"
+      ],
+      "performance": [
+        "Shimano CUES U4000 9-speed",
+        "Shimano MT200",
+        "SR Suntour XCT 30 100mm",
+        "M 사이즈 15.1 kg"
+      ],
+      "specifications": {
+        "drivetrain": "Shimano CUES U4000 9-speed",
+        "brakes": "Shimano MT200",
+        "fork": "SR Suntour XCT 30 100mm",
+        "weightKg": 15.1,
+        "weightSize": "M"
+      },
+      "prices": [
+        {
+          "country": "US",
+          "currency": "USD",
+          "amount": 799.99,
+          "sourceUrl": "https://www.trekbikes.com/us/en_US/bikes/mountain-bikes/cross-country-mountain-bikes/marlin/f/F321/marlin-5-gen-3/57363/",
+          "checkedDate": "2026-12-15"
+        }
+      ],
+      "imageUrl": null
+    }
+  ],
+  "sources": [
+    {
+      "brand": "Trek",
+      "country": "US",
+      "url": "https://www.trekbikes.com/us/en_US/bikes/c/B100/",
+      "checkedDate": "2026-12-15",
+      "complete": false
+    }
+  ],
+  "verifiedProductCount": 4,
   "missingPriceLabel": "가격정보 없음",
   "identityFields": [
     "brand",
@@ -18,5 +193,5 @@
     "features",
     "performance"
   ],
-  "note": "초기 빈 DB 인덱스. 실제 상품 등록 후 갱신."
+  "note": "미국 공식 카탈로그 부분 등록. 연식 미확인 null, 사진 권한 미확인 미등록. 모델 페이지 코드 기준, 색상/사이즈 SKU 별도 보관. 전체 추출 미완료."
 }
