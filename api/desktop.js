@@ -18,14 +18,35 @@ function avgFor(key){
  ||state.averages.find(r=>{const name=String(r.fuelName||'');return key==='gasoline'?name.includes('보통휘발유')||name==='휘발유':key==='diesel'?name.includes('경유'):key==='premium'?name.includes('고급휘발유'):key==='kerosene'?name.includes('등유'):key==='lpg'?name.includes('LPG'):false})||null;
 }
 function averageValue(key){return avgFor(key)?.price??null}
-function dateLabel(){return state.averageSource==='api'?'오피넷 API · '+(state.averageDate||'조회 시점'):state.averageSource==='csv'?'업로드 CSV · 2026-12-06 (과거 자료)':state.averageSource==='loading'?'조회 중':'조회 실패'}
+function dateLabel(){return state.averageSource==='api'?'오피넷 API · '+(state.averageDate||'조회 시점'):state.averageSource==='csv'?'업로드 CSV · '+(state.averageDate||'기준일 미확인')+' (과거 자료)':state.averageSource==='loading'?'조회 중':'조회 실패'}
 function button(label,data,cls=''){return '<button type="button" data-desktop="'+data+'" class="'+cls+'">'+label+'</button>'}
 function metric(label,value,meta){return '<div class="oil-dash-card"><div class="kicker">'+escape(label)+'</div><div class="metric">'+value+'</div><div class="meta">'+escape(meta)+'</div></div>'}
 function changeFor(key){const v=avgFor(key);return v?.difference==null?'전일 대비 정보 없음':'전일 대비 '+(Number(v.difference)>0?'+':'')+fmt(v.difference)+'원'}
 function cards(){
- const fuels=FUELS.map(f=>metric('전국 '+f[1]+' 평균',fmt(averageValue(f[0]))+'<small> 원/L</small>',(state.averageSource==='csv'?'2026-12-06 CSV · 실시간 아님':changeFor(f[0]))+' · 기준 '+dateOnly(averageCollectedAt)));
- return '<section class="oil-dash-metrics oil-dash-fuel-metrics">'+fuels.join('')+'</section><p class="oil-dash-average-source" role="status">평균가격 자료: '+escape(dateLabel())+(state.averageError?' · '+escape(state.averageError):'')+'</p>';
+ const ordered=[FUELS[0],FUELS[1],FUELS[4],FUELS[2],FUELS[3]];
+ const summary='<div class="oil-dash-card fuel-summary-label"><div class="kicker">⛽ 전국 평균 유가 (원/L)</div><div class="meta">기준: '+escape(state.averageSource==='csv'?state.averageDate:dateOnly(averageCollectedAt))+'</div></div>';
+ const fuels=ordered.map(f=>'<button type="button" class="oil-dash-card '+(state.fuel===f[0]?'fuel-selected':'')+'" data-home-fuel="'+f[0]+'" aria-pressed="'+(state.fuel===f[0])+'"><div class="kicker">⛽ '+escape(f[1])+'</div><div class="metric">'+fmt(averageValue(f[0]))+'<small> 원</small></div><div class="meta">'+escape(state.averageSource==='csv'?'과거 CSV 자료':changeFor(f[0]))+'</div></button>');
+ return '<section class="oil-dash-metrics oil-dash-fuel-metrics">'+summary+fuels.join('')+'</section><p class="oil-dash-average-source" role="status">평균가격 자료: '+escape(dateLabel())+(state.averageError?' · '+escape(state.averageError):'')+'</p>';
 }
+function miniTrend(){
+ const key=FUELS.findIndex(f=>f[0]===state.fuel), data=state.chart?.daily||[];
+ const recent=data.filter(row=>Number.isFinite(Number(row[key+1]))&&Number(row[key+1])>0).slice(-7);
+ if(key>=4||!recent.length)return '<p class="oil-dash-empty">'+(key>=4?'LPG 날짜별 자료 없음':escape(state.chartError||'가격동향 자료 확인 중…'))+'</p>';
+ const W=320,H=118,L=36,R=14,T=13,B=22, vals=recent.map(r=>Number(r[key+1])),lo=Math.floor((Math.min(...vals)-2)/5)*5,hi=Math.ceil((Math.max(...vals)+2)/5)*5;
+ const x=i=>L+(W-L-R)*i/Math.max(1,recent.length-1), y=v=>T+(H-B-T)*(hi-v)/Math.max(1,hi-lo);
+ const grid=[lo,(lo+hi)/2,hi].map(v=>'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e7ebe6" stroke-dasharray="3 3"/><text x="'+(L-4)+'" y="'+(y(v)+3)+'" text-anchor="end" fill="#566258" font-size="9">'+fmt(v)+'</text>').join('');
+ let d='';const labels=recent.map((r,i)=>{const value=Number(r[key+1]);d+=(i?'L':'M')+x(i)+' '+y(value)+' ';return '<circle cx="'+x(i)+'" cy="'+y(value)+'" r="3" fill="#45684a"><title>'+escape(r[0]+' '+fmt(value)+'원/L')+'</title></circle><text x="'+x(i)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" fill="#566258">'+escape(r[0].slice(-5))+'</text>'}).join('');
+ return '<svg class="approved-mini-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="최근 저장 관측값 유가 동향">'+grid+'<path d="'+d+'" stroke="#45684a" stroke-width="2" fill="none"/>'+labels+'</svg><p class="oil-dash-note">최근 '+recent.length+'개 실제 관측값 · '+escape(recent.at(-1)[0])+' 기준</p>';
+}
+function recommendation(){
+ const valid=state.stations.filter(s=>Number.isFinite(Number(s.price))&&Number(s.price)>0).sort((a,b)=>Number(a.price)-Number(b.price));
+ const item=valid[0],avg=averageValue(state.fuel),lit=Math.max(0,Number(document.getElementById('lit')?.value)||0);
+ const saving=item&&avg!=null?(Number(avg)-Number(item.price))*lit:null;
+ if(!item)return '<p class="oil-dash-empty">추천에 필요한 저장 가격이 없습니다.</p><p class="oil-dash-note">내 위치 주유소에서 실제 주변 가격을 확인할 수 있습니다.</p>';
+ const url='https://map.kakao.com/?q='+encodeURIComponent([item.name,item.address].filter(Boolean).join(' '));
+ return '<div class="approved-rec-head"><div><div class="approved-rec-name">'+escape(item.name)+'</div><div class="meta">'+escape(item.brand||item.address||'저장 주유소')+'</div><div class="approved-rec-price">'+fmt(item.price)+'원/L</div></div></div>'+(saving!=null?'<div class="approved-rec-saving">전국 평균 대비 '+(saving>=0?'+':'')+fmt(Math.round(saving))+'원 가격차</div>':'')+'<p class="oil-dash-note">'+fmt(lit)+'L 기준 · 우회 비용 제외 · '+escape(dateOnly(stationCollectedAt))+' 저장 가격</p><a class="oil-dash-link" href="'+url+'" target="_blank" rel="noopener noreferrer">지도에서 위치 확인</a>';
+}
+
 function rows(){if(!state.stations.length)return '<tr><td colspan="4" class="oil-dash-empty">'+(state.error?escape(state.error):'선택 지역의 주유소 조회 결과가 없습니다.')+'</td></tr>';
 return state.stations.slice(0,5).map((s,i)=>'<tr><td>'+(i+1)+'</td><td><div class="oil-dash-station-name">'+escape(s.name)+'</div><div class="meta">'+escape(s.address||s.brand||'주소 정보 없음')+'</div></td><td><strong>'+fmt(s.price)+'</strong><span style="font-size:11px"> 원/L</span></td><td><a href="https://map.kakao.com/?q='+encodeURIComponent([s.name,s.address].filter(Boolean).join(' '))+'" target="_blank" rel="noopener noreferrer">지도 열기</a></td></tr>').join('')}
 function savings(){
@@ -220,6 +241,7 @@ function fuelQuantityCompare(){
   return '<div class="oil-dash-volume-row"><span>'+lit+'L</span><div class="oil-dash-volume-track"><span style="width:'+Math.max(0,Math.abs(money)/maximum*100)+'%;background:'+(money>=0?'#287d5b':'#c77b5e')+'"></span></div><strong>'+(money>0?'+':'')+fmt(Math.round(money))+'원</strong></div>';
  }).join('')+'</div><p class="oil-dash-note">전국 평균 '+fmt(avg)+'원/L − 조회 최저 '+fmt(min)+'원/L · '+escape(state.stamp||state.averageDate||'')+' · 경로 우회비용 제외</p>';
 }
+let homeDetailsOpen=false;
 function render(){const root=getRoot();if(!root)return;
 const opts=(arr,val)=>arr.map(([v,title])=>'<option value="'+escape(v)+'"'+(v===val?' selected':'')+'>'+escape(title)+'</option>').join('');
 root.innerHTML='<div class="oil-dash-head"><div><h1>전국 주유정보 스마트 대시보드</h1><p>오피넷 공식 유가 정보 · '+(state.stamp?escape(state.stamp)+' 조회':'최신 데이터 조회')+'</p></div><div class="oil-dash-controls"><select id="oilDesktopArea" aria-label="최저가 검색 지역">'+opts(AREAS,state.area)+'</select><select id="oilDesktopFuel" aria-label="비교 유종">'+opts(FUELS.map(f=>f.slice(0,2)),state.fuel)+'</select>'+button('새로고침','refresh')+'</div></div>'+
@@ -227,8 +249,19 @@ cards()+'<section class="oil-dash-card oil-dash-chart-feature"><div class="oil-d
 '<section class="oil-dash-card"><div class="oil-dash-title"><h3>주유비 비교·절감 분석</h3></div>'+savings()+'</section></div>'+
 '<div class="oil-dash-bottom"><section class="oil-dash-card"><div class="oil-dash-title"><h3>전일 대비 유종별 유가 등락</h3><span class="oil-dash-note">실제 오피넷 API</span></div>'+fuelChangeCompare()+'</section><section class="oil-dash-card"><div class="oil-dash-title"><h3>주유량별 예상 가격차</h3><span class="oil-dash-note">'+escape(fuelInfo()[1])+'</span></div>'+fuelQuantityCompare()+'</section></div>'+
 (state.loading?'<div class="oil-dash-note">실제 오피넷 데이터를 불러오는 중입니다…</div>':'');
-const main=root.querySelector('.oil-dash-main'), trend=root.querySelector('.oil-dash-chart-feature'), refinery=root.querySelector('.oil-refinery-chart-card');
-if(main&&trend&&refinery){const layout=document.createElement('div');layout.className='approved-dashboard-layout';const [lowest,saving]=Array.from(main.children);main.before(layout);layout.append(saving,trend,lowest);const notice=document.createElement('section');notice.className='oil-dash-card approved-notice';notice.innerHTML='<h3>공지 및 유가 안내</h3><p>오피넷 가격 기준일은 상단에서 확인하세요.</p><p>GPS 주변 검색은 내 주변 메뉴에서 이용하세요.</p><p>고속도로 교통정보는 EX-OIL 메뉴에서 확인하세요.</p>';layout.append(notice);main.remove();layout.after(refinery);}
+const main=root.querySelector('.oil-dash-main'), trend=root.querySelector('.oil-dash-chart-feature'), refinery=root.querySelector('.oil-refinery-chart-card'), head=root.querySelector('.oil-dash-head'), bottom=root.querySelector('.oil-dash-bottom');
+if(main&&trend&&refinery){
+ const [lowest,saving]=Array.from(main.children);
+ const overview=document.createElement('div');overview.className='approved-overview';
+ lowest.querySelector('h3').textContent=(state.area?(AREAS.find(a=>a[0]===state.area)?.[1]||'선택 지역'):'전국')+' 최저가 TOP 5 · '+fuelInfo()[1];
+ lowest.querySelector('.oil-dash-link').textContent='내 주변';
+ lowest.querySelector('.oil-dash-note').textContent='GPS 거리 미적용 · '+dateOnly(stationCollectedAt)+' 기준';
+ const mini=document.createElement('section');mini.className='oil-dash-card';mini.innerHTML='<div class="oil-dash-title"><h3>유가 동향 · '+escape(fuelInfo()[1])+'</h3>'+button('더보기','trends','oil-dash-link')+'</div>'+miniTrend();
+ const rec=document.createElement('section');rec.className='oil-dash-card approved-recommendation';rec.innerHTML='<div class="oil-dash-title"><h3>스마트 추천 주유소</h3></div>'+recommendation();
+ const detail=document.createElement('details');detail.className='approved-data-details';detail.open=homeDetailsOpen;detail.innerHTML='<summary>상세 유가 분석 · 그래프 · 절약 계산</summary>';main.before(overview);overview.append(lowest,mini,rec);overview.after(detail);detail.append(head,trend,refinery,saving,bottom);main.remove();detail.addEventListener('toggle',()=>{homeDetailsOpen=detail.open});
+}
+root.querySelectorAll('[data-home-fuel]').forEach(b=>b.onclick=()=>{state.fuel=b.dataset.homeFuel;load(true)});
+
 root.querySelector('#oilDesktopArea').onchange=e=>{state.area=e.target.value;load(true)};
 root.querySelector('#oilDesktopFuel').onchange=e=>{state.fuel=e.target.value;load(true)};
 const detourInput=root.querySelector('#oilDetourKm');if(detourInput)detourInput.onchange=e=>{const n=Number(e.target.value);state.detourKm=Number.isFinite(n)?Math.max(0,Math.min(100,n)):0;render()};
@@ -242,7 +275,7 @@ root.querySelectorAll('[data-refinery-check]').forEach(input=>input.onchange=()=
 root.querySelectorAll('[data-desktop]').forEach(btn=>btn.onclick=()=>{const act=btn.dataset.desktop;if(act==='refresh')return load(true);const tab={nearby:1,highway:3,trends:5,brands:6,live:2}[act];if(tab!=null){document.querySelector('#menu [data-tab="'+tab+'"]')?.click();if(act==='live'){document.querySelector('[data-live-tab="lowest"]')?.click()}}});
 }
 async function request(path){const controller=new AbortController(),id=setTimeout(()=>controller.abort(),14000);try{const response=await fetch(ENDPOINT+path,{signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'오피넷 데이터 요청 실패');return data}finally{clearTimeout(id)}}
-async function load(userTriggered=false){const root=getRoot();if(!root||window.innerWidth<1000)return;const token=++state.request;state.loading=true;state.error='';render();
+async function load(userTriggered=false){const root=getRoot();if(!root)return;const token=++state.request;state.loading=true;state.error='';render();
 let snapshot;
 try{
  const response=await fetch('./data/daily-prices.json',{cache:'no-store'});
@@ -263,7 +296,7 @@ if(Array.isArray(averages?.items)&&averages.items.length){
  if(state.chart?.daily?.length){
   const last=state.chart.daily.at(-1);
   state.averages=FUELS.slice(0,4).map((f,i)=>({fuelCode:f[2],fuelName:f[1],price:Number(last[i+1]),difference:null}));
-  state.averageSource='csv';state.averageDate='2026-12-06';
+  state.averageSource='csv';state.averageDate=last[0];
  }else{state.averages=[];state.averageSource='error'}
 }
 const area=state.area;
@@ -298,7 +331,7 @@ function chartData(){
   if(state.averageSource==='error'&&state.chart.daily.length){
    const last=state.chart.daily.at(-1);
    state.averages=FUELS.slice(0,4).map((f,i)=>({fuelCode:f[2],fuelName:f[1],price:Number(last[i+1]),difference:null}));
-   state.averageSource='csv';
+   state.averageSource='csv';state.averageDate=last[0];
   }
   render();
  }).catch(e=>{state.chartError=e.message;render()});
@@ -309,3 +342,4 @@ let started=false;function mount(){if(!getRoot())return;render();if(!started){st
 const observer=new MutationObserver(()=>{if(getRoot()&&!getRoot().dataset.mounted){getRoot().dataset.mounted='1';mount()}});
 observer.observe(document.getElementById('view'),{childList:true});mount();
 })();
+
