@@ -32,18 +32,17 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
-      - name: Verify deployed traffic alert route
+      - name: Verify deployed Worker health
         shell: bash
         run: |
           python - <<'PY'
-          import json,urllib.request,urllib.error
-          url="https://oilpick-api.kenter6746060.workers.dev/api/highway/alerts?route=%EA%B2%BD%EB%B6%80%EA%B3%A0%EC%86%8D%EB%8F%84%EB%A1%9C"
-          try:
-              with urllib.request.urlopen(url,timeout=20) as r: data=json.load(r)
-              assert isinstance(data.get("items"),list), "Unexpected alert data"
-              print("Highway SMS endpoint verified:",len(data["items"]),"items")
-          except urllib.error.HTTPError as e:
-              if e.code==503:
-                  raise RuntimeError("Endpoint deployed but EX_API_KEY missing") from e
-              raise
+          import json, urllib.request
+          url = "https://oilpick-api.kenter6746060.workers.dev/api/health"
+          request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "Oilpick-Deployment-Check/1.0"})
+          with urllib.request.urlopen(request, timeout=20) as response:
+              data = json.load(response)
+          assert data.get("ok") is True and data.get("service") == "oilpick-api", "Unexpected Worker health response"
+          assert data.get("liveSmsAlertsEnabled") is False, "Live SMS alerts must be disabled"
+          assert data.get("opinetConfigured") is True and data.get("opinetBudgetConfigured") is True, "Required Oilpick configuration missing"
+          print("Worker health verified; live SMS alerts disabled")
           PY

@@ -171,45 +171,14 @@ async function srtBooks(request,env,u){
  }catch{return out({error:'YES24_CONNECTION_FAILED'},502)}
 }
 export default {async fetch(request,env){const bookUrl=new URL(request.url);if(bookUrl.pathname.startsWith('/api/books/'))return srtBooks(request,env,bookUrl);const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
-const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),version:'2.5'},200,headersOrigin);
+const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),liveSmsAlertsEnabled:false,version:'2.5'},200,headersOrigin);
 if(u.pathname==='/api/opinet/budget'){
  try{return reply({...(await budgetRequest(env,'status')),source:'Worker Durable Object',note:'다른 앱에서 직접 사용한 호출은 포함하지 않습니다.'},200,headersOrigin)}
  catch(e){return reply({error:String(e.message||e)},503,headersOrigin)}
 }
 
-if(u.pathname==='/api/highway/alerts'){
- if(!env.EX_API_KEY)return reply({error:'EX_API_NOT_CONFIGURED',message:'한국도로공사 API 키가 설정되지 않았습니다.'},503,headersOrigin);
- const route=(u.searchParams.get('route')||'').trim();
- if(route.length>45||/[<>{}]/.test(route))return reply({error:'INVALID_ROUTE'},400,headersOrigin);
- try{
-  // Korea Expressway OpenAPI guide v2, section 3.12.2: real-time incident SMS text.
-  const endpoint=new URL('https://data.ex.co.kr/openapi/burstInfo/realTimeSms');
-  endpoint.searchParams.set('key',env.EX_API_KEY);
-        endpoint.searchParams.set('type','json');
-        endpoint.searchParams.set('numOfRows','10');
-        endpoint.searchParams.set('pageNo','1');
-        endpoint.searchParams.set('pagingYn','Y');
-  const response=await fetch(endpoint.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:90,cacheEverything:true}});
-  if(!response.ok)throw Error('EX_ALERTS_HTTP_'+response.status);
-  const raw=await response.text();
-  let j;try{j=JSON.parse(raw)}catch{throw Error('EX_ALERTS_BAD_JSON')}
-  const list=Array.isArray(j?.realTimeSMSList)?j.realTimeSMSList:Array.isArray(j?.list)?j.list:Array.isArray(j?.items)?j.items:Array.isArray(j?.data)?j.data:Array.isArray(j?.realTimeSms)?j.realTimeSms:(Number(j?.count)===0?[]:null);
-  if(!list)throw Error('EX_ALERTS_UNEXPECTED_FORMAT');
-  const norm=v=>String(v||'').replace(/고속도로|선|도로|[\s·-]/g,'').trim();
-  const routeAlias={'경부':'경부','서해안':'서해안','영동':'영동','중부':'중부','중부내륙':'중부내륙','호남':'호남','남해':'남해','중앙':'중앙'};
-  const target=routeAlias[norm(route)]||norm(route);
-  const rows=list.map(o=>{
-   const road=String(o.roadNM??o.roadName??'').trim();
-   const text=String(o.smsText??o.content??'').trim();
-   const point=String(o.accPointNM??o.section??'').trim();
-   const dirText=String(o.direction??o.directionName??'').trim();
-   return {road,routeNo:String(o.nosunNM??''),text,point,dirText,directionCode:String(o.StartEndTypeCode??''),kind:String(o.accType??''),state:String(o.accProcessNM??''),date:String(o.accDate??''),hour:String(o.accHour??''),lengthKm:String(o.lateLength??'')};
-  }).filter(o=>o.text&&o.road);
-  // Only select by the official road name; do not guess direction from unverified numeric codes.
-  const matched=target?rows.filter(o=>norm(o.road)===target):rows;
-  return reply({source:'Korea Expressway Corporation',scope:'highway-live-alerts',fetchedAt:new Date().toISOString(),query:{route:route||null},count:matched.length,items:matched.slice(0,200),notice:'문자속보는 발생/발표 시각 기준. 방향이 명시되지 않으면 양방향 확정 정보가 아닙니다.'},200,headersOrigin);
- }catch(err){return reply({error:'EX_ALERTS_UPSTREAM_ERROR',message:'한국도로공사 실시간 문자속보를 조회하지 못했습니다.',reason:String(err?.message||'unknown').slice(0,100)},502,headersOrigin)}
-}
+// Live SMS alerts are temporarily disabled; stored Roadplus traffic remains available.
+if(u.pathname==='/api/highway/alerts')return reply({error:'EX_ALERTS_DISABLED',message:'실시간 문자속보는 현재 제공하지 않습니다. 저장 교통정보를 이용해 주세요.'},410,headersOrigin);
 if(u.pathname==='/api/highway/traffic'){
  if(!env.EX_API_KEY)return reply({error:'EX_API_NOT_CONFIGURED',message:'한국도로공사 공개키를 Cloudflare Worker EX_API_KEY Secret에 등록한 뒤 배포해야 합니다.'},503,headersOrigin);
  const route=(u.searchParams.get('route')||'').trim();
