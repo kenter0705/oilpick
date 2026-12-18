@@ -184,10 +184,11 @@ if(u.pathname==='/api/highway/alerts'){
  try{
   // Korea Expressway OpenAPI guide v2, section 3.12.2: real-time incident SMS text.
   const endpoint=new URL('https://data.ex.co.kr/openapi/burstInfo/realTimeSms');
-  endpoint.searchParams.set('serviceKey',env.EX_API_KEY);
-  endpoint.searchParams.set('type','json');
-  endpoint.searchParams.set('numOfRows','1000');
-  endpoint.searchParams.set('pageNo','1');
+  endpoint.searchParams.set('key',env.EX_API_KEY);
+        endpoint.searchParams.set('type','json');
+        endpoint.searchParams.set('numOfRows','10');
+        endpoint.searchParams.set('pageNo','1');
+        endpoint.searchParams.set('pagingYn','Y');
   const response=await fetch(endpoint.toString(),{headers:{Accept:'application/json'},cf:{cacheTtl:90,cacheEverything:true}});
   if(!response.ok)throw Error('EX_ALERTS_HTTP_'+response.status);
   const raw=await response.text();
