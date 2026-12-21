@@ -18,7 +18,7 @@ function avgFor(key){
  ||state.averages.find(r=>{const name=String(r.fuelName||'');return key==='gasoline'?name.includes('보통휘발유')||name==='휘발유':key==='diesel'?name.includes('경유'):key==='premium'?name.includes('고급휘발유'):key==='kerosene'?name.includes('등유'):key==='lpg'?name.includes('LPG'):false})||null;
 }
 function averageValue(key){return avgFor(key)?.price??null}
-function dateLabel(){return state.averageSource==='api'?'오피넷 API · '+(state.averageDate||'조회 시점'):state.averageSource==='csv'?'업로드 CSV · '+(state.averageDate||'기준일 미확인')+' (과거 자료)':state.averageSource==='loading'?'조회 중':'조회 실패'}
+function dateLabel(){return state.averageSource==='booklove'?'북러브 공개 API · '+state.averageDate:state.averageSource==='api'?'오피넷 API · '+(state.averageDate||'조회 시점'):state.averageSource==='csv'?'업로드 CSV · '+(state.averageDate||'기준일 미확인')+' (과거 자료)':state.averageSource==='loading'?'조회 중':'조회 실패'}
 function button(label,data,cls=''){return '<button type="button" data-desktop="'+data+'" class="'+cls+'">'+label+'</button>'}
 function metric(label,value,meta){return '<div class="oil-dash-card"><div class="kicker">'+escape(label)+'</div><div class="metric">'+value+'</div><div class="meta">'+escape(meta)+'</div></div>'}
 function changeFor(key){const v=avgFor(key);return v?.difference==null?'전일 대비 정보 없음':'전일 대비 '+(Number(v.difference)>0?'+':'')+fmt(v.difference)+'원'}
@@ -208,7 +208,7 @@ function fuelChangeCompare(){
  const rows=FUELS.map(f=>{
   const data=avgFor(f[0]);
   const raw=data?.difference;
-  const valid=state.averageSource==='api'&&raw!==null&&raw!==undefined&&String(raw).trim()!==''&&Number.isFinite(Number(raw));
+  const valid=['api','booklove'].includes(state.averageSource)&&raw!==null&&raw!==undefined&&String(raw).trim()!==''&&Number.isFinite(Number(raw));
   return {name:f[1],diff:valid?Number(raw):null,valid};
  });
  const hasReal=rows.some(r=>r.valid);
@@ -228,7 +228,7 @@ function fuelQuantityCompare(){
  const prices=state.stations.map(st=>Number(st.price)).filter(n=>Number.isFinite(n)&&n>0);
  const min=prices.length?Math.min(...prices):null;
  const a=Number(averageValue(state.fuel));
- const avg=state.averageSource==='api'&&Number.isFinite(a)&&a>0?a:null;
+ const avg=['api','booklove'].includes(state.averageSource)&&Number.isFinite(a)&&a>0?a:null;
  const volumes=[20,40,60,80];
  if(min===null||avg===null){
   return '<div class="oil-dash-volume-rows">'+volumes.map(lit=>
@@ -277,6 +277,7 @@ root.querySelectorAll('[data-desktop]').forEach(btn=>btn.onclick=()=>{const act=
 async function request(path){const controller=new AbortController(),id=setTimeout(()=>controller.abort(),14000);try{const response=await fetch(ENDPOINT+path,{signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'오피넷 데이터 요청 실패');return data}finally{clearTimeout(id)}}
 async function load(userTriggered=false){const root=getRoot();if(!root)return;const token=++state.request;state.loading=true;state.error='';render();
 let snapshot;
+const publicPromise=window.OilpickFuelSnapshots?.get().catch(()=>null);
 try{
  const response=await fetch('./data/daily-prices.json',{cache:'no-store'});
  if(!response.ok)throw Error('저장된 가격 자료 접근 실패');
@@ -287,10 +288,13 @@ try{
 }catch(e){
  try{snapshot=JSON.parse(localStorage.getItem(PRICE_BACKUP_KEY)||'null')}catch{snapshot=null}
 }
+const shared=await publicPromise;
 if(token!==state.request)return;
-const averages=snapshot?.averages;
+const saved=snapshot?.averages;
+const useShared=shared&&(!saved?.items?.length||Date.parse(shared.collectedAt)>=Date.parse(saved.collectedAt));
+const averages=useShared?shared:saved;
 if(Array.isArray(averages?.items)&&averages.items.length){
- state.averages=averages.items;averageCollectedAt=averages.collectedAt||'';recordSnapshot(averages.items);state.averageSource='api';state.averageDate=new Date(averages.collectedAt).toLocaleString('ko-KR')+' · 서버 저장 가격';state.averageError='';
+ state.averages=averages.items;averageCollectedAt=averages.collectedAt||'';recordSnapshot(averages.items);state.averageSource=useShared?'booklove':'api';state.averageDate=new Date(averages.collectedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · 수집 기준';state.averageError=useShared?(shared.stale?'이전 정상 공개 자료 · 갱신 지연':''):'기존 저장 자료 사용 · 공개 API 미수신';
 }else{
  state.averageError='저장된 평균 가격 데이터 없음';
  if(state.chart?.daily?.length){
@@ -341,5 +345,6 @@ for(const id of ['eff','lit','base']){const input=document.getElementById(id);if
 let started=false;function mount(){if(!getRoot())return;render();if(!started){started=true;chartData();loadSharedHistory();loadRefinery();load()}}
 const observer=new MutationObserver(()=>{if(getRoot()&&!getRoot().dataset.mounted){getRoot().dataset.mounted='1';mount()}});
 observer.observe(document.getElementById('view'),{childList:true});mount();
+setInterval(()=>{if(getRoot()&&!document.hidden&&!state.loading)load()},30*60*1000);
 })();
 
