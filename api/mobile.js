@@ -40,6 +40,7 @@ function paint(){
 let busy=false;
 async function load(){
  if(busy)return;busy=true;
+ const publicPromise=window.OilpickFuelSnapshots?.get().catch(()=>null);
  const button=root()?.querySelector('#oilMobileRefresh');if(button)button.disabled=true;
  try{
   // Browsers read the single daily server snapshot, never call Opinet per visitor.
@@ -61,7 +62,11 @@ async function load(){
    cache.error='새 가격 수신 실패 · 이전 저장 자료 사용 · 각 가격 아래 기준일 확인';
   }catch{cache.error='가격 수신 및 저장 자료 조회 실패: '+String(e.message||e)}
  }
- finally{busy=false;paint()}
+ finally{
+  const shared=await publicPromise;
+  if(shared&&(!cache.averages?.length||Date.parse(shared.collectedAt)>=Date.parse(cache.averageAt))){cache.averages=shared.items;cache.averageAt=shared.collectedAt;cache.stamp=new Date(shared.collectedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});cache.error='북러브 공개 API · 실제 수집 시각'+(shared.stale?' · 이전 정상 자료(갱신 지연)':'');}
+  busy=false;paint()
+ }
 }
 let loaded=false;
 window.oilMobileAverageMount=()=>{paintNearbyAverages();if(!loaded){loaded=true;load()}};
@@ -70,4 +75,5 @@ window.oilMobileMount=()=>{
  paint();if(!loaded){loaded=true;load()}
 };
 if(root())window.oilMobileMount();else if(document.getElementById('oilMobileFuelAverages')&&!document.getElementById('oilMobileFuelAverages').hidden)window.oilMobileAverageMount();
+setInterval(()=>{const strip=document.getElementById('oilMobileFuelAverages');if(!document.hidden&&(root()||(strip&&!strip.hidden)))load()},30*60*1000);
 })();
