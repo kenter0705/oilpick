@@ -30,7 +30,7 @@ function normalize(raw){
  for(const x of items){if(regions[0].prices[x.fuelCode]!==x.price)fail('전국 중복 행 불일치')}
  return {collectedAt:new Date(time).toISOString(),snapshotDate:date,items,regions};
 }
-function createClient({fetcher=globalThis.fetch?.bind(globalThis),storage=globalThis.localStorage,now=()=>Date.now()}={}){
+function createClient({fetcher=globalThis.fetch?.bind(globalThis),storage=null,now=()=>Date.now()}={}){
  let last=null,attempt=-Infinity,pending=null;
  function restore(){
   try{const x=JSON.parse(storage?.getItem(KEY)||'null');if(x&&Number.isFinite(x.checkedAt)&&x.checkedAt<=now()){const data=normalize(x.raw);if(!last||Date.parse(data.collectedAt)>=Date.parse(last.data.collectedAt))last={raw:x.raw,data,checkedAt:x.checkedAt}}}catch{}
