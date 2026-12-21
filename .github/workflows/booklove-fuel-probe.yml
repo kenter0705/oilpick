@@ -1,0 +1,28 @@
+name: Booklove public fuel snapshot probe
+on:
+  push:
+    branches: [integration/booklove-fuel-snapshot]
+    paths: ['.github/workflows/booklove-fuel-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Inspect public snapshot contract (one request, no Opinet calls)
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          url = 'https://booklovestudio.lovable.app/api/public/fuel-snapshot'
+          req = urllib.request.Request(url, headers={'Accept':'application/json','User-Agent':'Oilpick-contract-check/1'})
+          with urllib.request.urlopen(req, timeout=20) as res:
+              print('HTTP', res.status, 'content-type', res.headers.get('Content-Type'), 'CORS', res.headers.get('Access-Control-Allow-Origin'), 'cache', res.headers.get('Cache-Control'))
+              body = res.read(2000001)
+              assert len(body) <= 2000000
+          obj = json.loads(body)
+          # Public price fields only; output one compact, bounded snapshot.
+          print('SNAPSHOT_JSON_BEGIN')
+          print(json.dumps(obj, ensure_ascii=False)[:24000])
+          print('SNAPSHOT_JSON_END')
+          PY
