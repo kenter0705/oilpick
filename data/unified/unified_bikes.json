@@ -1,30 +1,31 @@
 {
   "schema_version": 1,
-  "scope": "현재 운영에 회수된 자료행; 고유 모델 또는 현재 판매 확정 수가 아님",
+  "scope": "기존 상품 및 회수된 과거 상품·가격 자료행; 고유 완성차 수나 현재 판매 확정 수 아님",
   "source": "oilpick-bicycle.html 내 원본 보존 목록",
   "stats": {
-    "rows": 265,
+    "rows": 344,
     "lineups": 2,
     "brands": {
       "Cervélo": 46,
       "Orbea": 40,
       "Trek": 35,
       "Merida": 26,
+      "CUBE": 20,
       "Cannondale": 19,
       "Pinarello": 19,
       "Bianchi": 18,
+      "Scott": 17,
+      "Colnago": 15,
+      "FOCUS": 15,
+      "Samchuly": 13,
       "Specialized": 11,
+      "Brompton": 10,
       "Giant": 10,
+      "알톤스포츠": 10,
       "Canyon": 6,
-      "알톤스포츠": 5,
-      "Brompton": 4,
-      "Samchuly": 4,
-      "Colnago": 3,
-      "CUBE": 3,
       "로키마운틴": 3,
       "리세앤뮐러": 3,
       "BMC": 2,
-      "Scott": 2,
       "WILIER": 2,
       "타임": 2,
       "LOOK": 1,
@@ -32,28 +33,28 @@
     },
     "countries": {
       "미국": 65,
+      "이탈리아": 54,
       "캐나다": 49,
-      "이탈리아": 42,
+      "독일": 44,
       "스페인": 40,
       "대만": 36,
-      "독일": 12,
-      "한국": 9,
-      "스위스": 4,
-      "영국": 4,
+      "한국": 23,
+      "스위스": 19,
+      "영국": 10,
       "프랑스": 3,
       "벨기에": 1
     },
     "years": {
       "2022": 1,
       "2023": 2,
-      "2024": 4,
-      "2025": 29,
-      "2026": 149,
-      "2027": 18,
-      "UNKNOWN": 61,
-      "OLDER": 1
+      "2024": 6,
+      "2025": 32,
+      "2026": 166,
+      "2027": 21,
+      "UNKNOWN": 114,
+      "OLDER": 2
     },
-    "priced": 251
+    "priced": 330
   },
   "items": [
     {
@@ -1967,7 +1968,24 @@
         "price_status": "priced",
         "verification_status": "unverified",
         "image_url": null,
-        "product_url": null
+        "product_url": null,
+        "historical_observations": [
+          {
+            "id": "chat-recovered-042",
+            "brand": "Colnago",
+            "brandEn": "Colnago 콜나고",
+            "model": "Y1Rs Ultegra Di2",
+            "year": null,
+            "country": "이탈리아",
+            "currency": "KRW",
+            "price": 17710000,
+            "price_type": "reported",
+            "category": null,
+            "source": "2026-12-15 기존 상품 조사 기록",
+            "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+            "match_id": "c35"
+          }
+        ]
       }
     },
     {
@@ -2469,6 +2487,13 @@
           "msrp": null,
           "min": null,
           "max": null
+        },
+        {
+          "currency": "KRW",
+          "amount": 2511000,
+          "msrp": null,
+          "min": null,
+          "max": null
         }
       ],
       "source_url": "https://veloeng.com/goods/catalog?code=0001",
@@ -2485,7 +2510,29 @@
         "price_status": "priced",
         "verification_status": "unverified",
         "image_url": null,
-        "product_url": null
+        "product_url": null,
+        "historical_observations": [
+          {
+            "id": "chat-recovered-070",
+            "brand": "Brompton",
+            "brandEn": "Brompton 브롬톤",
+            "model": "C 라인 어반 미드 핸들바 4단",
+            "year": 2026,
+            "country": "영국",
+            "currency": "KRW",
+            "price": 2790000,
+            "price_type": "reported",
+            "category": "접이식",
+            "source": "2026-12-15 기존 상품 조사 기록",
+            "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+            "match_id": "c49",
+            "additional_price": {
+              "amount": 2511000,
+              "currency": "KRW",
+              "type": "discount"
+            }
+          }
+        ]
       }
     },
     {
@@ -2522,7 +2569,24 @@
         "price_status": "priced",
         "verification_status": "unverified",
         "image_url": null,
-        "product_url": null
+        "product_url": null,
+        "historical_observations": [
+          {
+            "id": "chat-recovered-074",
+            "brand": "Brompton",
+            "brandEn": "Brompton 브롬톤",
+            "model": "P 라인 익스플로어 미드바 12단",
+            "year": 2026,
+            "country": "영국",
+            "currency": "KRW",
+            "price": 5220000,
+            "price_type": "reported",
+            "category": "접이식",
+            "source": "2026-12-15 기존 상품 조사 기록",
+            "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+            "match_id": "c50"
+          }
+        ]
       }
     },
     {
@@ -2559,7 +2623,24 @@
         "price_status": "priced",
         "verification_status": "unverified",
         "image_url": null,
-        "product_url": null
+        "product_url": null,
+        "historical_observations": [
+          {
+            "id": "chat-recovered-078",
+            "brand": "Brompton",
+            "brandEn": "Brompton 브롬톤",
+            "model": "T 라인 익스플로어 미드 핸들바 12단",
+            "year": 2026,
+            "country": "영국",
+            "currency": "KRW",
+            "price": 9400000,
+            "price_type": "reported",
+            "category": "접이식",
+            "source": "2026-12-15 기존 상품 조사 기록",
+            "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+            "match_id": "c51"
+          }
+        ]
       }
     },
     {
@@ -2596,7 +2677,24 @@
         "price_status": "priced",
         "verification_status": "unverified",
         "image_url": null,
-        "product_url": null
+        "product_url": null,
+        "historical_observations": [
+          {
+            "id": "chat-recovered-079",
+            "brand": "알톤스포츠",
+            "brandEn": "알톤스포츠 알톤",
+            "model": "포르타노 SF 26 (완조립)",
+            "year": 2027,
+            "country": "한국",
+            "currency": "KRW",
+            "price": 204240,
+            "price_type": "reported",
+            "category": null,
+            "source": "2026-12-15 기존 상품 조사 기록",
+            "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+            "match_id": "c52"
+          }
+        ]
       }
     },
     {
@@ -2633,7 +2731,24 @@
         "price_status": "priced",
         "verification_status": "unverified",
         "image_url": null,
-        "product_url": null
+        "product_url": null,
+        "historical_observations": [
+          {
+            "id": "chat-recovered-085",
+            "brand": "알톤스포츠",
+            "brandEn": "알톤스포츠 알톤",
+            "model": "엠플러스20 36V 350W",
+            "year": 2026,
+            "country": "한국",
+            "currency": "KRW",
+            "price": 1080000,
+            "price_type": "reported",
+            "category": "전기자전거",
+            "source": "2026-12-15 기존 상품 조사 기록",
+            "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+            "match_id": "c53"
+          }
+        ]
       }
     },
     {
@@ -2662,7 +2777,24 @@
         "price_status": "unpriced",
         "verification_status": "unverified",
         "image_url": null,
-        "product_url": null
+        "product_url": null,
+        "historical_observations": [
+          {
+            "id": "chat-recovered-086",
+            "brand": "알톤스포츠",
+            "brandEn": "알톤스포츠 알톤",
+            "model": "쿼츠 24D MTB 산악자전거",
+            "year": 2027,
+            "country": "한국",
+            "currency": null,
+            "price": null,
+            "price_type": "reported",
+            "category": "MTB",
+            "source": "2026-12-15 기존 상품 조사 기록",
+            "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+            "match_id": "c54"
+          }
+        ]
       }
     },
     {
@@ -10431,6 +10563,3008 @@
         "manufacturer": "피나렐로",
         "model_name": "X1 / X3",
         "source_url": "https://www.tradeinn.com/bikeinn/"
+      }
+    },
+    {
+      "id": "chat-recovered-001",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "라이트닝 에어로 C:68X 프레임셋 - 레플리카",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "프레임셋",
+      "price": 3360000,
+      "price_display": "3,360,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3360000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-001",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "라이트닝 에어로 C:68X 프레임셋 - 레플리카",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 3360000,
+        "price_type": "reported",
+        "category": "프레임셋",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-002",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "라이트닝 에어 C:68X 프레임셋 - 레플리카",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "프레임셋",
+      "price": 6000000,
+      "price_display": "6,000,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 6000000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-002",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "라이트닝 에어 C:68X 프레임셋 - 레플리카",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 6000000,
+        "price_type": "reported",
+        "category": "프레임셋",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-003",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "피닉스 C:68X SLT",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 12900000,
+      "price_display": "12,900,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 12900000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-003",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "피닉스 C:68X SLT",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 12900000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-004",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "라이트닝 에어로 C:68X SLT",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 12000000,
+      "price_display": "12,000,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 12000000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-004",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "라이트닝 에어로 C:68X SLT",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 12000000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-005",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "라이트닝 에어 C:68X 레이스",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 7040000,
+      "price_display": "7,040,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 7040000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-005",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "라이트닝 에어 C:68X 레이스",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 7040000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-006",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "에어리움 C:68X 프레임셋",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "프레임셋",
+      "price": 7800000,
+      "price_display": "7,800,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 7800000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-006",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "에어리움 C:68X 프레임셋",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 7800000,
+        "price_type": "reported",
+        "category": "프레임셋",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-007",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "리액션 C:62 프로",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 3500000,
+      "price_display": "3,500,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3500000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-007",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "리액션 C:62 프로",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 3500000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-008",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "어그리 C:62 - 그레이블랙",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 3280000,
+      "price_display": "3,280,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3280000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-008",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "어그리 C:62 - 그레이블랙",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 3280000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-009",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "어테인 프로",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 1120000,
+      "price_display": "1,120,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 1120000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-009",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "어테인 프로",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 1120000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-010",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "라이트닝 에어 C:68X 프레임셋",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "프레임셋",
+      "price": 6150000,
+      "price_display": "6,150,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 6150000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-010",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "라이트닝 에어 C:68X 프레임셋",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 6150000,
+        "price_type": "reported",
+        "category": "프레임셋",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-011",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "뉴라이드 하이브리드 스마트 에디션",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "전기자전거",
+      "price": 3850000,
+      "price_display": "3,850,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3850000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-011",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "뉴라이드 하이브리드 스마트 에디션",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 3850000,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-012",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "아날로그",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 714000,
+      "price_display": "714,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 714000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-012",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "아날로그",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 714000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-013",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "어그리 C:62 SLX",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 4770000,
+      "price_display": "4,770,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 4770000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-013",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "어그리 C:62 SLX",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 4770000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-014",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "컴팩트 스포트 하이브리드 500",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "전기자전거",
+      "price": 2880000,
+      "price_display": "2,880,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 2880000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-014",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "컴팩트 스포트 하이브리드 500",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 2880000,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-015",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "뉴라이드 하이브리드 프로 500 올로드",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "전기자전거",
+      "price": 3850000,
+      "price_display": "3,850,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3850000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-015",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "뉴라이드 하이브리드 프로 500 올로드",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 3850000,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-016",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "리액션 C:62 원",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 2600000,
+      "price_display": "2,600,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 2600000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-016",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "리액션 C:62 원",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 2600000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-017",
+      "brand": "CUBE",
+      "original_brand": "CUBE",
+      "name": "뉴로드 C:62 SLT",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "로드",
+      "price": 6500000,
+      "price_display": "6,500,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 6500000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-017",
+        "brand": "CUBE",
+        "brandEn": "CUBE 큐브",
+        "model": "뉴로드 C:62 SLT",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 6500000,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-018",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "더 뉴 이자르코 맥스 9 프레임셋 블랙",
+      "country": "독일",
+      "model_year": 2024,
+      "year_bucket": "2024",
+      "category": "프레임셋",
+      "price": 5000000,
+      "price_display": "5,000,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 5000000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-018",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "더 뉴 이자르코 맥스 9 프레임셋 블랙",
+        "year": 2024,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 5000000,
+        "price_type": "reported",
+        "category": "프레임셋",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-019",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "카요 울테그라 로드",
+      "country": "독일",
+      "model_year": 2017,
+      "year_bucket": "OLDER",
+      "category": "로드",
+      "price": 2250000,
+      "price_display": "2,250,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 2250000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-019",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "카요 울테그라 로드",
+        "year": 2017,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 2250000,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-020",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "아틀라스 8.9 GOLDBROWN 카본 무선 전동 구동계 그래블",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "그래블",
+      "price": 4390000,
+      "price_display": "4,390,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 4390000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-020",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "아틀라스 8.9 GOLDBROWN 카본 무선 전동 구동계 그래블",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 4390000,
+        "price_type": "reported",
+        "category": "그래블",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-021",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "아틀라스 8.7 BLACKMATT",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 3200000,
+      "price_display": "3,200,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3200000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-021",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "아틀라스 8.7 BLACKMATT",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 3200000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-022",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "아틀라스 6.7 GRX ST-RX400 SLATEGREY",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 1750000,
+      "price_display": "1,750,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 1750000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-022",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "아틀라스 6.7 GRX ST-RX400 SLATEGREY",
+        "year": null,
+        "country": "독일",
+        "currency": "KRW",
+        "price": 1750000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-023",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 6.7 Cues 그래블 바이크",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "그래블",
+      "price": null,
+      "price_display": "EUR 1,529.49",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 1529.49,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-023",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 6.7 Cues 그래블 바이크",
+        "year": null,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 1529.49,
+        "price_type": "reported",
+        "category": "그래블",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-024",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 8.7 GRX 820 그래블 바이크",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "그래블",
+      "price": null,
+      "price_display": "EUR 2,294.49",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 2294.49,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-024",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 8.7 GRX 820 그래블 바이크",
+        "year": null,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 2294.49,
+        "price_type": "reported",
+        "category": "그래블",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-025",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 6.8 EQP Cues 그래블 바이크",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "그래블",
+      "price": null,
+      "price_display": "EUR 1,699.49",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 1699.49,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-025",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 6.8 EQP Cues 그래블 바이크",
+        "year": null,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 1699.49,
+        "price_type": "reported",
+        "category": "그래블",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-026",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 8.8 S1000 Eagle 12s 그래블 바이크",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "그래블",
+      "price": null,
+      "price_display": "EUR 2,974.49",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 2974.49,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-026",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 8.8 S1000 Eagle 12s 그래블 바이크",
+        "year": null,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 2974.49,
+        "price_type": "reported",
+        "category": "그래블",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-027",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 6.9 GRX 820",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "EUR 1,699.49",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 1699.49,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-027",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 6.9 GRX 820",
+        "year": null,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 1699.49,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-028",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 8.9 Rival XPLR AXS 13s",
+      "country": "독일",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "EUR 4,504.49",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 4504.49,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-028",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 8.9 Rival XPLR AXS 13s",
+        "year": null,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 4504.49,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-029",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 8.7",
+      "country": "독일",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "EUR 2,202.38",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 2202.38,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-029",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 8.7",
+        "year": 2026,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 2202.38,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-030",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 6.9",
+      "country": "독일",
+      "model_year": 2027,
+      "year_bucket": "2027",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "EUR 1,675.97",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 1675.97,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-030",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 6.9",
+        "year": 2027,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 1675.97,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-031",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Atlas 8.9",
+      "country": "독일",
+      "model_year": 2027,
+      "year_bucket": "2027",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "EUR 3,811.04",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 3811.04,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-031",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Atlas 8.9",
+        "year": 2027,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 3811.04,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-032",
+      "brand": "FOCUS",
+      "original_brand": "FOCUS",
+      "name": "Jam 7 800Wh",
+      "country": "독일",
+      "model_year": 2027,
+      "year_bucket": "2027",
+      "category": "전기자전거",
+      "price": null,
+      "price_display": "EUR 3,658.99",
+      "prices": [
+        {
+          "currency": "EUR",
+          "amount": 3658.99,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-032",
+        "brand": "FOCUS",
+        "brandEn": "FOCUS 포커스",
+        "model": "Jam 7 800Wh",
+        "year": 2027,
+        "country": "독일",
+        "currency": "EUR",
+        "price": 3658.99,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-033",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "C72 Road",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 20714000,
+      "price_display": "최저 표시가 20,714,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 20714000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-033",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "C72 Road",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 20714000,
+        "price_type": "from",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-034",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "Y1Rs",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 17942000,
+      "price_display": "최저 표시가 17,942,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 17942000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-034",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "Y1Rs",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 17942000,
+        "price_type": "from",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-035",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "V5Rs",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 14587000,
+      "price_display": "최저 표시가 14,587,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 14587000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-035",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "V5Rs",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 14587000,
+        "price_type": "from",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-036",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "Steelnovo",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 8023000,
+      "price_display": "최저 표시가 8,023,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 8023000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-036",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "Steelnovo",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 8023000,
+        "price_type": "from",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-037",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "V4Rs",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 11320000,
+      "price_display": "11,320,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 11320000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-037",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "V4Rs",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 11320000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-038",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "C68 Road Ti",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 19987000,
+      "price_display": "19,987,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 19987000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-038",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "C68 Road Ti",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 19987000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-039",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "C68 Allroad",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 13048000,
+      "price_display": "13,048,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 13048000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-039",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "C68 Allroad",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 13048000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-040",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "Y1Rs Dura-Ace Di2",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 22660000,
+      "price_display": "22,660,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 22660000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-040",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "Y1Rs Dura-Ace Di2",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 22660000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-041",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "Y1Rs Red AXS",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 21340000,
+      "price_display": "21,340,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 21340000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-041",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "Y1Rs Red AXS",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 21340000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-043",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "Y1Rs Force AXS",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 16830000,
+      "price_display": "16,830,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 16830000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-043",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "Y1Rs Force AXS",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 16830000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-044",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "V5Rs Disc Frame Set",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "프레임셋",
+      "price": 9800000,
+      "price_display": "9,800,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 9800000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-044",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "V5Rs Disc Frame Set",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 9800000,
+        "price_type": "reported",
+        "category": "프레임셋",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-045",
+      "brand": "Colnago",
+      "original_brand": "Colnago",
+      "name": "TT1 TT/Tri Disc Frame Set",
+      "country": "이탈리아",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "프레임셋",
+      "price": 12000000,
+      "price_display": "12,000,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 12000000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-045",
+        "brand": "Colnago",
+        "brandEn": "Colnago 콜나고",
+        "model": "TT1 TT/Tri Disc Frame Set",
+        "year": null,
+        "country": "이탈리아",
+        "currency": "KRW",
+        "price": 12000000,
+        "price_type": "reported",
+        "category": "프레임셋",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-046",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Spark 970",
+      "country": "스위스",
+      "model_year": 2024,
+      "year_bucket": "2024",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "AUD 3,799.99",
+      "prices": [
+        {
+          "currency": "AUD",
+          "amount": 3799.99,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-046",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Spark 970",
+        "year": 2024,
+        "country": "스위스",
+        "currency": "AUD",
+        "price": 3799.99,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-047",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Scale Gravel",
+      "country": "스위스",
+      "model_year": 2025,
+      "year_bucket": "2025",
+      "category": "그래블",
+      "price": null,
+      "price_display": "AUD 2,299.99",
+      "prices": [
+        {
+          "currency": "AUD",
+          "amount": 2299.99,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-047",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Scale Gravel",
+        "year": 2025,
+        "country": "스위스",
+        "currency": "AUD",
+        "price": 2299.99,
+        "price_type": "reported",
+        "category": "그래블",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-048",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Speedster Gravel",
+      "country": "스위스",
+      "model_year": 2025,
+      "year_bucket": "2025",
+      "category": "그래블",
+      "price": null,
+      "price_display": "AUD 2,399",
+      "prices": [
+        {
+          "currency": "AUD",
+          "amount": 2399,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-048",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Speedster Gravel",
+        "year": 2025,
+        "country": "스위스",
+        "currency": "AUD",
+        "price": 2399,
+        "price_type": "reported",
+        "category": "그래블",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-049",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Addict 40",
+      "country": "스위스",
+      "model_year": 2025,
+      "year_bucket": "2025",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "AUD 3,999",
+      "prices": [
+        {
+          "currency": "AUD",
+          "amount": 3999,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-049",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Addict 40",
+        "year": 2025,
+        "country": "스위스",
+        "currency": "AUD",
+        "price": 3999,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-050",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Addict 10 Road Bike",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "로드",
+      "price": null,
+      "price_display": "$ (통화 미확인) 3,350",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 3350,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-050",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Addict 10 Road Bike",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 3350,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-051",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Addict 20 Road Bike",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "로드",
+      "price": null,
+      "price_display": "$ (통화 미확인) 2,800",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 2800,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-051",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Addict 20 Road Bike",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 2800,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-052",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Addict 30 Road Bike",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "로드",
+      "price": null,
+      "price_display": "$ (통화 미확인) 2,100",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 2100,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-052",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Addict 30 Road Bike",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 2100,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-053",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Addict 40 Road Bike",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "로드",
+      "price": null,
+      "price_display": "$ (통화 미확인) 1,800",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 1800,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-053",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Addict 40 Road Bike",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 1800,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-054",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Addict 50 Road Bike",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "로드",
+      "price": null,
+      "price_display": "$ (통화 미확인) 1,450",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 1450,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-054",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Addict 50 Road Bike",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 1450,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-055",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Foil RC 10 Road Bike",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "로드",
+      "price": null,
+      "price_display": "$ (통화 미확인) 3,000",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 3000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-055",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Foil RC 10 Road Bike",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 3000,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-056",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Foil RC 20 Road Bike",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "로드",
+      "price": null,
+      "price_display": "$ (통화 미확인) 2,500",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 2500,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-056",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Foil RC 20 Road Bike",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 2500,
+        "price_type": "reported",
+        "category": "로드",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-057",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Scale RC World Cup",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "$ (통화 미확인) 8,499.99",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 8499.99,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-057",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Scale RC World Cup",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 8499.99,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-058",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Spark RC World Cup EVO",
+      "country": "스위스",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "분류 미확인",
+      "price": null,
+      "price_display": "$ (통화 미확인) 11,999.99",
+      "prices": [
+        {
+          "currency": "DOLLAR_UNCONFIRMED",
+          "amount": 11999.99,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-058",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Spark RC World Cup EVO",
+        "year": 2026,
+        "country": "스위스",
+        "currency": "DOLLAR_UNCONFIRMED",
+        "price": 11999.99,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-059",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "Addict 20 Carbon Black",
+      "country": "스위스",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 9500000,
+      "price_display": "9,500,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 9500000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-059",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "Addict 20 Carbon Black",
+        "year": null,
+        "country": "스위스",
+        "currency": "KRW",
+        "price": 9500000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-060",
+      "brand": "Scott",
+      "original_brand": "Scott",
+      "name": "ADDICT RC ULTIMATE Chrome Silver",
+      "country": "스위스",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 21000000,
+      "price_display": "21,000,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 21000000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-060",
+        "brand": "Scott",
+        "brandEn": "Scott 스캇",
+        "model": "ADDICT RC ULTIMATE Chrome Silver",
+        "year": null,
+        "country": "스위스",
+        "currency": "KRW",
+        "price": 21000000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-061",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "팬텀 폴라리스 미니",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "전기자전거",
+      "price": 1450000,
+      "price_display": "1,450,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 1450000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-061",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "팬텀 폴라리스 미니",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 1450000,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-062",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "팬텀 브로나",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "전기자전거",
+      "price": 1650000,
+      "price_display": "1,650,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 1650000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-062",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "팬텀 브로나",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 1650000,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-063",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "팬텀 시티",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "전기자전거",
+      "price": 1900000,
+      "price_display": "1,900,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 1900000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-063",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "팬텀 시티",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 1900000,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-064",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "팬텀 컴팩트",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "전기자전거",
+      "price": 950000,
+      "price_display": "950,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 950000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-064",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "팬텀 컴팩트",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 950000,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-065",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "샘트라이크 200",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 150000,
+      "price_display": "150,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 150000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-065",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "샘트라이크 200",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 150000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-066",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "샘트라이크 콤팩트",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 215000,
+      "price_display": "215,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 215000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-066",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "샘트라이크 콤팩트",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 215000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-067",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "케디 플러스",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 275000,
+      "price_display": "275,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 275000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-067",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "케디 플러스",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 275000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-068",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "26 스트라이크",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 340000,
+      "price_display": "340,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 340000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-068",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "26 스트라이크",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 340000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-069",
+      "brand": "Samchuly",
+      "original_brand": "Samchuly",
+      "name": "22 KBO",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 380000,
+      "price_display": "380,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 380000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-069",
+        "brand": "Samchuly",
+        "brandEn": "Samchuly 삼천리",
+        "model": "22 KBO",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 380000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-071",
+      "brand": "Brompton",
+      "original_brand": "Brompton",
+      "name": "C 라인 익스플로어 12단 (MK6)",
+      "country": "영국",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "접이식",
+      "price": 3280000,
+      "price_display": "3,280,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3280000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-071",
+        "brand": "Brompton",
+        "brandEn": "Brompton 브롬톤",
+        "model": "C 라인 익스플로어 12단 (MK6)",
+        "year": 2026,
+        "country": "영국",
+        "currency": "KRW",
+        "price": 3280000,
+        "price_type": "reported",
+        "category": "접이식",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-072",
+      "brand": "Brompton",
+      "original_brand": "Brompton",
+      "name": "C 라인 익스플로어 랙 미드 핸들바 12단 클라우드 메탈릭",
+      "country": "영국",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "접이식",
+      "price": 3495000,
+      "price_display": "3,495,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3495000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-072",
+        "brand": "Brompton",
+        "brandEn": "Brompton 브롬톤",
+        "model": "C 라인 익스플로어 랙 미드 핸들바 12단 클라우드 메탈릭",
+        "year": 2026,
+        "country": "영국",
+        "currency": "KRW",
+        "price": 3495000,
+        "price_type": "reported",
+        "category": "접이식",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-073",
+      "brand": "Brompton",
+      "original_brand": "Brompton",
+      "name": "클래식 에디션 C 라인 미드 핸들바 4단",
+      "country": "영국",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "접이식",
+      "price": 3410000,
+      "price_display": "3,410,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 3410000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-073",
+        "brand": "Brompton",
+        "brandEn": "Brompton 브롬톤",
+        "model": "클래식 에디션 C 라인 미드 핸들바 4단",
+        "year": 2026,
+        "country": "영국",
+        "currency": "KRW",
+        "price": 3410000,
+        "price_type": "reported",
+        "category": "접이식",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-075",
+      "brand": "Brompton",
+      "original_brand": "Brompton",
+      "name": "G 라인 롤러 프레임 8단",
+      "country": "영국",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "접이식",
+      "price": 5220000,
+      "price_display": "5,220,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 5220000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-075",
+        "brand": "Brompton",
+        "brandEn": "Brompton 브롬톤",
+        "model": "G 라인 롤러 프레임 8단",
+        "year": 2026,
+        "country": "영국",
+        "currency": "KRW",
+        "price": 5220000,
+        "price_type": "reported",
+        "category": "접이식",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-076",
+      "brand": "Brompton",
+      "original_brand": "Brompton",
+      "name": "G 라인 8단 브롬톤 X CAYL 에디션",
+      "country": "영국",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "접이식",
+      "price": 5650000,
+      "price_display": "5,650,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 5650000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-076",
+        "brand": "Brompton",
+        "brandEn": "Brompton 브롬톤",
+        "model": "G 라인 8단 브롬톤 X CAYL 에디션",
+        "year": 2026,
+        "country": "영국",
+        "currency": "KRW",
+        "price": 5650000,
+        "price_type": "reported",
+        "category": "접이식",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-077",
+      "brand": "Brompton",
+      "original_brand": "Brompton",
+      "name": "T 라인 어반 4단",
+      "country": "영국",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "접이식",
+      "price": 9050000,
+      "price_display": "9,050,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 9050000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-077",
+        "brand": "Brompton",
+        "brandEn": "Brompton 브롬톤",
+        "model": "T 라인 어반 4단",
+        "year": 2026,
+        "country": "영국",
+        "currency": "KRW",
+        "price": 9050000,
+        "price_type": "reported",
+        "category": "접이식",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-080",
+      "brand": "알톤스포츠",
+      "original_brand": "알톤스포츠",
+      "name": "모빅 26 (21단)",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 210000,
+      "price_display": "210,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 210000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-080",
+        "brand": "알톤스포츠",
+        "brandEn": "알톤스포츠 알톤",
+        "model": "모빅 26 (21단)",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 210000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-081",
+      "brand": "알톤스포츠",
+      "original_brand": "알톤스포츠",
+      "name": "클래식 2607 (7단)",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 330000,
+      "price_display": "330,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 330000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-081",
+        "brand": "알톤스포츠",
+        "brandEn": "알톤스포츠 알톤",
+        "model": "클래식 2607 (7단)",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 330000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-082",
+      "brand": "알톤스포츠",
+      "original_brand": "알톤스포츠",
+      "name": "엑시언 207 (시마노 7단)",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 360000,
+      "price_display": "360,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 360000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-082",
+        "brand": "알톤스포츠",
+        "brandEn": "알톤스포츠 알톤",
+        "model": "엑시언 207 (시마노 7단)",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 360000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-083",
+      "brand": "알톤스포츠",
+      "original_brand": "알톤스포츠",
+      "name": "로체스터 24 (시마노 21단)",
+      "country": "한국",
+      "model_year": null,
+      "year_bucket": "UNKNOWN",
+      "category": "분류 미확인",
+      "price": 380000,
+      "price_display": "380,000원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 380000,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-083",
+        "brand": "알톤스포츠",
+        "brandEn": "알톤스포츠 알톤",
+        "model": "로체스터 24 (시마노 21단)",
+        "year": null,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 380000,
+        "price_type": "reported",
+        "category": null,
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
+      }
+    },
+    {
+      "id": "chat-recovered-084",
+      "brand": "알톤스포츠",
+      "original_brand": "알톤스포츠",
+      "name": "엠플러스16 36V 350W",
+      "country": "한국",
+      "model_year": 2026,
+      "year_bucket": "2026",
+      "category": "전기자전거",
+      "price": 1076550,
+      "price_display": "1,076,550원",
+      "prices": [
+        {
+          "currency": "KRW",
+          "amount": 1076550,
+          "msrp": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "source_url": null,
+      "status": "candidate",
+      "raw": {
+        "id": "chat-recovered-084",
+        "brand": "알톤스포츠",
+        "brandEn": "알톤스포츠 알톤",
+        "model": "엠플러스16 36V 350W",
+        "year": 2026,
+        "country": "한국",
+        "currency": "KRW",
+        "price": 1076550,
+        "price_type": "reported",
+        "category": "전기자전거",
+        "source": "2026-12-15 기존 상품 조사 기록",
+        "status": "과거 조사 자료 · 현재 판매 및 가격 재검증 필요",
+        "match_id": null
       }
     }
   ]
