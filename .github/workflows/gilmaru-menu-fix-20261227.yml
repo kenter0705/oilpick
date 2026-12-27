@@ -44,14 +44,33 @@ jobs:
           # Show whole source landscape strip (not 360% zoom); separate text from illustration.
           css='''<style id="gilmaru-bicycle-no-crop">
           #hero[data-page="0"],#hero[data-page="1"]{position:relative;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2.65fr);grid-template-rows:1fr auto 1fr;column-gap:14px;min-height:0!important;padding:14px 16px!important;overflow:hidden;align-items:center;background:#204838!important;isolation:isolate}
-          #hero[data-page="0"]::before,#hero[data-page="1"]::before{position:relative!important;grid-column:2;grid-row:1/4;inset:auto!important;width:100%;aspect-ratio:1150/264;height:auto!important;background-size:145.304347826% auto!important;background-position:100% 21.42%!important;background-repeat:no-repeat!important;border-radius:6px;z-index:0!important}
+          #hero[data-page="0"]::before,#hero[data-page="1"]::before{display:none!important}
+          #hero .bike-art{display:block;grid-column:2;grid-row:1/4;position:relative;aspect-ratio:1150/264;width:100%;overflow:hidden;border-radius:6px;align-self:center;z-index:1}
+          #hero .bike-art img{position:absolute;display:block;width:145.304347826%!important;max-width:none!important;height:auto!important;right:0;top:-54.9242424%;object-fit:fill!important}
           #hero[data-page="0"]::after,#hero[data-page="1"]::after{display:none!important}
           #hero h1,#hero p,#hero small{grid-column:1;max-width:100%!important;position:relative;z-index:1;margin:4px 0}
           #hero[data-page="0"] h1,#hero[data-page="1"] h1{font-size:clamp(22px,2.3vw,34px)!important;grid-row:1;align-self:end}#hero p{grid-row:2}#hero small{grid-row:3;align-self:start}
           #tripAlbum img,.g-cards article img,.linked-photo img{object-fit:contain!important;object-position:center!important;max-width:100%;}
-          @media(max-width:650px){#hero[data-page="0"],#hero[data-page="1"]{display:grid!important;grid-template-columns:1fr;grid-template-rows:auto auto auto auto;gap:5px;padding:10px!important}#hero[data-page="0"]::before,#hero[data-page="1"]::before{grid-column:1;grid-row:4;width:100%;aspect-ratio:1150/264;inset:auto!important}#hero h1{font-size:22px!important}#hero p,#hero small{font-size:12px!important}#primaryNav button,#primaryNav a{white-space:normal;line-height:1.3}}
+          @media(max-width:650px){#hero[data-page="0"],#hero[data-page="1"]{display:grid!important;grid-template-columns:1fr;grid-template-rows:auto auto auto auto;gap:5px;padding:10px!important}#hero .bike-art{grid-column:1;grid-row:4;width:100%;aspect-ratio:1150/264}#hero h1{font-size:22px!important}#hero p,#hero small{font-size:12px!important}#primaryNav button,#primaryNav a{white-space:normal;line-height:1.3}}
           </style>'''
+          art=re.search(r'--approvedArt\s*:\s*url\((data:image/png;base64,[A-Za-z0-9+/=]+)\)',s)
+          assert art,'approved artwork missing'
+          hero_end='남해 창선 해안 · 승인 시안 이미지 일부</small></section>'
+          assert s.count(hero_end)==1
+          # Preserve the original art and its attribution. The image viewport shows only the approved landscape region, not the mockup controls.
+          s=s.replace(hero_end,'남해 창선 해안 · 승인 시안 이미지 일부</small><div class="bike-art"><img alt="남해 창선대교 자전거길 승인 시안 풍경" src="'+art.group(1)+'"></div></section>')
+          s=s.replace(art.group(0),'--approvedArt:none',1)
           assert s.count('</script></html>')==1;s=s.replace('</script></html>','</script>'+css+'</html>')
+          # Original full image links take priority over the cropped cached thumbnails. Fall back only with explicit label.
+          old="return REAL_PRODUCT_PHOTOS[key]?.src||''"
+          assert s.count(old)==1;s=s.replace(old,"return REAL_PRODUCT_PHOTOS[key]?.url||REAL_PRODUCT_PHOTOS[key]?.src||''")
+          old="u===item.src?'':'hidden'";assert s.count(old)==1;s=s.replace(old,"(u===item.src||u===item.url)?'':'hidden'")
+          old='onerror="this.hidden=true;this.nextElementSibling.hidden=false"';assert s.count(old)>=1
+          s=s.replace(old,'onerror="gilmaruPhotoFallback(this)"',1)
+          anchor='function linkedPhoto(key,name,source=\'\'){'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,"""function gilmaruPhotoFallback(img){const box=img.closest('.linked-photo'),item=REAL_PRODUCT_PHOTOS[box?.dataset.pictureKey];if(item?.src&&!img.dataset.usedPreview&&img.getAttribute('src')===item.url){img.dataset.usedPreview='1';img.src=item.src;let note=document.createElement('small');note.className='photo-note';note.textContent='원본 연결 실패 · 보관 참고 사진 (잘림 가능)';img.after(note);return}img.hidden=true;const missing=box?.querySelector('.real-missing');if(missing)missing.hidden=false}
+          """+anchor)
           s=s.replace('남해 창선대교 승인 디자인 · 실제 경로와 조사자료를 확인하여 표시','남해 창선대교 승인 시안 · 실제 코스 정보는 아래에서 확인')
           bike.write_text(s)
           print('index',sha(idx));print('bike',sha(bike))
@@ -75,10 +94,10 @@ jobs:
            for w,h in [(1440,900),(390,844)]:
             p=b.new_page(viewport={'width':w,'height':h});p.route('**/*',lambda r:(r.continue_() if r.request.url.startswith(url) or r.request.url.startswith('data:') else r.abort()));errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
             p.goto(url+'index.html',wait_until='domcontentloaded');p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').wait_for();assert p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').count()==1;assert p.locator('#menu a[href*="section=products"]').count()==0
-            p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').click();p.wait_for_url('**/oilpick-bicycle.html');p.locator('#dashboard').wait_for();p.screenshot(path=str(Path(__file__).parent/f'bike-{w}.png'))
-            print('VIEW',w,'hero',p.locator('#hero').evaluate('(e)=>({width:e.clientWidth,height:e.clientHeight,bg:getComputedStyle(e,"::before").backgroundSize,overflow:document.documentElement.scrollWidth>innerWidth})'),flush=True)
+            p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').click();p.wait_for_url('**/oilpick-bicycle.html');p.locator('#dashboard').wait_for();p.wait_for_function("document.querySelector('#hero .bike-art img')?.naturalWidth===1671");assert p.locator('#hero .bike-art img').is_visible();p.screenshot(path=str(Path(__file__).parent/f'bike-{w}.png'))
+            assert p.locator('#hero .bike-art').evaluate('(e)=>e.clientHeight>0 && e.clientWidth>0'); print('VIEW',w,'hero',p.locator('#hero').evaluate('(e)=>({width:e.clientWidth,height:e.clientHeight,bg:getComputedStyle(e,"::before").backgroundSize,overflow:document.documentElement.scrollWidth>innerWidth})'),flush=True)
             assert p.locator('#nav button').count()>=22
-            p.locator('#primaryNav button[data-target="4"]').click();p.locator('#marketCount').wait_for();print('products',p.locator('#marketCount').inner_text(),flush=True);assert '185행' in p.locator('#marketCount').inner_text();p.locator('#marketQ').fill('Trek');assert '검색됨' in p.locator('#marketCount').inner_text();p.screenshot(path=str(Path(__file__).parent/f'products-{w}.png'));p.get_by_role('link',name='오일픽 홈',exact=True).click();p.wait_for_url('**/index.html?screen=home');print('PASS',w,'roundtrip errors',errors[:8],flush=True);p.close()
+            p.locator('#primaryNav button[data-target="4"]').click();p.locator('#marketCount').wait_for();print('products',p.locator('#marketCount').inner_text(),flush=True);assert '185행' in p.locator('#marketCount').inner_text();p.locator('#marketQ').fill('Trek');assert '검색됨' in p.locator('#marketCount').inner_text();p.locator('#marketList').scroll_into_view_if_needed();p.locator('#marketList img').first.wait_for();p.screenshot(path=str(Path(__file__).parent/f'products-{w}.png'));p.get_by_role('link',name='오일픽 홈',exact=True).click();p.wait_for_url('**/index.html?screen=home');print('PASS',w,'roundtrip errors',errors[:8],flush=True);p.close()
            b.close()
           PY
           git checkout --detach 8c7cf9418a52fc2f790360580dd25cf4f0d64bfc
@@ -96,7 +115,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add index.html oilpick-bicycle.html
           git commit -m 'Keep Oilpick as base; single bicycle menu and proportional artwork'
-          git push origin HEAD:refs/heads/integration/bicycle-menu-fix-20261227
+          git push origin HEAD:refs/heads/integration/bicycle-menu-v2-20261227
       - uses: actions/upload-artifact@v4
         if: always()
         with:
