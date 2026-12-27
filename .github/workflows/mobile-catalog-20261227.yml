@@ -1,0 +1,146 @@
+name: Integrate mobile bicycle catalog handoff
+on:
+  push:
+    branches: [work/mobile-catalog-20261227]
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify base and prepare isolated patch
+        run: |
+          cat > /tmp/mobile-catalog-patch.py <<'END_PATCH'
+          from pathlib import Path
+          import hashlib
+          p=Path('oilpick-bicycle.html')
+          s=p.read_text()
+          def rep(a,b):
+           global s
+           assert s.count(a)==1,(a[:120],s.count(a))
+           s=s.replace(a,b)
+          # Mobile handoff code is adapted to the existing panel, preserving product cards and comparison.
+          helper=r"""
+          const catalogYears=['2027','2026','2025','2024','2023','2022','OLDER','UNKNOWN'];
+          const catalogYearLabel=y=>y==='UNKNOWN'?'연식 미확인':y==='OLDER'?'2021년형 이전':y+'년형';
+          function catalogSpecs(r){const a=r.raw?.specs??r.raw?.specifications??{};if(typeof a==='object'&&a)return a;try{let x=JSON.parse(a);return x&&typeof x==='object'?x:{}}catch{return {}}}
+          function catalogYear(r){
+           const a=catalogSpecs(r),year=v=>{const m=String(v??'').trim().match(/^(19\d{2}|20\d{2})(?:년형|년)?$/);return m?m[1]:''};
+           const vals=[r.year,r.raw?.model_year,r.raw?.modelYear,a.model_year,a.modelYear,r.raw?.year].map(year).filter(Boolean);
+           const explicit=[...new Set(vals)];if(explicit.length>1)return 'UNKNOWN';
+           const bucket=[r.raw?.year_bucket,a.year_bucket].map(year).find(Boolean);
+           const name=String(r.name??'');const suffix=name.match(/(?:\((19\d{2}|20\d{2})\)|(?:^|\s)(19\d{2}|20\d{2})년형|(?:^|\s)(19\d{2}|20\d{2})\s*$)/);
+           const y=explicit[0]||bucket||(suffix&&(suffix[1]||suffix[2]||suffix[3]))||'';
+           return y&&Number(y)<2022?'OLDER':catalogYears.includes(y)?y:'UNKNOWN';
+          }
+          function catalogBrand(r){const v=String(r.brand??'').trim();const n=v.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');const known={'삼천리':'Samchuly','삼천리자전거':'Samchuly','samchuly':'Samchuly','trek':'Trek','트렉':'Trek','cervelo':'Cervélo','서벨로':'Cervélo','써벨로':'Cervélo','캐니언':'Canyon','canyon':'Canyon','giant':'Giant','자이언트':'Giant','오베아':'Orbea','orbea':'Orbea','메리다':'Merida','merida':'Merida','브롬톤':'Brompton','brompton':'Brompton','알톤':'Alton','alton':'Alton'};return known[n]||GPRIORITY.find(([c,en,ko])=>[en,ko].some(x=>x.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')===n))?.[1]||v||'브랜드 미확인'}
+          function catalogPrices(r){
+           const a=r.raw||{},spec=catalogSpecs(r),items=[];
+           const add=(cur,val,msrp,min,max)=>{const c=String(cur??'').toUpperCase(),v=Number(val),valid=n=>n!==null&&n!==''&&Number.isFinite(Number(n))&&Number(n)>0;if(!['KRW','USD','EUR','GBP','JPY','CAD','AUD','CHF','TWD','CNY','DOLLAR_UNCONFIRMED','$'].includes(c)||!valid(val))return;items.push({currency:c==='$'?'DOLLAR_UNCONFIRMED':c,amount:v,msrp:valid(msrp)?Number(msrp):null,min:valid(min)?Number(min):null,max:valid(max)?Number(max):null})};
+           if(Array.isArray(a.prices))a.prices.forEach(p=>add(p.currency,p.amount??p.price,p.msrp,p.price_min,p.price_max));
+           if(a.currency)add(a.currency,a.price??a.amount,a.msrp,a.price_min,a.price_max);
+           if(r.krw!=null)add('KRW',r.krw,null,spec.price_min,spec.price_max);
+           return [...new Map(items.map(p=>[JSON.stringify(p),p])).values()];
+          }
+          function catalogCategory(r){const a=r.raw||{},s=catalogSpecs(r);const x=String(a.category??a.kind??s.category??'').trim();return x||'분류 미확인'}
+          function catalogStats(rows){const models=rows.filter(r=>r.type!=='lineup'),counts=(key)=>Object.fromEntries([...models.reduce((m,r)=>m.set(key(r),(m.get(key(r))||0)+1),new Map())].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]))));return {rows:models.length,lineups:rows.length-models.length,brands:counts(catalogBrand),countries:counts(r=>r.country||'미확인'),years:counts(catalogYear),priced:models.filter(r=>catalogPrices(r).length).length}}
+          function catalogExport(rows){return {schema_version:1,scope:'현재 운영에 회수된 자료행; 고유 모델 또는 현재 판매 확정 수가 아님',source:'oilpick-bicycle.html 내 원본 보존 목록',stats:catalogStats(rows),items:rows.map(r=>({id:r.k,brand:catalogBrand(r),original_brand:r.brand,name:r.name,country:r.country,model_year:r.year??null,year_bucket:catalogYear(r),category:catalogCategory(r),price:r.krw??null,price_display:r.price??null,prices:catalogPrices(r),source_url:r.url??null,status:r.type,raw:r.raw}))}}
+          """
+          rep('function recoveredCatalog(){',helper+'\nwindow.catalogExportSnapshot=()=>catalogExport(buildCatalogRows());\nfunction recoveredCatalog(){')
+          # Query fields added without changing any underlying record or photo handling.
+          rep('placeholder="브랜드·모델·연식 검색"','placeholder="브랜드·모델·연식·제원 검색"')
+          rep('<p id="marketCount"></p><div id="marketList"', '''<div class="g-filters handoff-filters"><select id="marketYear" aria-label="연식"><option value="">전체 연식</option></select><button id="marketQuick2026" aria-pressed="false">2026년형만 보기</button><select id="marketBrand" aria-label="브랜드"><option value="">전체 브랜드</option></select><select id="marketCategory" aria-label="자전거 종류"><option value="">전체 종류</option></select><select id="marketCurrency" aria-label="가격 통화"><option value="">모든 가격</option><option value="MISSING">가격 미확인</option></select><input type="number" min="0" id="marketMin" placeholder="최저 가격" aria-label="최저 가격" disabled><input type="number" min="0" id="marketMax" placeholder="최고 가격" aria-label="최고 가격" disabled><button id="marketReset">초기화</button></div><div id="marketYearStats" class="handoff-stats"></div><details id="marketGraph"><summary>현재 등록 자료 통계 · 연식 / 브랜드 / 국가 / 가격</summary><div id="marketGraphs" class="handoff-graphs"></div></details><p id="marketCount" role="status"></p><div id="marketList"''')
+          rep('const brandGroups=GPRIORITY.map',r'''const addOpts=(id,values,label=x=>x)=>{const e=$id(id);for(const v of values){const o=document.createElement('option');o.value=v;o.textContent=label(v);e.append(o)}};
+          addOpts('marketYear',catalogYears,catalogYearLabel);addOpts('marketBrand',[...new Set(rows.map(catalogBrand))].sort((a,b)=>a.localeCompare(b,'ko')));addOpts('marketCategory',[...new Set(rows.map(catalogCategory))].sort());addOpts('marketCurrency',[...new Set(rows.flatMap(r=>catalogPrices(r).map(p=>p.currency)))].sort(),c=>c==='DOLLAR_UNCONFIRMED'?'$ 통화 미확인':c);
+          const fullStats=catalogStats(rows);
+          const graphRows=(o,denom=fullStats.rows)=>Object.entries(o).map(([k,n])=>'<div class="handoff-bar"><span>'+E(k)+'</span><i style="width:'+100*n/Math.max(1,denom)+'%"></i><b>'+n+'</b></div>').join('');
+          function renderHandoffStats(f){const filtered=catalogStats(f);$id('marketYearStats').innerHTML='<strong>전체 모델·연식 자료 '+fullStats.rows+'행 · '+Object.keys(fullStats.brands).length+'개 브랜드 표기 · 가격 확인 자료 '+fullStats.priced+'행</strong><div>'+catalogYears.map(y=>'<button type="button" data-year="'+y+'" aria-pressed="'+($id('marketYear').value===y)+'">'+E(catalogYearLabel(y))+' '+(filtered.years[y]||0)+' / '+(fullStats.years[y]||0)+'</button>').join('')+'</div><small>검색 조건 결과 / 전체 자료행 · 별칭, 프레임 및 판매처 중복은 최종 검증 전입니다.</small>';$id('marketYearStats').querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{$id('marketYear').value=$id('marketYear').value===b.dataset.year?'':b.dataset.year;marketPage=0;render()});$id('marketGraphs').innerHTML='<section><h4>연식별 (검색 결과)</h4>'+graphRows(Object.fromEntries(catalogYears.map(y=>[catalogYearLabel(y),filtered.years[y]||0])),filtered.rows)+'</section><section><h4>브랜드별 (검색 결과)</h4>'+graphRows(filtered.brands,filtered.rows)+'</section><section><h4>국가별 (검색 결과)</h4>'+graphRows(filtered.countries,filtered.rows)+'</section><section><h4>가격 자료 (검색 결과)</h4>'+graphRows({'가격 확인':filtered.priced,'가격 미확인':filtered.rows-filtered.priced},filtered.rows)+'</section>'}
+          const brandGroups=GPRIORITY.map''')
+          rep('$id("marketQ").value=b.dataset.bq;$id("marketCountry").value="";$id("recKind").value="";marketPage=0;render()', '$id("marketReset").click();$id("marketQ").value=b.dataset.bq;marketPage=0;render()')
+          old="""let f=searchCatalog(rows,$id('marketQ').value,$id('recKind').value,$id('marketCountry').value,$id('marketSort').value);"""
+          new="""let f=searchCatalog(rows,$id('marketQ').value,$id('recKind').value,$id('marketCountry').value,$id('marketSort').value);const y=$id('marketYear').value,b=$id('marketBrand').value,c=$id('marketCategory').value,cur=$id('marketCurrency').value,min=$id('marketMin').value,max=$id('marketMax').value;f=f.filter(r=>(!y||(r.type!=='lineup'&&catalogYear(r)===y))&&(!b||catalogBrand(r)===b)&&(!c||catalogCategory(r)===c)&&(!cur||(cur==='MISSING'?catalogPrices(r).length===0:catalogPrices(r).some(p=>p.currency===cur&&(!min||p.amount>=Number(min))&&(!max||p.amount<=Number(max))))));$id('marketQuick2026').setAttribute('aria-pressed',String(y==='2026'));$id('marketMin').disabled=$id('marketMax').disabled=!cur||cur==='MISSING';renderHandoffStats(f);"""
+          rep(old,new)
+          rep("E(r.year||'미확인')+'</p>'+linkedPhoto", "E(catalogYear(r)==='OLDER'?(r.year||'2021년 이전'):catalogYearLabel(catalogYear(r)))+'</p>'+linkedPhoto")
+          rep("$id('marketQ').oninput=$id('marketCountry').onchange=$id('recKind').onchange=$id('marketSort').onchange=()=>{marketPage=0;render()};render();compare()}", """$id('marketQ').oninput=$id('marketCountry').onchange=$id('recKind').onchange=$id('marketSort').onchange=$id('marketYear').onchange=$id('marketBrand').onchange=$id('marketCategory').onchange=$id('marketCurrency').onchange=$id('marketMin').oninput=$id('marketMax').oninput=()=>{marketPage=0;render()};$id('marketQuick2026').onclick=()=>{$id('marketYear').value=$id('marketYear').value==='2026'?'':'2026';marketPage=0;render()};$id('marketReset').onclick=()=>{for(const id of ['marketQ','marketCountry','recKind','marketSort','marketYear','marketBrand','marketCategory','marketCurrency','marketMin','marketMax'])$id(id).value='';marketPage=0;render()};render();compare()}""")
+          # Existing keyword search includes recovered specifications, not only model names.
+          rep("r.raw.category,r.raw.kind].join(' ')", "r.raw.category,r.raw.kind,r.raw.frame_spec,r.raw.drivetrain_spec,r.raw.series,JSON.stringify(catalogSpecs(r))].join(' ')")
+          css='''<style>.handoff-filters{margin-top:8px}.handoff-filters input[type=number]{max-width:140px;min-width:100px}.handoff-stats{background:#f2f6ef;border:1px solid #d6e0d5;padding:12px;border-radius:8px;margin:9px 0}.handoff-stats>div{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}.handoff-stats button,.handoff-filters button{font-size:13px;padding:7px 10px}.handoff-stats button[aria-pressed=true],#marketQuick2026[aria-pressed=true]{background:#286445;color:white}.handoff-graphs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;padding:10px 0}.handoff-graphs section{min-width:0;background:#f5f8f4;padding:10px;border-radius:8px}.handoff-bar{display:grid;grid-template-columns:minmax(80px,1fr) minmax(60px,1fr) 28px;gap:6px;align-items:center;font-size:12px;margin:5px 0}.handoff-bar i{background:#48754f;height:9px;min-width:0;border-radius:3px}.handoff-bar span{overflow-wrap:anywhere}.handoff-bar b{text-align:right}.handoff-graphs h4{margin:0 0 8px}.handoff-filters select{max-width:100%}</style>'''
+          rep('<style>body{margin:0;',css+'<style>body{margin:0;')
+          p.write_text(s)
+          print('patched',hashlib.sha256(p.read_bytes()).hexdigest())
+          END_PATCH
+          cat > /tmp/mobile-catalog-test.py <<'END_TEST'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from threading import Thread
+          from functools import partial
+          import json,re,subprocess,os
+          root=Path.cwd()
+          for p in (root/'index.html',root/'oilpick-bicycle.html'):
+           for i,s in enumerate(re.findall(r'<script\b[^>]*>(.*?)</script>',p.read_text(),re.S|re.I)):
+            if not s.strip():continue
+            f=Path('/tmp')/(p.stem+str(i)+'.js');f.write_text(s);r=subprocess.run(['node','--check',str(f)],capture_output=True,text=True);assert r.returncode==0,(f,r.stderr[:500])
+          server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)));Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/'
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(args=['--no-sandbox','--disable-dev-shm-usage'],**({'executable_path':'/usr/bin/chromium'} if os.getenv('LOCAL_TEST') else {}))
+           for w,h in [(1440,900),(390,844)]:
+            ctx=b.new_context(viewport={'width':w,'height':h})
+            ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) or r.request.url.startswith('data:') or r.request.url.startswith('about:') else r.abort())
+            p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+            p.goto(url+'oilpick-bicycle.html?section=products',wait_until='domcontentloaded')
+            p.locator('#marketYear').wait_for()
+            raw=p.evaluate('window.catalogExportSnapshot()')
+            assert len(raw['items'])==267 and raw['stats']['rows']==265 and raw['stats']['lineups']==2
+            stats=raw['stats'];assert sum(stats['years'].values())==265==sum(stats['brands'].values())==sum(stats['countries'].values())
+            assert len(set(r['id'] for r in raw['items']))==267
+            if w==1440:
+             (root/'data/unified').mkdir(parents=True,exist_ok=True)
+             (root/'data/unified/unified_bikes.json').write_text(json.dumps(raw,ensure_ascii=False,indent=2)+'\n')
+             print('CATALOG STATS',json.dumps(stats,ensure_ascii=False),flush=True)
+            def count():return int(p.locator('#marketCount').inner_text().split('행')[0])
+            assert count()==267
+            for y in ['2027','2026','2025','2024','2023','2022','OLDER','UNKNOWN']:
+             p.locator('#marketYear').select_option(y);assert count()==stats['years'].get(y,0),(y,count(),stats)
+            p.locator('#marketReset').click();p.locator('#marketQuick2026').click();assert p.locator('#marketYear').input_value()=='2026' and count()==stats['years'].get('2026',0)
+            p.locator('#marketBrand').select_option('Trek');assert count()==sum(r['brand']=='Trek' and r['year_bucket']=='2026' and r['status']!='lineup' for r in raw['items'])
+            p.locator('#marketReset').click();p.locator('#marketCurrency').select_option('KRW');assert not p.locator('#marketMin').is_disabled();p.locator('#marketMin').fill('1000000');assert count()==sum(any(v['currency']=='KRW' and v['amount']>=1000000 for v in r['prices']) for r in raw['items'])
+            p.locator('#marketReset').click();assert count()==267;p.locator('#marketGraph summary').click();assert p.locator('#marketGraphs section').count()==4
+            p.locator('#marketYearStats').scroll_into_view_if_needed();p.screenshot(path=f'/tmp/handoff-catalog-{w}.png')
+            p.locator('#marketQ').fill('FX 2');assert count()>0;p.locator('#marketList').scroll_into_view_if_needed();p.screenshot(path=f'/tmp/handoff-products-{w}.png')
+            assert p.locator('#nav button').count()==12
+            p.locator('#nav').get_by_role('button',name='여행·주변시설',exact=True).click();assert '1,133' in p.locator('#facCount').inner_text()
+            if not os.getenv('LOCAL_TEST'):
+             p.get_by_role('link',name='오일픽 홈',exact=True).click();p.wait_for_url('**/index.html?screen=home');assert p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').count()==1
+            print('PASS',w,errors,flush=True);assert not errors,errors
+            ctx.close()
+           b.close()
+          END_TEST
+          git checkout --detach 9bb975ff04cbe6728036a9cb20b84b171770bb86
+          sha256sum index.html oilpick-bicycle.html | tee /tmp/mobile-base-sha256.txt
+          python /tmp/mobile-catalog-patch.py
+      - name: Install verification browser
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Verify all filters and preserve actual data
+        run: python /tmp/mobile-catalog-test.py
+      - name: Commit verified production assets
+        run: |
+          git diff --exit-code -- index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oilpick-bicycle.html data/unified/unified_bikes.json
+          git commit -m 'Integrate mobile handoff year, brand, currency and live catalog statistics'
+          git push origin HEAD:refs/heads/integration/mobile-catalog-20261227
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-catalog-qa
+          path: |
+            /tmp/handoff-*.png
+            /tmp/mobile-base-sha256.txt
