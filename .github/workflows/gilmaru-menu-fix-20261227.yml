@@ -79,53 +79,7 @@ jobs:
           s=s.replace(anchor,'const extraRecovered='+data+';'+anchor)
           anchor='...GPRODUCTS.lineups.map('
           assert s.count(anchor)==1
-          s=s.replace(anchor,"...extraRecovered.map((r,i)=>({k:'x'+i,type:'candidate',name:r.model,brand:r.brand,brandEn:r.brandEn,country:r.country,year:r.year,price:r.price===null?'가격정보 없음':(r.currency===' <<'PY'
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
-          from functools import partial
-          from threading import Thread
-          import re,subprocess
-          root=Path.cwd()
-          for p in root.glob('*.html'):
-           for i,s in enumerate(re.findall(r'<script\b[^>]*>(.*?)</script>',p.read_text(),re.S|re.I)):
-            if not s.strip():continue
-            f=Path(__file__).parent/(p.stem+str(i)+'.js');f.write_text(s);r=subprocess.run(['node','--check',str(f)],capture_output=True,text=True);assert r.returncode==0,(f,r.stderr[:500])
-           print('JS syntax PASS',p.name,flush=True)
-          server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)));Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/'
-          with sync_playwright() as pw:
-           b=pw.chromium.launch(args=['--no-sandbox','--disable-dev-shm-usage']);
-           for w,h in [(1440,900),(390,844)]:
-            p=b.new_page(viewport={'width':w,'height':h});p.route('**/*',lambda r:(r.continue_() if r.request.url.startswith(url) or r.request.url.startswith('data:') else r.abort()));errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-            p.goto(url+'index.html',wait_until='domcontentloaded');p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').wait_for();assert p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').count()==1;assert p.locator('#menu a[href*="section=products"]').count()==0
-            p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').click();p.wait_for_url('**/oilpick-bicycle.html');p.locator('#dashboard').wait_for();p.wait_for_function("document.querySelector('#hero .bike-art img')?.naturalWidth===1671");assert p.locator('#hero .bike-art img').is_visible();p.screenshot(path=str(Path(__file__).parent/f'bike-{w}.png'))
-            assert p.locator('#hero .bike-art').evaluate('(e)=>e.clientHeight>0 && e.clientWidth>0'); print('VIEW',w,'hero',p.locator('#hero').evaluate('(e)=>({width:e.clientWidth,height:e.clientHeight,bg:getComputedStyle(e,"::before").backgroundSize,overflow:document.documentElement.scrollWidth>innerWidth})'),flush=True)
-            assert p.locator('#nav button').count()>=22
-            p.locator('#primaryNav button[data-target="4"]').click();p.locator('#marketCount').wait_for();print('products',p.locator('#marketCount').inner_text(),flush=True);assert '185행' in p.locator('#marketCount').inner_text();p.locator('#marketQ').fill('Trek');assert '검색됨' in p.locator('#marketCount').inner_text();p.locator('#marketList').scroll_into_view_if_needed();p.locator('#marketList img').first.wait_for();p.screenshot(path=str(Path(__file__).parent/f'products-{w}.png'));p.get_by_role('link',name='오일픽 홈',exact=True).click();p.wait_for_url('**/index.html?screen=home');print('PASS',w,'roundtrip errors',errors[:8],flush=True);p.close()
-           b.close()
-          PY
-          git checkout --detach 8c7cf9418a52fc2f790360580dd25cf4f0d64bfc
-          python /tmp/patch-gilmaru.py .
-          git diff --stat
-      - name: Install Chromium test runtime
-        run: |
-          pip install playwright
-          python -m playwright install --with-deps chromium
-      - name: Verify PC and mobile navigation and data
-        run: python /tmp/test-gilmaru.py
-      - name: Publish tested HTML only to integration branch
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add index.html oilpick-bicycle.html
-          git commit -m 'Keep Oilpick as base; single bicycle menu and proportional artwork'
-          git push origin HEAD:refs/heads/integration/bicycle-menu-v2-20261227
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: gilmaru-screenshots
-          path: /tmp/*.png
-?'$ (통화 미확인)':r.currency)+' '+r.price+(r.msrp?' (정가 '+r.msrp+')':''),raw:r})),"+anchor)
+          s=s.replace(anchor,"...extraRecovered.map((r,i)=>({k:'x'+i,type:'candidate',name:r.model,brand:r.brand,brandEn:r.brandEn,country:r.country,year:r.year,price:r.price===null?'가격정보 없음':(r.currency==='$'?'$ (통화 미확인)':r.currency)+' '+r.price+(r.msrp?' (정가 '+r.msrp+')':''),raw:r})),"+anchor)
           s=s.replace('전체 조사분 1,000여 건 이상은 원문 회수 중입니다.', '이전 사용자 조사 원문 82행(5개 브랜드)을 추가했습니다. 전체 조사분 1,000여 건 이상은 원문 회수 중입니다.')
           
           s=s.replace('모델/연식 자료 183행 및 라인업 2행.','모델/연식 자료 265행 및 라인업 2행. 이전 사용자 조사 원문 82행 추가.')
@@ -154,7 +108,7 @@ jobs:
             p.locator('#menu a[href="./oilpick-bicycle.html"]:visible').click();p.wait_for_url('**/oilpick-bicycle.html');p.locator('#dashboard').wait_for();p.wait_for_function("document.querySelector('#hero .bike-art img')?.naturalWidth===1671");assert p.locator('#hero .bike-art img').is_visible();p.screenshot(path=str(Path(__file__).parent/f'bike-{w}.png'))
             assert p.locator('#hero .bike-art').evaluate('(e)=>e.clientHeight>0 && e.clientWidth>0'); print('VIEW',w,'hero',p.locator('#hero').evaluate('(e)=>({width:e.clientWidth,height:e.clientHeight,bg:getComputedStyle(e,"::before").backgroundSize,overflow:document.documentElement.scrollWidth>innerWidth})'),flush=True)
             assert p.locator('#nav button').count()>=22
-            p.locator('#primaryNav button[data-target="4"]').click();p.locator('#marketCount').wait_for();print('products',p.locator('#marketCount').inner_text(),flush=True);assert '185행' in p.locator('#marketCount').inner_text();p.locator('#marketQ').fill('Trek');assert '검색됨' in p.locator('#marketCount').inner_text();p.locator('#marketList').scroll_into_view_if_needed();p.locator('#marketList img').first.wait_for();p.screenshot(path=str(Path(__file__).parent/f'products-{w}.png'));p.get_by_role('link',name='오일픽 홈',exact=True).click();p.wait_for_url('**/index.html?screen=home');print('PASS',w,'roundtrip errors',errors[:8],flush=True);p.close()
+            p.locator('#primaryNav button[data-target="4"]').click();p.locator('#marketCount').wait_for();print('products',p.locator('#marketCount').inner_text(),flush=True);assert '267행' in p.locator('#marketCount').inner_text();p.locator('#marketQ').fill('Merida');assert int(p.locator('#marketCount').inner_text().split('행')[0])>=23;p.locator('#marketQ').fill('Trek');assert '검색됨' in p.locator('#marketCount').inner_text();p.locator('#marketList').scroll_into_view_if_needed();p.locator('#marketList img').first.wait_for();p.screenshot(path=str(Path(__file__).parent/f'products-{w}.png'));p.get_by_role('link',name='오일픽 홈',exact=True).click();p.wait_for_url('**/index.html?screen=home');print('PASS',w,'roundtrip errors',errors[:8],flush=True);p.close()
            b.close()
           PY
           git checkout --detach 8c7cf9418a52fc2f790360580dd25cf4f0d64bfc
@@ -171,8 +125,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add index.html oilpick-bicycle.html
-          git commit -m 'Keep Oilpick as base; single bicycle menu and proportional artwork'
-          git push origin HEAD:refs/heads/integration/bicycle-menu-v2-20261227
+          git commit -m 'Keep Oilpick as base; single bicycle menu, proportional artwork and recovered catalog'
+          git push origin HEAD:refs/heads/integration/bicycle-menu-final-20261227
       - uses: actions/upload-artifact@v4
         if: always()
         with:
