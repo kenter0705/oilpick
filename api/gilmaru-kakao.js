@@ -22,6 +22,7 @@ export async function handleGilmaruKakao(request, env) {
     const origin=point(url.searchParams.get('origin')),destination=point(url.searchParams.get('destination'));
     if(!origin||!destination)return json({ok:false,error:'INVALID_COORDINATES'},400);
     const params=new URLSearchParams({origin:origin.join(','),destination:destination.join(','),priority:'RECOMMEND',summary:'false'});
+    const waypoint=url.searchParams.get('waypoint');if(waypoint!==null){const via=point(waypoint);if(!via)return json({ok:false,error:'INVALID_WAYPOINT'},400);params.set('waypoints',via.join(','));}
     try{
       const r=await fetch('https://apis-navi.kakaomobility.com/v1/directions?'+params,{headers:{Authorization:'KakaoAK '+(env.KAKAO_MOBILITY_REST_API_KEY||env.KAKAO_REST_API_KEY)},signal:AbortSignal.timeout(12000)});
       if(!r.ok)return json({ok:false,error:'KAKAO_ROUTE_UPSTREAM_'+r.status},502);
