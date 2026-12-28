@@ -32,7 +32,7 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
    const menu=document.getElementById('menu').getBoundingClientRect();
    return {navCount,visible,docOverflow,navBottom:Math.round(menu.bottom),height:innerHeight,positions:rects.map(r=>[Math.round(r.left),Math.round(r.right)])};
   });
-  if(state.navCount!==4||!state.visible||state.docOverflow>1||state.navBottom>state.height+1){
+  if(state.navCount!==7||!state.visible||state.docOverflow>1||state.navBottom>state.height+1){
    errors++;console.error('FAIL',width,JSON.stringify(state));
   }else console.log('PASS home',width,JSON.stringify(state));
   await page.locator('#menu .oil-mobile-more-button').click();
@@ -61,21 +61,17 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
   await page.locator('#oilMobileExtra [data-tab="4"]').click();
   const routeVehicleVisible=await page.locator('.oil-car-controls').evaluate(el=>!el.hidden&&getComputedStyle(el).display!=='none');
   if(!routeVehicleVisible){errors++;console.error('FAIL route vehicle controls hidden',width)}
-  await page.locator('#menu [data-tab="1"].oil-mobile-nav').click();
-
+  const routeLayout=await page.evaluate(()=>({buttons:document.querySelectorAll('.oil-route-toolbar button').length,fromHidden:document.getElementById('routeFromList')?.hidden,toHidden:document.getElementById('routeToList')?.hidden,map:!!document.getElementById('oilRouteMap'),results:!!document.getElementById('oilRouteResults'),manualPrice:!!document.getElementById('oilRouteStationPrice'),overflow:document.documentElement.scrollWidth-innerWidth}));
+  if(routeLayout.buttons!==1||!routeLayout.fromHidden||!routeLayout.toHidden||!routeLayout.map||!routeLayout.results||routeLayout.manualPrice||routeLayout.overflow>1){errors++;console.error('FAIL route compact layout',width,JSON.stringify(routeLayout))}
+  else console.log('PASS route compact layout',width,JSON.stringify(routeLayout));
+  await page.screenshot({path:'mobile-test-results/route-'+width+'.png',fullPage:false});
+  await page.locator('#menu [data-tab="9"].oil-mobile-nav').click();
+  const separateTraffic=await page.evaluate(()=>({page:!!document.querySelector('.roadplus-page'),buttons:document.querySelectorAll('[data-roadplus]').length,overflow:document.documentElement.scrollWidth-innerWidth}));
+  if(!separateTraffic.page||separateTraffic.buttons!==2||separateTraffic.overflow>1){errors++;console.error('FAIL separate traffic screen',width,JSON.stringify(separateTraffic))}
   await page.locator('#menu [data-tab="3"].oil-mobile-nav').click();
   await page.waitForSelector('#oilHighwayList .oil-highway-stop',{timeout:15000});
-  const trafficPanel=await page.evaluate(()=>{
-    const panel=document.querySelector('.oil-traffic-panel'),status=document.getElementById('oilTrafficContent'),refresh=document.getElementById('oilTrafficRefresh');
-    const box=panel?.getBoundingClientRect();
-    return {panel:!!panel,refresh:!!refresh,status:!!status,width:box?.width,right:box?.right,documentOverflow:document.documentElement.scrollWidth-innerWidth};
-  });
-  if(!trafficPanel.panel||!trafficPanel.refresh||!trafficPanel.status||trafficPanel.right>width+1||trafficPanel.documentOverflow>1){errors++;console.error('FAIL highway congestion panel',width,JSON.stringify(trafficPanel))}
-  try{
-   await page.waitForFunction(()=>document.querySelector('#oilTrafficContent')?.textContent?.includes('테스트IC~테스트JC'),{timeout:9000});
-  }catch{errors++;console.error('FAIL dynamic highway menu did not initialize actual traffic display',width,await page.locator('#oilTrafficContent').innerText());}
-
-
+  const trafficPanel=await page.evaluate(()=>({panel:!!document.querySelector('.oil-traffic-panel'),documentOverflow:document.documentElement.scrollWidth-innerWidth}));
+  if(trafficPanel.panel||trafficPanel.documentOverflow>1){errors++;console.error('FAIL removed highway bulletin still present',width,JSON.stringify(trafficPanel))}
   const highway=await page.evaluate(()=>{
     const select=document.getElementById('oilHighwayPriceFuel');
     const item=document.querySelector('#oilHighwayList .oil-highway-stop');
