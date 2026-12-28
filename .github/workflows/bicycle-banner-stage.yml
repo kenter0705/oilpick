@@ -1,0 +1,52 @@
+name: Bicycle home banner staged check
+on:
+  push:
+    branches: ['work/bicycle-banner-20261228']
+    paths: ['scripts/apply-bicycle-banner.py','.github/workflows/bicycle-banner-stage.yml','assets/changseon-samcheonpo-bridge.webp','tests/bicycle-banner.cjs']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm untouched current backup and checksum
+        run: |
+          set -eu
+          test "$(git rev-parse refs/remotes/origin/backup/pre-bicycle-banner-20261228)" = 9b7ae47160336baa9e70b9f847b5e903d30dc31e
+          mkdir -p /tmp/banner-backup
+          git archive --format=tar.gz --output=/tmp/banner-backup/oilpick-before-banner.tar.gz 9b7ae47160336baa9e70b9f847b5e903d30dc31e
+          cd /tmp/banner-backup
+          sha256sum oilpick-before-banner.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oilpick-before-home-banner
+          path: /tmp/banner-backup/
+          retention-days: 90
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python scripts/apply-bicycle-banner.py
+      - name: Install browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Verify image decode and responsive layout without API calls
+        run: |
+          python -m http.server 8771 --bind 127.0.0.1 > /tmp/banner-http.log 2>&1 &
+          node tests/bicycle-banner.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bicycle-home-banner-preview
+          path: banner-test-*.png
+      - name: Save checked HTML in staging
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add oilpick-bicycle.html
+          git commit -m "Apply approved Changseon–Samcheonpo panorama to cycling home"
+          git push origin HEAD:refs/heads/work/bicycle-banner-20261228
