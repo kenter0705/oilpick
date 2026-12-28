@@ -252,7 +252,7 @@ function courseNearby(x,r){
  const seen=new Set(),rows=raw.filter(f=>f.name&&f.p.every(Number.isFinite)&&f.p[0]>=box[0]&&f.p[0]<=box[1]&&f.p[1]>=box[2]&&f.p[1]<=box[3]).map(f=>({...f,d:Math.min(...samples.map(p=>hav(p,f.p)))})).filter(f=>f.d<=(r?1:2)).sort((a,b)=>a.d-b.d).filter(f=>{const k=f.name+'|'+f.p.join(',');if(seen.has(k))return false;seen.add(k);return true});
  gilNearbyCache={key,rows};return rows;
 }
-function gilCategory(f){const s=f.type+' '+f.name;return /카페|커피|음식|식당|맛집|음료|베이커리/.test(s)?'카페·식당':/대여|수리|정비|자전거/.test(s)?'자전거':/숙박|호텔|펜션|모텔/.test(s)?'숙박':/화장실|쉼터|편의|휴식|주차/.test(s)?'편의·쉼터':'명소·기타'}
+function gilCategory(f){if(f.publicCategory)return f.publicCategory;const s=f.type+' '+f.name;return /카페|커피|음식|식당|맛집|음료|베이커리/.test(s)?'카페·식당':/대여|수리|정비|자전거/.test(s)?'자전거':/숙박|호텔|펜션|모텔/.test(s)?'숙박':/화장실|쉼터|편의|휴식|주차/.test(s)?'편의·쉼터':'명소·기타'}
 function gilFocus(p){const state=gilActiveMaps.get($id('gRouteMap'));if(state?.map&&window.naver?.maps){state.map.setCenter(new naver.maps.LatLng(...p));state.map.setZoom(15)}}
 function drawLocalCourseMap(x,r,near){
  const node=$id('gRouteMap');if(!node)return;
@@ -260,7 +260,7 @@ function drawLocalCourseMap(x,r,near){
  const anchor=courseAnchor(x);
  const pts=r?(r.planned?(x.plan?.waypoints||[]).filter(v=>Number.isFinite(v.lat)&&Number.isFinite(v.lon)).map((v,i)=>[v.lat,v.lon,shortCourseName(v.name),i+1]):[[...r.points[0],'출발',1],[...r.points.at(-1),'도착',2]]):anchor?[[...anchor,gilKnownAnchors[norm(x.name)]?.name||x.name]]:[];
  const startCount=pts.length;near.forEach((v,i)=>pts.push([...v.p,v.name,0,i+1]));
- const sig=x.key+'|'+(r?.points?.length||0)+'|'+gilNearbyFilter+'|'+near.length;
+ const sig=x.key+'|'+(r?.points?.length||0)+'|'+gilNearbyFilter+'|'+near.map(v=>v.p.join(',')).join(';');
  $id('gRouteLink').innerHTML=(r?(r.planned?'<small>길마루 추천 경로 · 현장 미검증</small>':r.gaps.length?'<small>원본 GPS 연결 구간만 표시</small>':''):(anchor?'<small>장소 중심 위치 · 경로 좌표 없음</small>':''))+' '+link(naverLink(x.name),'네이버 지도에서 보기');
  $id('gRouteFit').disabled=!pts.length;
  $id('gRouteFit').onclick=()=>gilActiveMaps.get(node)?.render?.();
@@ -280,18 +280,89 @@ function officialCourseDetails(g){
  return '<div class="gil-official-guide"><h3>코스 경유지</h3><ol class="gil-guide-stops">'+g.route.split(' → ').map(v=>'<li>'+E(v)+'</li>').join('')+'</ol>'+fields.map(([k,v])=>'<div class="gil-guide-row"><strong>'+E(k)+'</strong><p>'+E(v)+'</p></div>').join('')+'<details><summary>코스 소개</summary><p>'+E(g.description)+'</p></details><small class="g-muted">'+link('https://www.data.go.kr/data/15141577/fileData.do','행정안전부 아름다운 자전거길 100선')+'</small></div>';
 }
 function officialCourseGallery(g){return '<div class="gil-course-gallery gil-official-gallery" style="--photo-columns:'+g.photos.length+'">'+g.photos.map((f,i)=>'<figure><a href="./assets/bicycle-guide/'+E(f)+'" target="_blank" rel="noopener"><img loading="eager" src="./assets/bicycle-guide/'+E(f)+'" alt="'+E(g.title)+' 풍경 '+(i+1)+'"></a></figure>').join('')+'</div>'}
+
+const gilPublicNames={parking:'자전거보관소',wifi:'무료 Wi-Fi',bell:'안전비상벨',toilet:'화장실',food:'모범음식점',fishing:'낚시터',wash:'세차장',bump:'과속방지턱',cctv:'CCTV'};
+const gilPublicLabels=Object.values(gilPublicNames);
+const gilPublicPath='./data/public-facilities/';
+const gilPublicCache=new Map();
+let gilPublicManifestPromise=null,gilPublicState={key:'',status:'idle',rows:[]};
+function gilPublicManifest(){return gilPublicManifestPromise||(gilPublicManifestPromise=fetch(gilPublicPath+'manifest.json').then(r=>{if(!r.ok)throw Error('시설 인덱스');return r.json()}).catch(e=>{gilPublicManifestPromise=null;throw e}))}
+function gilPublicFetch(path){
+ if(gilPublicCache.has(path))return gilPublicCache.get(path);
+ const promise=fetch(gilPublicPath+path).then(async r=>{if(!r.ok)throw Error('시설 파일');const b=await r.arrayBuffer();const u=new Uint8Array(b);
+ if(u[0]===31&&u[1]===139){if(!window.DecompressionStream)throw Error('압축 해제 미지원');return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}
+ return JSON.parse(new TextDecoder().decode(b))}).catch(e=>{gilPublicCache.delete(path);throw e});
+ gilPublicCache.set(path,promise);if(gilPublicCache.size>100)gilPublicCache.delete(gilPublicCache.keys().next().value);return promise;
+}
+function gilPublicTiles(points,radius){
+ const keys=new Set();
+ for(const p of points){for(let a=Math.floor((p[0]-radius/110)*4);a<=Math.floor((p[0]+radius/110)*4);a++)for(let b=Math.floor((p[1]-radius/85)*4);b<=Math.floor((p[1]+radius/85)*4);b++)keys.add(a+'_'+b)}
+ return [...keys];
+}
+function gilPublicNearest(rows,points,radius){
+ const bins=new Map(),scale=50;
+ for(const p of points){const k=Math.floor(p[0]*scale)+'_'+Math.floor(p[1]*scale);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(p)}
+ const result=[];
+ for(const [category,name,a,b,address,detail,date] of rows){
+  if(!Number.isFinite(a)||!Number.isFinite(b))continue;let d=Infinity;
+  for(let i=Math.floor((a-radius/110)*scale);i<=Math.floor((a+radius/110)*scale);i++)for(let j=Math.floor((b-radius/85)*scale);j<=Math.floor((b+radius/85)*scale);j++)for(const p of bins.get(i+'_'+j)||[])d=Math.min(d,hav(p,[a,b]));
+  if(d<=radius)result.push({name,type:gilPublicNames[category],publicCategory:gilPublicNames[category],p:[a,b],d,address,detail,date});
+ }
+ return result.sort((a,b)=>a.d-b.d);
+}
+function gilPublicNearby(x,r,filter){
+ const anchor=courseAnchor(x),points=r?.points||(anchor?[anchor]:[]),group=['CCTV','과속방지턱'].includes(filter)?'traffic':'core';
+ const key=x.key+'|'+points.length+'|'+group;
+ if(gilPublicState.key===key)return gilPublicState.rows;
+ const current={key,status:points.length?'loading':'idle',rows:[]};gilPublicState=current;
+ if(!points.length)return [];
+ const radius=r?1:2;
+ (async()=>{try{
+  const m=await gilPublicManifest(),keys=gilPublicTiles(points,radius).filter(k=>m.tileGroups[k]?.includes(group));
+  let rows=[];
+  for(let i=0;i<keys.length;i+=6){const b=await Promise.all(keys.slice(i,i+6).map(k=>gilPublicFetch('tiles/'+k+'-'+group+'.json.gz')));for(const batch of b)for(const item of batch)rows.push(item)}
+  current.rows=gilPublicNearest(rows,points,radius);current.status='ready';
+ }catch(e){current.status='error'}
+ if(gilPublicState===current&&selected===x.key&&$id('gDetail')){const panel=document.querySelector('.gil-address-panel');if(panel?.open){panel.addEventListener('toggle',()=>{if(!panel.open&&gilPublicState===current&&selected===x.key)drawDetail()},{once:true})}else drawDetail()}
+ })();
+ return [];
+}
+function gilPublicCombined(x,r,filter){
+ const seen=new Set();
+ return [...courseNearby(x,r),...gilPublicNearby(x,r,filter)].sort((a,b)=>a.d-b.d).filter(f=>{const k=norm(f.name)+'|'+f.p.map(v=>Number(v).toFixed(5)).join(',');if(seen.has(k))return false;seen.add(k);return true});
+}
+function gilPublicRegion(x){
+ const region=String(x.region||'').slice(0,2);
+ return ['전남','광주'].includes(region)?'전남·광주':region;
+}
+const gilPublicRegions=['서울','부산','대구','인천','대전','울산','세종','경기','강원','충북','충남','전북','전남·광주','경북','경남','제주','기타'];
+function gilAddressPanel(x){
+ const region=gilPublicRegion(x),term=x.key==='feature'?'창선':x.guide?.title?.split(' ')[0]||'';
+ return '<details class="gil-address-panel"><summary>주소로 시설 검색</summary><div class="gil-address-filters"><select id="gilAddressRegion">'+gilPublicRegions.map(v=>'<option'+(v===region?' selected':'')+'>'+E(v)+'</option>').join('')+'</select><select id="gilAddressType"><option value="">전체 시설</option>'+Object.entries(gilPublicNames).map(([k,v])=>'<option value="'+k+'">'+E(v)+'</option>').join('')+'</select><input id="gilAddressQuery" value="'+E(term)+'" placeholder="시설명 또는 주소"><button id="gilAddressSearch">검색</button></div><div id="gilAddressResults"></div></details>';
+}
+function gilBindAddressSearch(){
+ const btn=$id('gilAddressSearch');if(!btn)return;
+ btn.onclick=async()=>{const result=$id('gilAddressResults'),q=norm($id('gilAddressQuery').value.trim()),region=$id('gilAddressRegion').value,type=$id('gilAddressType').value;
+ if(q.length<2){result.textContent='검색어를 두 글자 이상 입력하세요.';return}
+ result.textContent='검색 중';try{const rows=await gilPublicFetch('addresses/'+region+'.json.gz');if(!result.isConnected)return;
+ const matches=rows.filter(([c,name,address])=>(!type||type===c)&&norm(name+' '+address).includes(q));
+ result.innerHTML=matches.slice(0,30).map(([c,name,address,detail,date])=>'<div class="gil-address-result"><strong>'+E(name)+'</strong><small>'+E(gilPublicNames[c])+' · '+E(address)+'</small>'+(detail?'<small>'+E(detail)+'</small>':'')+link(naverLink(name+' '+address),'지도에서 보기')+'</div>').join('')||'<small>검색 결과 없음</small>';
+ if(matches.length>30)result.insertAdjacentHTML('beforeend','<small>'+matches.length+'건 중 30건 표시</small>');
+ }catch(e){if(result.isConnected)result.textContent='주소 자료를 불러올 수 없습니다.'}};
+}
+
 function drawDetail(){const target=$id('gDetail'),x=recordMap.get(selected),r=routeFor(x);if(!target||!x)return;
  if(gilNearbyKey!==x.key){gilNearbyKey=x.key;gilNearbyFilter='전체'}
- const isFeature=x.key==='feature',guide=x.guide,all=courseNearby(x,r),groups=['전체',...new Set(all.map(gilCategory))],near=all.filter(f=>gilNearbyFilter==='전체'||gilCategory(f)===gilNearbyFilter).slice(0,30);
+ const isFeature=x.key==='feature',guide=x.guide,all=gilPublicCombined(x,r,gilNearbyFilter),groups=['전체',...new Set([...all.map(gilCategory),...gilPublicLabels])],near=all.filter(f=>gilNearbyFilter==='전체'||gilCategory(f)===gilNearbyFilter).slice(0,30);
  drawLocalCourseMap(x,r,near);
  const km=guide?guide.km.map(v=>v+' km').join(' / '):r?lengthText(r):Number.isFinite(x.km)?x.km+' km':'',minutes=r&&!r.gaps.length?Math.round(r.mappedKm/(r.planned?14:15)*60):x.minutes||0,duration=guide?guide.duration.map(t=>t.split('/')[0].trim()).join(' / '):minutes?'약 '+Math.floor(minutes/60)+'시간 '+minutes%60+'분':'';
  const extra=isFeature?'<div class="gil-poi-card"><strong>라키비움 남해 브라운핸즈</strong><small>카페 · 창선면 흥선로 1437-33</small>'+link(naverLink('라키비움 남해 브라운핸즈'),'지도에서 보기')+'</div><div class="gil-poi-card"><strong>지족해협 · 죽방렴</strong>'+link(naverLink('남해 지족해협 죽방렴'),'지도에서 보기')+'</div><div class="gil-poi-card"><strong>장포항 · 해안 풍경</strong>'+link(naverLink('남해 창선면 장포항'),'지도에서 보기')+'</div>':'';
  target.innerHTML='<div class="g-detail-head"><div><small class="g-muted">'+E(x.region||'국토종주 자전거길')+(isFeature?' · 추천 코스':'')+'</small><h2>'+E(x.name)+'</h2></div><button id="gFav">'+(favs().includes(selected)?'♥':'♡')+' 즐겨찾기</button></div>'+((km||duration)?'<div class="g-kpis">'+(km?'<div><small>코스 거리</small><strong>'+E(km)+'</strong></div>':'')+(duration?'<div><small>예상 시간</small><strong>'+E(duration)+'</strong></div>':'')+'</div>':'')+
- '<div class="gil-side-scroll">'+(guide?officialCourseDetails(guide):'')+((near.length||isFeature)?'<h3>주변 정보</h3>':'')+ (groups.length>1?'<div class="g-tabs">'+groups.map(t=>'<button data-poi-filter="'+E(t)+'" class="'+(t===gilNearbyFilter?'active':'')+'">'+E(t)+'</button>').join('')+'</div>':'')+
- (near.length?'<small class="g-muted">'+(r?'경로 1 km 이내':'장소 2 km 이내')+' · 직선거리</small><div class="gil-poi-list">'+near.map((v,i)=>'<div class="gil-poi-card" id="gil-poi-'+i+'"><button data-poi="'+i+'"><b class="gil-poi-num">'+(i+1)+'</b><strong>'+E(v.name)+'</strong></button><small>'+E(v.type)+' · '+v.d.toFixed(2)+' km</small>'+link(naverLink(v.name),'상세 위치')+'</div>').join('')+'</div>':'')+extra+
- (isFeature?'<h3>일주 경유지</h3>'+courseStops(x):!guide&&x.route?'<h3>코스 정보</h3><p>'+E(x.route)+'</p>':'')+'</div><button id="gLogTrip">여행수첩에 기록</button>';
+ '<div class="gil-side-scroll">'+(guide?officialCourseDetails(guide):'')+'<h3>주변 정보</h3><select id="gilFacilityFilter" aria-label="주변시설 종류">'+groups.map(t=>'<option'+(t===gilNearbyFilter?' selected':'')+'>'+E(t)+'</option>').join('')+'</select><small id="gilPublicStatus" class="g-muted">'+(gilPublicState.status==='loading'?'시설 불러오는 중':gilPublicState.status==='error'?'시설 자료 연결 실패':near.length?'':'')+'</small>'+
+ (near.length?'<small class="g-muted">'+(r?'경로 1 km 이내':'장소 2 km 이내')+' · 직선거리</small><div class="gil-poi-list">'+near.map((v,i)=>'<div class="gil-poi-card" id="gil-poi-'+i+'"><button data-poi="'+i+'"><b class="gil-poi-num">'+(i+1)+'</b><strong>'+E(v.name)+'</strong></button><small>'+E(v.type)+' · '+v.d.toFixed(2)+' km</small>'+(v.detail?'<small class="gil-poi-detail">'+E(v.detail)+'</small>':'')+(v.address?'<small class="gil-poi-detail">'+E(v.address)+'</small>':'')+link(naverLink(v.name+(v.address?' '+v.address:'')),'상세 위치')+'</div>').join('')+'</div>':'')+extra+
+ gilAddressPanel(x)+(isFeature?'<h3>일주 경유지</h3>'+courseStops(x):!guide&&x.route?'<h3>코스 정보</h3><p>'+E(x.route)+'</p>':'')+'</div><button id="gLogTrip">여행수첩에 기록</button>';
  $id('gFav').onclick=()=>{let f=favs();f=f.includes(selected)?f.filter(y=>y!==selected):[...f,selected];if(put('gilmaru.v48.favorites',f)){drawList();drawDetail()}};
- target.querySelectorAll('[data-poi-filter]').forEach(b=>b.onclick=()=>{gilNearbyFilter=b.dataset.poiFilter;drawDetail()});target.querySelectorAll('[data-poi]').forEach(b=>b.onclick=()=>gilFocus(near[+b.dataset.poi].p));
+ $id('gilFacilityFilter').onchange=()=>{gilNearbyFilter=$id('gilFacilityFilter').value;drawDetail()};gilBindAddressSearch();target.querySelectorAll('[data-poi]').forEach(b=>b.onclick=()=>gilFocus(near[+b.dataset.poi].p));
  $id('gLogTrip').onclick=()=>{openMenu(12);if(window.tripNew){window.tripNew();if($id('visitName'))$id('visitName').value=x.name}};
  const photos=$id('gCoursePhotos');photos.hidden=!(isFeature||guide);photos.innerHTML=isFeature?'<h3>창선의 풍경</h3>'+courseGallery():guide?'<h3>'+E(x.name)+' 풍경</h3>'+officialCourseGallery(guide):'';
 }
@@ -538,4 +609,4 @@ main{max-width:none!important;width:100%;box-sizing:border-box;padding:12px clam
 #dashboard .g-subgrid>#gDetail>#gLogTrip{flex:0 0 auto;align-self:flex-start;margin-top:8px}
 #dashboard #gCoursePhotos{margin-top:12px!important}
 }
-</style>
+</style><style id="gil-public-facility-style">#dashboard #gilFacilityFilter{width:100%;margin:0 0 8px}#dashboard #gilPublicStatus{display:block}#dashboard #gilPublicStatus:empty{display:none}#dashboard .gil-poi-detail{display:block;width:100%;overflow-wrap:anywhere}#dashboard .gil-address-panel{margin:10px 0;border:1px solid #dce5db;padding:8px;border-radius:7px}#dashboard .gil-address-panel summary{cursor:pointer;font-weight:600;color:#36583f}#dashboard .gil-address-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;margin-top:8px}#dashboard .gil-address-filters>*{min-width:0;width:100%;box-sizing:border-box}#dashboard .gil-address-result{display:flex;flex-direction:column;gap:3px;border-bottom:1px solid #e2e7de;padding:8px 0}</style>
