@@ -115,8 +115,19 @@ function gilMap(id,points,parts=[],click=null,national=false){
   const node=document.createElement('div');node.className='gil-naver-map';node.dataset.provider='naver';el.replaceChildren(node);state.node=node;
   const ll=p=>new N.LatLng(+p[0],+p[1]);
   const domestic=new N.LatLngBounds(ll([33.0,124.5]),ll([38.7,132.0]));
-  const map=new N.Map(node,{center:ll([36.1,127.8]),zoom:7,minZoom:6,maxZoom:19,maxBounds:domestic,zoomControl:true,scrollWheel:false,mapTypeControl:false});
+  const map=new N.Map(node,{center:ll([36.1,127.8]),zoom:6,minZoom:5,maxZoom:19,maxBounds:domestic,zoomControl:true,scrollWheel:false,mapTypeControl:false});
   state.map=map;
+  // Calculate against actual displayed pixels, rather than SDK fitBounds rounding.
+  state.fitNational=()=>{
+   const south=32.95,north=38.75,west=124.55,east=132.05,pad=48;
+   const merc=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2;
+   const y0=merc(north),y1=merc(south),xspan=(east-west)/360,yspan=y1-y0;
+   const width=Math.max(1,el.clientWidth-pad),height=Math.max(1,el.clientHeight-pad);
+   const zoom=Math.max(5,Math.min(8,Math.floor(Math.log2(Math.min(width/(256*xspan),height/(256*yspan))))));
+   const centerLat=Math.atan(Math.sinh(Math.PI*(1-y0-y1)))*180/Math.PI;
+   map.setCenter(ll([centerLat,(west+east)/2]));map.setZoom(zoom,false);
+   node.dataset.nationalZoom=String(zoom);
+  };
   // Natural Earth exterior mask, with holes oriented in opposite directions.
   // Do not cover the provider attribution and controls.
   for(const polygon of mask)state.masks.push(new N.Polygon({map,paths:polygon.map(r=>r.map(ll)),strokeWeight:0,strokeOpacity:0,fillColor:'#dbe9eb',fillOpacity:1,clickable:false,zIndex:1}));
@@ -125,7 +136,7 @@ function gilMap(id,points,parts=[],click=null,national=false){
    const c=state.config,bounds=new N.LatLngBounds(),all=[];
    for(const {p,index} of c.valid){const pos=ll(p);all.push(pos);const marker=new N.Marker({map,position:pos,title:String(p[2]||'등록 위치'),zIndex:20,icon:{content:'<span class="gil-naver-dot"></span>',anchor:new N.Point(7,7)}});state.overlays.push(marker);if(c.click)N.Event.addListener(marker,'click',()=>c.click(index))}
    for(const part of c.parts)if(part.length>1){const path=part.map(ll);all.push(...path);state.overlays.push(new N.Polyline({map,path,strokeColor:'#176f54',strokeWeight:5,strokeOpacity:.9,zIndex:10}))}
-   if(c.national){map.fitBounds(new N.LatLngBounds(ll([33.05,124.7]),ll([38.62,131.95])),{top:8,right:8,bottom:8,left:8})}
+   if(c.national){state.fitNational()}
    else if(all.length===1){map.setCenter(all[0]);map.setZoom(13)}
    else{all.forEach(v=>bounds.extend(v));map.fitBounds(bounds,{top:24,right:24,bottom:24,left:24})}
   };state.render();
@@ -220,8 +231,8 @@ function drawOverview(rows=null){
  gilMap('gOverview',visible.map(r=>[...r.points[0],r.name]),rows===null?[]:visible.flatMap(routeParts),i=>select(visible[i].id==='feature'?'feature':'r'+visible[i].id,'지도·경로'),rows===null||!visible.length);
  const status=$id('gOverviewStatus');if(status)status.textContent=visible.length?'GPS·추천 노선 '+visible.length+'개 · 네이버 지도':'해당 코스 좌표 미확보 · 대한민국 지도 표시';
 }
-function dashHome(m){mode=m;selected=m==='hundred'?'h1':'feature';tab='코스정보';dash.innerHTML='<section class="g-panel"><div class="g-filters"><input id="gSearch" placeholder="지역, 코스명, 명소 검색"><button id="gSearchBtn">검색</button><button id="gNearby">내 주변 코스</button></div><div class="g-filters" style="margin:7px 0"><select id="gRegion"><option value="">지역 전체</option>'+regNames.map(v=>'<option>'+E(v)+'</option>').join('')+'</select><select id="gMode"><option value="top">추천 코스</option><option value="all">전체 조회</option><option value="routes">원본 경로 42개</option><option value="hundred">아름다운 100선</option><option value="fav">즐겨찾기</option></select><select id="gDistance"><option value="">거리 전체</option><option value="short">20 km 미만</option><option value="medium">20~50 km</option><option value="long">50 km 이상</option></select></div><div id="gNearbyMsg" class="g-muted"></div><div class="g-subgrid"><div><h3 id="gListTitle" style="margin:7px 0">추천 자전거 코스 TOP 3</h3><div class="g-list" id="gList"></div><div><button id="gPrev">이전</button> <small id="gPage"></small> <button id="gNext">다음</button></div></div><div><h3 style="margin:7px 0;color:#154b6c">전국 자전거길 지도</h3><div id="gOverview" class="g-overviewmap"></div><small id="gOverviewStatus">국토종주 원본 출발 좌표 42개</small></div></div></section><section class="g-panel" id="gDetail"></section>';
-$id('gMode').value=mode;$id('gMode').onchange=()=>{mode=$id('gMode').value;page=0;drawList()};$id('gSearch').oninput=()=>{if($id('gSearch').value.trim()){mode='all';$id('gMode').value='all'}page=0;drawList()};$id('gSearchBtn').onclick=()=>{page=0;drawList()};$id('gRegion').onchange=$id('gDistance').onchange=()=>{page=0;if(mode==='top'){mode='all';$id('gMode').value=mode}drawList()};$id('gPrev').onclick=()=>{page=Math.max(0,page-1);drawList()};$id('gNext').onclick=()=>{page++;drawList()};$id('gNearby').onclick=nearby;page=0;drawList();drawDetail()}
+function dashHome(m){mode=m;selected=m==='hundred'?'h1':'feature';tab='코스정보';dash.innerHTML='<section class="g-panel"><div class="g-filters"><input id="gSearch" placeholder="지역, 코스명, 명소 검색"><button id="gSearchBtn">검색</button><button id="gNearby">내 주변 코스</button></div><div class="g-filters" style="margin:7px 0"><select id="gRegion"><option value="">지역 전체</option>'+regNames.map(v=>'<option>'+E(v)+'</option>').join('')+'</select><select id="gMode"><option value="top">추천 코스</option><option value="all">전체 조회</option><option value="routes">원본 경로 42개</option><option value="hundred">아름다운 100선</option><option value="fav">즐겨찾기</option></select><select id="gDistance"><option value="">거리 전체</option><option value="short">20 km 미만</option><option value="medium">20~50 km</option><option value="long">50 km 이상</option></select></div><div id="gNearbyMsg" class="g-muted"></div><div class="g-subgrid"><div class="g-course-column"><h3 id="gListTitle" style="margin:7px 0">추천 자전거 코스 TOP 3</h3><div class="g-list" id="gList"></div><div><button id="gPrev">이전</button> <small id="gPage"></small> <button id="gNext">다음</button></div></div><div class="g-map-column"><div class="g-map-title"><h3 style="margin:7px 0;color:#154b6c">전국 자전거길 지도</h3><button id="gNationalFit" type="button">전국 보기</button></div><div id="gOverview" class="g-overviewmap"></div><small id="gOverviewStatus">국토종주 원본 출발 좌표 42개</small></div><section class="g-panel" id="gDetail"></section></div></section>';
+$id('gMode').value=mode;$id('gMode').onchange=()=>{mode=$id('gMode').value;page=0;drawList()};$id('gSearch').oninput=()=>{if($id('gSearch').value.trim()){mode='all';$id('gMode').value='all'}page=0;drawList()};$id('gSearchBtn').onclick=()=>{page=0;drawList()};$id('gRegion').onchange=$id('gDistance').onchange=()=>{page=0;if(mode==='top'){mode='all';$id('gMode').value=mode}drawList()};$id('gPrev').onclick=()=>{page=Math.max(0,page-1);drawList()};$id('gNext').onclick=()=>{page++;drawList()};$id('gNearby').onclick=nearby;$id('gNationalFit').onclick=()=>{const state=gilActiveMaps.get($id('gOverview'));if(state?.fitNational)state.fitNational()};page=0;drawList();drawDetail()}
 function hav(a,b){let rad=Math.PI/180,dy=(b[0]-a[0])*rad,dx=(b[1]-a[1])*rad,v=Math.sin(dy/2)**2+Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin(dx/2)**2;return 12742*Math.asin(Math.sqrt(Math.max(0,Math.min(1,v))))}
 let nearbyRows=null;
 function nearby(){if(!navigator.geolocation){$id('gNearbyMsg').textContent='위치 기능 미지원';return}$id('gNearbyMsg').textContent='위치 권한 확인 중';navigator.geolocation.getCurrentPosition(p=>{const xy=[p.coords.latitude,p.coords.longitude];nearbyRows=routes.map(r=>({key:'r'+r.id,d:Math.min(...r.points.map(x=>hav(xy,x)))})).sort((a,b)=>a.d-b.d).map(x=>x.key);mode='nearby';page=0;$id('gSearch').value='';$id('gRegion').value='';$id('gDistance').value='';$id('gNearbyMsg').textContent='현재 위치와 원본 노선 좌표 간 직선거리순 · 실제 접근 경로 미검증';drawList()},()=>{$id('gNearbyMsg').textContent='위치 권한 또는 HTTPS 환경 확인 필요'},{timeout:10000})}
@@ -405,7 +416,19 @@ main{max-width:none!important;width:100%;box-sizing:border-box;padding:12px clam
 /* Compact full-image home banner, no stretching or cropping. */
 #hero[data-page="0"]{padding:12px!important;grid-template-columns:minmax(220px,30%) minmax(0,1fr)!important}
 #hero[data-page="0"] .bike-art{height:clamp(200px,17vw,265px)!important;aspect-ratio:auto!important;display:flex!important;align-items:center;justify-content:center;isolation:isolate;background:#25483f}
-#hero[data-page="0"] .bike-art::before{content:"";position:absolute;inset:-18px;background:url('./assets/changseon-samcheonpo-bridge.webp') center/cover no-repeat;filter:blur(18px);opacity:.55;z-index:-1}
-#hero[data-page="0"] .bike-art img{position:relative!important;inset:auto!important;display:block;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important}
+#hero[data-page="0"] .bike-art::before{content:"";position:absolute;inset:-18px;background:url('./assets/changseon-samcheonpo-bridge.webp') center/cover no-repeat;filter:blur(18px);opacity:.55;z-index:-1;display:none}
+#hero[data-page="0"] .bike-art img{position:relative!important;inset:auto!important;display:block;width:100%!important;height:100%!important;object-fit:fill!important;object-position:center!important}
 @media(max-width:650px){#hero[data-page="0"]{grid-template-columns:minmax(0,1fr)!important;padding:10px!important}#hero[data-page="0"] .bike-art{height:auto!important;aspect-ratio:1829/860!important}#hero[data-page="0"] .bike-art img{position:absolute!important;inset:0!important}}
+
+/* Nationwide layout: use left-hand space for selected course, full-height national map. */
+#dashboard .g-subgrid{grid-template-columns:minmax(0,47%) minmax(0,1fr)!important;grid-template-areas:"courses map" "details map";grid-template-rows:auto 1fr;gap:12px;align-items:start}
+#dashboard .g-course-column{grid-area:courses;min-width:0}
+#dashboard .g-map-column{grid-area:map;min-width:0}
+#dashboard #gDetail{grid-area:details;min-width:0;padding:10px!important;margin:0!important}
+#dashboard .g-list{max-height:clamp(210px,30vh,300px);overflow:auto}
+.g-map-title{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#gOverview{height:clamp(680px,80vh,850px)!important;max-height:none!important}
+@media(min-width:1000px){#dashboard .g-map-column{position:sticky;top:110px}}
+@media(max-width:850px){#dashboard .g-subgrid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"courses" "map" "details";grid-template-rows:auto auto auto}#gOverview{height:clamp(480px,74vh,650px)!important}#dashboard .g-list{max-height:250px}}
+#hero[data-page="0"] .bike-art::before{display:none!important}
 </style></html>
