@@ -11,7 +11,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
  assert(m.photo.includes('changseon-lachiveum-user.webp'));assert.equal(await p.locator('#gDetail .gil-stop-grid>div').count(),10);
  assert(m.search<=(width>1000?350:width));if(width>1000){assert(m.a.right<=m.b.left&&m.b.right<=m.c.left,JSON.stringify(m));assert(Math.abs(m.b.top-m.c.top)<5);assert(m.b.width>m.a.width&&m.b.width>m.c.width);assert(m.d.top>=m.b.bottom)}
  assert(m.body<=width+4,'horizontal overflow '+JSON.stringify(m));
- assert(await p.locator('#gDetail .gil-poi-card').count()>=3);await p.locator('.gil-course-gallery img').first().evaluate(e=>e.decode());assert(await p.locator('#gRouteMap .gil-naver-map').count());
+ assert(await p.locator('#gDetail .gil-poi-card').count()>=3);await p.locator('.gil-course-gallery img').first().evaluate(e=>e.decode());const image=await p.locator('.gil-course-gallery img').first().evaluate(e=>({w:e.clientWidth,h:e.clientHeight,nw:e.naturalWidth,nh:e.naturalHeight,card:e.closest('figure').clientWidth}));assert(Math.abs(image.w-image.card)<=2,JSON.stringify(image));assert(Math.abs(image.h-image.w*image.nh/image.nw)<=2,JSON.stringify(image));assert(await p.locator('#gRouteMap .gil-naver-map').count());
  await p.locator('#gList [data-key="r2"]').click();await p.waitForFunction(()=>document.querySelector('#gRouteTitle').textContent.includes('창선')===false);
  assert(await p.locator('#gOverview .gil-naver-map').count());assert(!calls.some(x=>x.includes('oilpick-api')||x.includes('oapi.map.naver')));
  assert.equal(errors.length,0,errors.join('\n'));
