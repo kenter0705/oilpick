@@ -2,7 +2,7 @@ name: Validate bicycle three-column maps and gallery
 on:
   push:
     branches: [work/bicycle-layout-gallery-20261228]
-    paths: ['scripts/apply-bicycle-layout-gallery.py', 'scripts/fix-bicycle-map-coverage.py']
+    paths: ['scripts/apply-bicycle-layout-gallery.py', 'scripts/fix-bicycle-map-coverage.py', 'scripts/apply-clean-sunset-banner.py']
 permissions:
   contents: write
 jobs:
@@ -13,7 +13,7 @@ jobs:
       - run: |
           git rev-parse HEAD
           sha256sum oilpick-bicycle.html assets/changseon-lachiveum-user.webp
-          python scripts/fix-bicycle-map-coverage.py
+          python scripts/apply-clean-sunset-banner.py
           npm install --no-save playwright
           npx playwright install chromium
       - run: |
@@ -28,5 +28,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add oilpick-bicycle.html
-          git commit -m 'Keep selected bicycle course map visible without GPS geometry'
+          git commit -m 'Apply clean panoramic cycling banner and independent title panel'
           git push origin HEAD:work/bicycle-layout-gallery-20261228
