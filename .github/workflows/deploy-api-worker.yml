@@ -65,13 +65,18 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import json, urllib.parse, urllib.request
+          import json, urllib.parse, urllib.request, urllib.error
           base = "https://oilpick-api.kenter6746060.workers.dev/api/gilmaru/naver/"
           def get(path, **params):
               u = base + path + "?" + urllib.parse.urlencode(params)
-              req = urllib.request.Request(u, headers={"Origin":"https://kenter0705.github.io","Accept":"application/json","Cache-Control":"no-cache"})
-              with urllib.request.urlopen(req, timeout=20) as res:
-                  body = json.load(res)
+              req = urllib.request.Request(u, headers={"Origin":"https://kenter0705.github.io","Accept":"application/json","Cache-Control":"no-cache","User-Agent":"Oilpick-Deployment-Check/1.0"})
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as res:
+                      body = json.load(res)
+              except urllib.error.HTTPError as e:
+                  try: reason = json.load(e).get("error","unknown")
+                  except Exception: reason = "non-json"
+                  raise RuntimeError(f"NAVER {path}: HTTP {e.code}, {reason}") from None
               assert body.get("ok") is True, "NAVER gateway failed"
               return body
           addr = get("geocode", query="경상남도 남해군 창선면")

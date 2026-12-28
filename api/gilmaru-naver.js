@@ -9,7 +9,7 @@ const coord=v=>{
   return Number.isFinite(x)&&Number.isFinite(y)&&x>=124&&x<=132&&y>=32&&y<=39?[x,y]:null;
 };
 const nonnegative=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
-export async function handleGilmaruNaver(request,env,fetcher=fetch){
+export async function handleGilmaruNaver(request,env,fetcher=(...args)=>globalThis.fetch(...args)){
   const url=new URL(request.url);
   const operation=url.pathname==='/api/gilmaru/naver/config'?'config':url.pathname==='/api/gilmaru/naver/geocode'?'geocode':url.pathname==='/api/gilmaru/naver/directions'?'directions':null;
   if(!operation)return null;
@@ -54,12 +54,15 @@ export async function handleGilmaruNaver(request,env,fetcher=fetch){
     if(!(await limiter.limit({key:'naver:'+operation+':'+ip})).success)return fail('RATE_LIMIT',429);
     if(!(await limiter.limit({key:'naver:shared:'+api})).success)return fail('RATE_LIMIT',429);
   }catch{return fail('RATE_LIMITER_UNAVAILABLE',503)}
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
+  let phase='FETCH';
   try{
     const response=await fetcher(BASE+endpoint+'?'+params,{headers:{
       'x-ncp-apigw-api-key-id':env.NAVER_MAP_CLIENT_ID,
       'x-ncp-apigw-api-key':env.NAVER_MAP_CLIENT_SECRET,Accept:'application/json'
-    },signal:AbortSignal.timeout(12000),redirect:'error'});
+    },signal:ctl.signal,redirect:'manual'});
     if(!response.ok)return fail('NAVER_UPSTREAM_'+response.status,response.status===429?429:502);
+    phase='PARSE';
     const body=await response.json();
     if(operation==='geocode'){
       if(body.status!=='OK'||!Array.isArray(body.addresses))return fail('NAVER_GEOCODE_INVALID',502);
@@ -81,5 +84,5 @@ export async function handleGilmaruNaver(request,env,fetcher=fetch){
       return [{name:String(s.name||''),pointIndex:s.pointIndex,pointCount:s.pointCount,distance:nonnegative(s.distance)?s.distance:null,speed:nonnegative(s.speed)?s.speed:null,congestion:Number.isInteger(s.congestion)?s.congestion:null}];
     });
     return json({ok:true,source:'Naver Maps',api,option,paths:[path.map(([x,y])=>[y,x])],distance:summary.distance,duration:summary.duration/1000,tollFare:nonnegative(summary.tollFare)?summary.tollFare:null,fuelPrice:nonnegative(summary.fuelPrice)?summary.fuelPrice:null,sections,waypointDistance:null,highwayOnly:false});
-  }catch{return fail('NAVER_UNAVAILABLE',502)}
+  }catch(e){return fail('NAVER_'+phase+'_'+(e?.name==='AbortError'?'TIMEOUT':e?.name==='TypeError'?'TYPE_ERROR':'FAILED'),502)}finally{clearTimeout(timer)}
 }
