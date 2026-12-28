@@ -1,0 +1,43 @@
+name: Naver Maps staged regression
+on:
+  push:
+    branches: ['work/naver-maps-20261228']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Archive complete original repository and verify SHA-256
+        run: |
+          set -eu
+          BASE=da974b4f54569e87a7bdd4fce5612fc5721191b5
+          test "$(git rev-parse refs/remotes/origin/backup/pre-naver-maps-20261228)" = "$BASE"
+          mkdir -p backup-verification
+          git archive --format=tar.gz --output=backup-verification/oilpick-before-naver.tar.gz "$BASE"
+          cd backup-verification
+          sha256sum oilpick-before-naver.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          tar -tzf oilpick-before-naver.tar.gz > archive-files.txt
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oilpick-pre-naver-full-backup
+          path: backup-verification/
+          retention-days: 90
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Mocked API regression
+        run: node --test tests/naver-maps.test.mjs
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Actual route markup desktop and mobile with mocked network
+        run: node tests/naver-route-ui.cjs

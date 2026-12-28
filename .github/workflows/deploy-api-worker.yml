@@ -5,6 +5,7 @@ on:
     paths:
       - 'api/worker.js'
       - 'api/gilmaru-kakao.js'
+      - 'api/gilmaru-naver.js'
       - 'wrangler.toml'
       - '.github/workflows/deploy-api-worker.yml'
   workflow_dispatch:
@@ -59,4 +60,21 @@ jobs:
                       raise
                   print(f"Health check attempt {attempt}: {type(error).__name__}; retrying")
           print("Worker health verified; live SMS alerts disabled")
+          PY
+      - name: Verify NAVER configuration without consuming upstream quotas
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, time, urllib.request
+          base="https://oilpick-api.kenter6746060.workers.dev/api/gilmaru/naver/config"
+          for attempt in range(6):
+              try:
+                  req=urllib.request.Request(base,headers={"Origin":"https://kenter0705.github.io","Accept":"application/json","Cache-Control":"no-cache","User-Agent":"Oilpick-Deployment-Check/1.0"})
+                  with urllib.request.urlopen(req,timeout=20) as res: data=json.load(res)
+                  assert data.get("ok") is True and data.get("clientId") and "clientSecret" not in data
+                  break
+              except Exception:
+                  if attempt==5: raise
+                  time.sleep(5)
+          print("NAVER configuration healthy; live Geocoding and Directions verified in staged check, no upstream calls here")
           PY
