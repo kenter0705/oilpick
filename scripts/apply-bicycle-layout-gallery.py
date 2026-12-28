@@ -19,3 +19,5 @@ if s.endswith('</html>'):
 else: s+='\n'+css
 p.write_text(s)
 print('NEW SHA256',hashlib.sha256(p.read_bytes()).hexdigest())
+
+# Mobile search spans the available screen width by design.
