@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'api/worker.js'
+      - 'api/gilmaru-kakao.js'
       - 'wrangler.toml'
       - '.github/workflows/deploy-api-worker.yml'
   workflow_dispatch:
@@ -31,7 +32,8 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+          wranglerVersion: '4.81.0'
+          command: deploy --keep-vars
       - name: Verify deployed Worker health
         shell: bash
         run: |
@@ -49,6 +51,7 @@ jobs:
                       data = json.load(response)
                   assert data.get("ok") is True and data.get("service") == "oilpick-api", "Unexpected Worker health response"
                   assert data.get("liveSmsAlertsEnabled") is False, "Live SMS alerts must be disabled"
+                  assert data.get("kakaoRateLimitConfigured") is True, "Kakao rate limiter binding missing"
                   assert data.get("opinetConfigured") is True and data.get("opinetBudgetConfigured") is True, "Required Oilpick configuration missing"
                   break
               except Exception as error:
