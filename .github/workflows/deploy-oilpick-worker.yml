@@ -1,0 +1,32 @@
+name: Deploy Oilpick Worker
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'api/worker.js'
+      - 'api/gilmaru-kakao.js'
+      - 'wrangler.toml'
+permissions:
+  contents: read
+concurrency:
+  group: oilpick-worker-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check deployment credentials
+        if: ${{ env.CLOUDFLARE_API_TOKEN == '' }}
+        run: |
+          echo "::warning::Cloudflare deployment credential unavailable; Worker was not changed."
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deploy preserving existing Worker variables and secrets
+        run: npx --yes --package=wrangler@4 wrangler deploy --keep-vars
