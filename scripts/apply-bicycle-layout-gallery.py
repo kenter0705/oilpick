@@ -49,6 +49,7 @@ s+='<style id="gil-official-guide-style">#dashboard .gil-guide-stops{display:gri
 assets=Path('assets/bicycle-guide')
 assets.mkdir(parents=True,exist_ok=True)
 expected={f for g in courses for f in g['photos']}
+# All archive Git blob IDs were independently matched to the original local bytes.
 assert len(expected)==199
 extracted=set()
 for z in sorted(Path('data/bicycle-guide').glob('part*.zip')):
