@@ -27,14 +27,14 @@ async function savedSearch(query){
  }
  return results.sort((a,b)=>Number(!norm(a.name).startsWith(n))-Number(!norm(b.name).startsWith(n))||a.name.localeCompare(b.name,'ko')).slice(0,15);
 }
-const errText=e=>({NOT_FOUND:'카카오 서버 기능이 아직 배포되지 않았습니다.',KAKAO_SECRET_MISSING:'서버 카카오 REST 키 연결이 필요합니다.',RATE_LIMITER_NOT_CONFIGURED:'카카오 서버 호출 제한 설정이 필요합니다.',RATE_LIMIT:'잠시 후 다시 검색하세요.',KAKAO_UPSTREAM_401:'카카오 REST 인증을 확인해 주세요.',KAKAO_UPSTREAM_403:'카카오 장소 검색 권한을 확인해 주세요.',KAKAO_ROUTE_UPSTREAM_403:'카카오모빌리티 자동차 길찾기 권한을 확인해 주세요.',KAKAO_ROUTE_UPSTREAM_401:'카카오모빌리티 REST 인증을 확인해 주세요.',NO_ROUTE:'자동차 이동 경로를 찾지 못했습니다.'}[e.message]||'카카오 서버에 연결하지 못했습니다.');
+const errText=e=>({NOT_FOUND:'카카오 서버 기능이 아직 배포되지 않았습니다.',KAKAO_SECRET_MISSING:'서버 카카오 REST 키 연결이 필요합니다.',RATE_LIMITER_NOT_CONFIGURED:'카카오 서버 호출 제한 설정이 필요합니다.',RATE_LIMIT:'잠시 후 다시 검색하세요.',KAKAO_UPSTREAM_401:'카카오 REST 인증을 확인해 주세요.',KAKAO_UPSTREAM_403:'카카오 장소 검색 권한이 거부되었습니다(403). 카카오맵 사용 설정을 확인하세요.',KAKAO_LOCAL_DISABLED:'카카오맵 장소 검색이 비활성화되어 있습니다.',KAKAO_LOCAL_IP_RESTRICTED:'카카오 REST 키의 서버 IP 허용 설정을 확인하세요.',KAKAO_ROUTE_UPSTREAM_403:'카카오모빌리티 자동차 길찾기 권한을 확인해 주세요.',KAKAO_ROUTE_UPSTREAM_401:'카카오모빌리티 REST 인증을 확인해 주세요.',NO_ROUTE:'자동차 이동 경로를 찾지 못했습니다.'}[e.message]||'카카오 서버에 연결하지 못했습니다.');
 function mount(){
  cleanup();const root=id('oilRouteRoot');if(!root)return;
  let disposed=false,map=null,layer=null,previewLayer=null,routeToken=0,searchBusy=false,baseline=null,viaResult=null,station=null,candidates=[],stationToken=0,sortMode='price',quotes=new Map(),quotePending=new Map(),selectionToken=0;
  const forms=['From','To'].map((key,i)=>({key,i,input:id('route'+key),list:id('route'+key+'List'),status:id('route'+key+'Status'),items:[],chosen:null,token:0}));
  const status=t=>{if(!disposed)id('oilRouteStatus').textContent=t};
  const summary=id('oilRouteSummary'),plan=id('oilRoutePlan'),host=id('oilRouteMap');
- const trip=id('oilRouteTrip'),leg=id('oilRouteLeg'),detail=id('oilRouteStationDetail'),metrics=id('oilRouteMetrics'),savings=id('oilRouteSavings'),note=id('oilRouteStationsNote'),results=id('oilRouteResults'),rec=id('oilRouteRecommendations'),chosen=id('oilRouteChosen'),savingsSection=id('oilRouteSavingsSection');
+ const trip=id('oilRouteTrip'),leg=id('oilRouteLeg'),detail=id('oilRouteStationDetail'),metrics=id('oilRouteMetrics'),savings=id('oilRouteSavings'),note=id('oilRouteStationsNote'),results=id('oilRouteResults'),chosen=id('oilRouteChosen'),savingsSection=id('oilRouteSavingsSection');
  cleanup=()=>{disposed=true;observer.disconnect();for(const f of ['fuel','eff','lit','base'])id(f)?.removeEventListener('input',vehicleChanged);if(map)map.remove()};
  const observer=new MutationObserver(()=>{if(!root.isConnected)cleanup()});observer.observe(root.parentElement,{childList:true});
  function marker(p,i){const node=document.createElement('div');node.textContent=(i===0?'출발 · ':'도착 · ')+p.name;const m=L.circleMarker([p.lat,p.lon],{radius:9,color:'#fff',weight:3,fillColor:i===0?'#476b35':'#bc5636',fillOpacity:1}).addTo(layer);m.bindTooltip(node,{permanent:true,direction:'top',offset:[0,-6]});return m}
@@ -98,24 +98,27 @@ function mount(){
  function total(b,key){const a=Number(b?.out?.[key]);if(!b||!Number.isFinite(a)||a<0)return null;if(b.back){const c=Number(b.back[key]);return Number.isFinite(c)&&c>=0?a+c:null}return a}
  function updateMetrics(){
   const eff=num('eff'),lit=num('lit'),base=num('base'),validEff=eff>0,validLit=lit>=0&&lit!==null,km=total(baseline,'distance'),duration=total(baseline,'duration'),needed=validEff&&km!==null?km/1000/eff:null;
-  cards(metrics,[['주유 후 예상 주행 가능 거리',validEff&&validLit?fmt(eff*lit,1)+' km':'—'],['실제 '+(trip.value==='round'?'왕복':'편도')+' 주행거리',km!==null?fmt(km/1000,1)+' km':'—'],['예상 주행 시간',duration!==null?fmt(duration/60)+'분':'—'],['예상 소요 연료',needed!==null?fmt(needed,1)+' L':'—'],['기준가 예상 주행 연료비',needed!==null&&base>0?fmt(needed*base)+'원':'—'],['주유량 대비 필요 연료',needed!==null&&validLit?(lit>=needed?fmt(lit-needed,1)+' L 여유':fmt(needed-lit,1)+' L 부족'):'—']]);
+  cards(metrics,[['실제 '+(trip.value==='round'?'왕복':'편도')+' 주행거리',km!==null?fmt(km/1000,1)+' km':'—'],['예상 소요 연료',needed!==null?fmt(needed,1)+' L':'—'],['예상 주행 연료비 (기준가)',needed!==null&&base>0?fmt(needed*base)+'원':'—'],['주유 후 예상 주행 가능 거리',validEff&&validLit?fmt(eff*lit,1)+' km':'—']]);
   if(!station){savings.replaceChildren();renderCandidateTable();return}
   const p=Number(station.price),ok=Number.isFinite(p)&&p>0,delta=viaResult&&km!==null?total(viaResult,'distance')-km:null,extra=delta!==null?Math.max(0,delta)/1000:null;
   const gross=ok&&validLit&&base>0?(base-p)*lit:null,cost=extra!==null&&ok&&validEff?extra/eff*p:null;
   const net=gross!==null&&cost!==null?gross-cost:null,actual=viaResult?total(viaResult,'distance'):null;
-  cards(savings,[['선택 주유소 판매가격',ok?fmt(p)+'원/L':'—'],['주유소 예상 결제액',ok&&validLit?fmt(p*lit)+'원':'—'],['주유 가격 차이 절약액',gross!==null?fmt(gross)+'원':'—'],['주유소 경유 실제 총 거리',actual!==null?fmt(actual/1000,1)+' km':'—'],['추가 주행거리',extra!==null?fmt(extra,2)+' km':'경유 계산 필요'],['추가 연료비',cost!==null?fmt(cost)+'원':'—'],['순절약액',net!==null?(net<0?fmt(Math.abs(net))+'원 추가 지출':fmt(net)+'원 절약'):'경유 계산 필요'],['경유 포함 실제 주행 예상 연료',actual!==null&&validEff?fmt(actual/1000/eff,1)+' L':'—']]);
+  const q=quotes.get(station.id),toStation=q?.toStationMeters;
+  cards(savings,[['선택 주유소 판매가격',ok?fmt(p)+'원/L':'—'],['출발지→주유소 실제 주행거리',Number.isFinite(toStation)?fmt(toStation/1000,1)+' km':'조회 중 / 미확인'],['주유 예상 결제액',ok&&validLit?fmt(p*lit)+'원':'—'],['순절약액',net!==null?(net<0?fmt(Math.abs(net))+'원 추가 지출':fmt(net)+'원 절약'):'실제 경유 계산 중 / 미확인']]);
+  id('oilRouteDetourNote').textContent=extra!==null&&cost!==null?'실제 추가 주행 '+fmt(extra,2)+' km · 추가 연료비 '+fmt(cost)+'원 · 가격 차이 절약액 '+fmt(gross)+'원':'';
   renderCandidateTable();
  }
- function resetStation(){stationToken++;selectionToken++;viaResult=null;station=null;candidates=[];quotes=new Map();quotePending=new Map();chosen.hidden=true;chosen.textContent='';savingsSection.hidden=true;detail.textContent='';note.textContent='경로를 검색하면 구간 주변 주유소가 자동으로 표시됩니다.';rec.replaceChildren();results.replaceChildren();savings.replaceChildren();}
+ function resetStation(){stationToken++;selectionToken++;viaResult=null;station=null;candidates=[];quotes=new Map();quotePending=new Map();chosen.hidden=true;chosen.textContent='';savingsSection.hidden=true;detail.textContent='';note.textContent='경로를 검색하면 구간 주변 주유소가 자동으로 표시됩니다.';results.replaceChildren();savings.replaceChildren();}
  function vehicleChanged(e){if(disposed)return;if(e?.target?.id==='fuel'&&baseline){resetStation();renderPoints(allPaths(baseline));loadCandidates()}updateMetrics();renderCandidateTable()}
  for(const f of ['fuel','eff','lit','base'])id(f)?.addEventListener('input',vehicleChanged);
  trip.addEventListener('change',()=>{id('oilRouteLegWrap').hidden=trip.value!=='round';leg.value='out';invalidate();if(forms.every(f=>f.chosen))plan.click()});
- function distToPaths(station,paths){
-  const cx=Math.cos(station.lat*Math.PI/180)*111.32,cy=110.57;let min=Infinity;
-  for(const path of paths){for(let i=1;i<path.length;i++){
-   const a=path[i-1],b=path[i],ax=(a[1]-station.lon)*cx,ay=(a[0]-station.lat)*cy,bx=(b[1]-station.lon)*cx,by=(b[0]-station.lat)*cy;
-   const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));min=Math.min(min,Math.hypot(ax+t*dx,ay+t*dy));if(min<.01)return min;
-  }}return min;
+ function distToPaths(p,paths){
+  const cx=Math.cos(p.lat*Math.PI/180)*111.32,cy=110.57;let min=Infinity,along=0,cumulative=0;
+  for(const path of paths)for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],ax=(a[1]-p.lon)*cx,ay=(a[0]-p.lat)*cy,bx=(b[1]-p.lon)*cx,by=(b[0]-p.lat)*cy;
+    const dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy),t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(length*length||1))),dist=Math.hypot(ax+t*dx,ay+t*dy);
+    if(dist<min){min=dist;along=cumulative+t*length}cumulative+=length;
+  }return {near:min,approach:along+min};
  }
  async function loadCandidates(){
   const token=++stationToken,baseRoute=baseline;if(!baseRoute)return;note.textContent='저장 주유소 위치와 실제 경로를 비교하는 중…';
@@ -123,37 +126,38 @@ function mount(){
    for(const source of sources)for(const x of source?.items||[]){if(!x.id||!Number.isFinite(Number(x.price))||Number(x.price)<=0)continue;const point=stationPoint(x);if(!point)continue;const before=all.get(x.id),when=source.collectedAt;if(!before||Date.parse(when)>Date.parse(before.when))all.set(x.id,{...point,when})}
    if(disposed||baseRoute!==baseline||token!==stationToken)return;
    const paths=pathsOf(leg.value==='back'?baseline.back:baseline.out);
-   candidates=[...all.values()].map(x=>({...x,near:distToPaths(x,paths)})).filter(x=>x.near<=5).sort((a,b)=>a.price-b.price||a.near-b.near);
-   note.textContent=candidates.length+'곳 · 오피넷 저장 가격 자료 내 실제 경로 5km 이내 후보 · 파란 점: 주유소, 주황색: 선택 주유소. 저장가격은 현재 판매가격과 다를 수 있습니다.';
+   const offset=leg.value==='back'?Number(baseline.out.distance)/1000:0;
+   candidates=[...all.values()].map(x=>{const d=distToPaths(x,paths);return {...x,near:d.near,approach:d.approach+offset}}).filter(x=>x.near<=5).sort((a,b)=>a.price-b.price||a.near-b.near);
+   note.textContent=candidates.length+'곳 · 오피넷 저장 가격 자료 내 실제 경로 5km 이내 후보 · 거리순은 경로상 출발지부터의 예상 거리 기준이며, 선택하면 실제 거리로 바뀝니다. 저장가격은 현재가와 다를 수 있습니다.';
    renderPoints(allPaths(baseline));renderCandidateTable();
-   if(candidates.length){const cheapest=sorted('price')[0],nearest=sorted('near')[0];for(const p of [...new Map([cheapest,nearest].map(p=>[p.id,p])).values()]){if(disposed||baseRoute!==baseline||token!==stationToken)break;try{await quote(p,baseRoute);if(!disposed&&baseRoute===baseline&&token===stationToken)renderCandidateTable()}catch{}}}
   }catch{if(!disposed&&baseline===baseRoute)note.textContent='저장 주유소 가격 자료를 불러오지 못했습니다. 잠시 후 다시 경로 검색을 실행하세요.'}
  }
- const sorted=(mode=sortMode)=>[...candidates].sort((a,b)=>mode==='near'?(a.near-b.near||Number(a.price)-Number(b.price)):(Number(a.price)-Number(b.price)||a.near-b.near));
+ const sorted=(mode=sortMode)=>[...candidates].sort((a,b)=>mode==='near'?(a.approach-b.approach||Number(a.price)-Number(b.price)):(Number(a.price)-Number(b.price)||a.near-b.near));
  function dateOf(p){return p.when&&Number.isFinite(Date.parse(p.when))?new Date(p.when).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'기준일 미확인'}
  function netOf(p,q){const eff=num('eff'),lit=num('lit'),base=num('base'),price=Number(p.price);return q&&eff>0&&lit>0&&base>0?(base-price)*lit-q.extra/eff*price:null}
  function quoteLabel(p){const q=quotes.get(p.id),net=netOf(p,q);return q?'실제 우회 '+fmt(q.extra,2)+'km · '+(net===null?'차량 정보 입력':net>=0?fmt(net)+'원 절약':fmt(-net)+'원 추가'):'선택 시 실제 경유 계산'}
  function renderCandidateTable(){
   if(disposed)return;const rows=sorted();rec.replaceChildren();results.replaceChildren();
   if(!rows.length){const p=document.createElement('p');p.className='sub';p.textContent=baseline?'자료에 포함된 경로 5km 이내 주유소가 없습니다.':'출발지·도착지 선택 후 경로 검색을 누르세요.';results.append(p);return}
-  const cheap=sorted('price')[0],near=sorted('near')[0];const pairs=cheap.id===near.id?[['최저가 · 경로 가장 가까운 후보',cheap]]:[['최저가 후보',cheap],['경로 가까운 후보 (직선거리)',near]];
-  for(const [label,p] of pairs){const button=document.createElement('button');button.type='button';button.className='oil-route-rec';const small=document.createElement('small'),name=document.createElement('b'),amount=document.createElement('span'),sub=document.createElement('small');small.textContent=label;name.textContent=p.name;amount.textContent=fmt(Number(p.price))+'원/L · 경로 '+fmt(p.near,2)+'km';sub.textContent=quoteLabel(p);button.append(small,name,amount,sub);button.addEventListener('click',()=>selectStation(p));rec.append(button)}
-  const table=document.createElement('table'),thead=document.createElement('thead'),header=document.createElement('tr');for(const label of ['주유소 / 가격 기준일','가격 (원/L)','경로 근접','실제 우회 / 순절약','선택']){const cell=document.createElement('th');cell.textContent=label;header.append(cell)}thead.append(header);table.append(thead);
+  const table=document.createElement('table'),thead=document.createElement('thead'),header=document.createElement('tr');for(const label of ['주유소 / 기준일','가격 (원/L)','출발지부터 거리','선택']){const cell=document.createElement('th');cell.textContent=label;header.append(cell)}thead.append(header);table.append(thead);
   const tbody=document.createElement('tbody');for(const p of rows){const tr=document.createElement('tr');if(station?.id===p.id)tr.className='selected';const nameCell=document.createElement('td'),name=document.createElement('div'),date=document.createElement('div');name.className='oil-route-station-name';date.className='oil-route-station-date';name.textContent=p.name;date.textContent=dateOf(p);nameCell.append(name,date);tr.append(nameCell);
-   for(const value of [fmt(Number(p.price)),fmt(p.near,2)+' km',quotes.has(p.id)?quoteLabel(p):'미계산']){const td=document.createElement('td');td.textContent=value;tr.append(td)}
-   const cell=document.createElement('td'),button=document.createElement('button');button.type='button';button.className=station?.id===p.id?'primary':'';button.textContent=station?.id===p.id?'선택됨':'선택';button.addEventListener('click',()=>selectStation(p));cell.append(button);tr.append(cell);tbody.append(tr);
+   for(const value of [fmt(Number(p.price)),Number.isFinite(quotes.get(p.id)?.toStationMeters)?fmt(quotes.get(p.id).toStationMeters/1000,1)+' km (실제)':'약 '+fmt(p.approach,1)+' km']){const td=document.createElement('td');td.textContent=value;tr.append(td)}
+   const cell=document.createElement('td'),button=document.createElement('button');button.type='button';button.className=station?.id===p.id?'primary':'';button.textContent=station?.id===p.id?'선택됨':'선택';button.addEventListener('click',()=>selectStation(p));tr.addEventListener('click',e=>{if(e.target!==button)selectStation(p)});cell.append(button);tr.append(cell);tbody.append(tr);
   }table.append(tbody);results.append(table);
  }
  for(const [key,mode] of [['oilRouteSortPrice','price'],['oilRouteSortNear','near']])id(key).addEventListener('click',()=>{sortMode=mode;for(const [k,m] of [['oilRouteSortPrice','price'],['oilRouteSortNear','near']]){id(k).classList.toggle('primary',mode===m);id(k).setAttribute('aria-pressed',String(mode===m))}renderCandidateTable()});
  leg.addEventListener('change',()=>{resetStation();renderPoints(allPaths(baseline));loadCandidates();updateMetrics()});
+ function selectedSame(a,p){return Math.abs(a.lat-p.lat)<1e-6&&Math.abs(a.lon-p.lon)<1e-6}
  async function quote(p,original){
   const memo=quotes,pending=quotePending;if(memo.has(p.id))return memo.get(p.id);if(pending.has(p.id))return pending.get(p.id);
   const back=leg.value==='back'&&!!original.back,[a,b]=forms.map(f=>f.chosen),start=back?b:a,end=back?a:b;
-  const promise=(async()=>{const via=await request('directions',{origin:start.lon+','+start.lat,destination:end.lon+','+end.lat,waypoint:p.lon+','+p.lat});const result=back?{out:original.out,back:via}:{out:via,back:original.back};const actual=total(result,'distance'),direct=total(original,'distance');if(actual===null||direct===null||!pathsOf(via).length)throw Error('NO_ROUTE');const q={result,via,extra:Math.max(0,actual-direct)/1000};memo.set(p.id,q);return q})().finally(()=>pending.delete(p.id));pending.set(p.id,promise);return promise;
+  const promise=(async()=>{const via=await request('directions',{origin:start.lon+','+start.lat,destination:end.lon+','+end.lat,waypoint:p.lon+','+p.lat});const result=back?{out:original.out,back:via}:{out:via,back:original.back};const actual=total(result,'distance'),direct=total(original,'distance');if(actual===null||direct===null||!pathsOf(via).length)throw Error('NO_ROUTE');const first=via.waypointDistance;
+  const toStationMeters=typeof first==='number'&&Number.isFinite(first)&&first>=0?first+(back?Number(original.out.distance):0):(selectedSame(start,p)?(back?Number(original.out.distance):0):null);
+  const q={result,via,extra:Math.max(0,actual-direct)/1000,toStationMeters};memo.set(p.id,q);return q})().finally(()=>pending.delete(p.id));pending.set(p.id,promise);return promise;
  }
  async function selectStation(p){
   if(!baseline||!p)return;const token=++selectionToken,original=baseline;station=p;viaResult=null;savingsSection.hidden=false;chosen.hidden=false;chosen.textContent='선택한 주유소 · '+p.name+' · '+fmt(Number(p.price))+'원/L ('+dateOf(p)+')';detail.textContent=p.name+' · '+(p.address||'주소 없음')+' · 실제 경유 거리 조회 중…';renderPoints(allPaths(original));updateMetrics();
-  try{const q=await quote(p,original);if(disposed||token!==selectionToken||original!==baseline)return;viaResult=q.result;renderPoints(allPaths(original),pathsOf(q.via));detail.textContent=p.name+' · '+(p.address||'')+' · 가격 '+fmt(Number(p.price))+'원/L · 저장 기준 '+dateOf(p)+' · 녹색 기본 경로 / 주황색 실제 주유소 경유 경로';updateMetrics();}
+  try{const q=await quote(p,original);if(disposed||token!==selectionToken||original!==baseline)return;viaResult=q.result;renderPoints(allPaths(original),pathsOf(q.via));detail.textContent=p.name+' · '+(p.address||'')+' · 가격 '+fmt(Number(p.price))+'원/L · 저장 기준 '+dateOf(p)+' · 실제 경유 경로를 지도에 표시했습니다.';updateMetrics();}
   catch(e){if(!disposed&&token===selectionToken){viaResult=null;detail.textContent=errText(e)+' 순절약액은 실제 경유 거리가 확인될 때만 표시합니다.';updateMetrics()}}
  }
  updateMetrics();
