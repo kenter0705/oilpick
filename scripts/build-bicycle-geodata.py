@@ -14,7 +14,7 @@ def country(code):
  matches=[shape(f['geometry']) for f in features if f['properties'].get('ADM0_A3')==code]
  assert matches,code
  return unary_union(matches).buffer(0)
-kor=country('KOR');extent=box(120,29,136,43)
+kor=country('KOR');extent=box(80,5,170,75)
 adjacent=unary_union([country(k) for k in ['PRK','CHN','JPN','RUS','TWN']]).intersection(extent)
 allowed=kor.buffer(.24).difference(adjacent).intersection(extent)
 mask=extent.difference(allowed).simplify(.003,preserve_topology=True)
