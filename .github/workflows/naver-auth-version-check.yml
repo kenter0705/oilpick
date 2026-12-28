@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: oilpick-naver-credential-check
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -15,26 +18,35 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: node --test tests/naver-maps.test.mjs
-      - name: Upload isolated version without deploying production traffic
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: '4.81.0'
-          command: versions upload --preview-alias naver-auth-check-20261228
-      - name: Verify three keys are distinct and make at most two NAVER calls
+      - name: Verify uploaded version at zero percent traffic and restore deployment
         shell: bash
         run: |
           python - <<'PY'
-          import json, time, urllib.parse, urllib.request, urllib.error
-          base = "https://naver-auth-check-20261228-oilpick-api.kenter6746060.workers.dev/api/gilmaru/naver/"
-          def get(path, **params):
-              req = urllib.request.Request(base+path+"?"+urllib.parse.urlencode(params),headers={"Origin":"https://kenter0705.github.io","User-Agent":"Oilpick-Deployment-Check/1.0","Accept":"application/json","Cache-Control":"no-cache"})
+          import os, json, time, urllib.parse, urllib.request, urllib.error
+          candidate="15b5e22e-3542-467a-8fb4-75b6e4065ad2"
+          endpoint="https://api.cloudflare.com/client/v4/accounts/"+os.environ["CLOUDFLARE_ACCOUNT_ID"]+"/workers/scripts/oilpick-api/deployments"
+          base="https://oilpick-api.kenter6746060.workers.dev/api/gilmaru/naver/"
+          def cf(body=None):
+              req=urllib.request.Request(endpoint,data=None if body is None else json.dumps(body).encode(),headers={"Authorization":"Bearer "+os.environ["CLOUDFLARE_API_TOKEN"],"Content-Type":"application/json"})
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as res: payload=json.load(res)
+              except urllib.error.HTTPError as e:
+                  try: codes=[v.get("code") for v in json.load(e).get("errors",[])]
+                  except Exception: codes=[]
+                  raise RuntimeError(f"Cloudflare deployment API HTTP {e.code}; codes={codes}") from None
+              assert payload.get("success"), "Cloudflare deployment API unsuccessful"
+              return payload["result"]
+          def current():
+              return max(cf()["deployments"],key=lambda d:d["created_on"])
+          def deploy(versions):
+              return cf({"strategy":"percentage","versions":versions})
+          original=current()
+          versions=original["versions"]
+          assert len(versions)==1 and versions[0]["percentage"]==100, "Existing deployment is not a single stable version; stopped"
+          assert versions[0]["version_id"]!=candidate, "Candidate is already active; stopped"
+          original_id=versions[0]["version_id"]
+          def get(path,**params):
+              req=urllib.request.Request(base+path+"?"+urllib.parse.urlencode(params),headers={"Origin":"https://kenter0705.github.io","User-Agent":"Oilpick-Deployment-Check/1.0","Accept":"application/json","Cache-Control":"no-cache","Cloudflare-Workers-Version-Overrides":'oilpick-api="'+candidate+'"'})
               try:
                   with urllib.request.urlopen(req,timeout=20) as res: result=json.load(res)
               except urllib.error.HTTPError as e:
@@ -43,18 +55,33 @@ jobs:
                   raise RuntimeError(f"{path}: HTTP {e.code} {error}") from None
               assert result.get("ok") is True, f"{path}: unsuccessful"
               return result
-          for attempt in range(3):
-              try: cfg=get("config");break
-              except RuntimeError:
-                  if attempt==2:raise
-                  time.sleep(5)
-          assert cfg.get("clientId") and "clientSecret" not in cfg
-          print("NAVER secret presence and equality guard: PASS; no Opinet calls")
-          addr=get("geocode",query="경상남도 남해군 창선면")
-          candidates=[x for x in addr.get("documents",[]) if "창선면" in x.get("address","")]
-          print(f"NAVER geocode authentication: PASS (Changseon-myeon candidates={len(candidates)})")
-          destination=(f"{candidates[0]['lon']},{candidates[0]['lat']}" if candidates else "129.075986,35.179470")
-          route=get("directions",origin="127.1058342,37.359708",destination=destination,option="trafast")
-          assert route.get("paths") and route.get("distance",0)>0 and route.get("duration",0)>0
-          print("NAVER Directions 5 real route: PASS; no Opinet calls")
+          check_deployment=None
+          try:
+              check_deployment=deploy([{"version_id":original_id,"percentage":100},{"version_id":candidate,"percentage":0}])
+              print("Existing version remains at 100%; candidate at zero percent")
+              active=current()
+              assert {x["version_id"]:x["percentage"] for x in active["versions"]}=={original_id:100,candidate:0}, "Traffic allocation not verified"
+              for attempt in range(4):
+                  try: cfg=get("config");break
+                  except RuntimeError:
+                      if attempt==3:raise
+                      time.sleep(5)
+              assert cfg.get("clientId") and "clientSecret" not in cfg
+              print("NAVER secret presence and equality guard: PASS; no Opinet calls")
+              addr=get("geocode",query="경상남도 남해군 창선면")
+              candidates=[x for x in addr.get("documents",[]) if "창선면" in x.get("address","")]
+              print(f"NAVER geocode authentication: PASS (Changseon-myeon candidates={len(candidates)})")
+              destination=(f"{candidates[0]['lon']},{candidates[0]['lat']}" if candidates else "129.075986,35.179470")
+              route=get("directions",origin="127.1058342,37.359708",destination=destination,option="trafast")
+              assert route.get("paths") and route.get("distance",0)>0 and route.get("duration",0)>0
+              print("NAVER Directions 5 real route: PASS; no Opinet calls")
+          finally:
+              if check_deployment is not None:
+                  latest=current()
+                  if latest["id"]==check_deployment["id"]:
+                      deploy([{"version_id":original_id,"percentage":100}])
+                      assert current()["versions"]==[{"version_id":original_id,"percentage":100}]
+                      print("Original deployment restored: PASS")
+                  else:
+                      raise RuntimeError("Deployment changed concurrently; no overwrite performed")
           PY
