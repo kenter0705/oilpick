@@ -203,7 +203,7 @@ const $id=id=>document.getElementById(id),E=v=>esc(String(v??'')),html=(el,t)=>{
 const link=(url,title)=>{try{const u=new URL(url);return u.protocol==='https:'?'<a href="'+E(u.href)+'" target="_blank" rel="noopener noreferrer">'+E(title)+'</a>':''}catch{return ''}};
 const naverLink=(q)=>'https://map.naver.com/p/search/'+encodeURIComponent(q);
 const heroPhoto=document.querySelector('#hero .bike-art img'),previousHeroPhoto=heroPhoto?.getAttribute('src'),previousHeroAlt=heroPhoto?.alt;
-function updateHomeBanner(i){if(!heroPhoto)return;heroPhoto.src=i===0?'./assets/changseon-samcheonpo-bridge.webp':previousHeroPhoto;heroPhoto.alt=i===0?'창선·삼천포대교 재현 이미지':previousHeroAlt}
+function updateHomeBanner(i){if(!heroPhoto)return;heroPhoto.src=i===0?'./assets/changseon-bridge-panorama.webp':previousHeroPhoto;heroPhoto.alt=i===0?'창선·삼천포대교 재현 이미지':previousHeroAlt}
 const originalOpen=openMenu, routes=D.routes, hundred=G100, regNames=[...new Set(hundred.map(x=>x.region))].sort(), norm=x=>String(x).replace(/[\s·()~～-]/g,'').toLowerCase();
 const recordMap=new Map(routes.map(r=>['r'+r.id,{...r,key:'r'+r.id,kind:'route'}]));
 for(const r of hundred){const exact=routes.filter(x=>norm(x.name)===norm(r.name));recordMap.set('h'+r.id,{...r,key:'h'+r.id,kind:'hundred',routeRef:exact.length===1?exact[0].id:null})}
@@ -431,4 +431,9 @@ main{max-width:none!important;width:100%;box-sizing:border-box;padding:12px clam
 @media(min-width:1000px){#dashboard .g-map-column{position:sticky;top:110px}}
 @media(max-width:850px){#dashboard .g-subgrid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"courses" "map" "details";grid-template-rows:auto auto auto}#gOverview{height:clamp(480px,74vh,650px)!important}#dashboard .g-list{max-height:250px}}
 #hero[data-page="0"] .bike-art::before{display:none!important}
+
+/* Approved landscape panorama: exact 2172:480 display ratio, no blur or distortion. */
+#hero[data-page="0"] .bike-art{width:100%!important;height:auto!important;aspect-ratio:2172/480!important;background:none!important;overflow:hidden!important}
+#hero[data-page="0"] .bike-art img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important}
+#hero[data-page="0"] .bike-art::before,#hero[data-page="0"] .bike-art::after{display:none!important}
 </style></html>
