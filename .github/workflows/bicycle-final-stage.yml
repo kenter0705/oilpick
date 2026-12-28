@@ -1,0 +1,49 @@
+name: Bicycle home and NAVER map final stage
+on:
+  push:
+    branches: ['work/bicycle-banner-20261228']
+    paths: ['scripts/apply-bicycle-final.py','scripts/bicycle-naver-map.js','scripts/build-bicycle-geodata.py','.github/workflows/bicycle-final-stage.yml','tests/bicycle-final-test.cjs']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify full original backup reference
+        run: test "$(git rev-parse refs/remotes/origin/backup/pre-bicycle-banner-20261228)" = 9b7ae47160336baa9e70b9f847b5e903d30dc31e
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve public-domain map boundaries and compute planned cycling road loop
+        run: |
+          pip install shapely
+          python scripts/build-bicycle-geodata.py
+      - name: Apply actual home image, NAVER-only rendering and wider layout
+        run: python scripts/apply-bicycle-final.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install and test browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python -m http.server 8772 --bind 127.0.0.1 > /tmp/bicycle-final-http.log 2>&1 &
+          node tests/bicycle-final-test.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bicycle-final-layout-and-route
+          path: |
+            final-banner-*.png
+            data/changseon-bike-loop.json
+            data/bicycle-kr-mask.json
+      - name: Commit checked files in staging
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add oilpick-bicycle.html data/changseon-bike-loop.json data/bicycle-kr-mask.json
+          git commit -m "Complete home panorama, domestic NAVER map and Changseon road loop"
+          git push origin HEAD:refs/heads/work/bicycle-banner-20261228
