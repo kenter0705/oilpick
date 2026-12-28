@@ -27,6 +27,7 @@ jobs:
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add oilpick-bicycle.html
-          git commit -m 'Align desktop route explorer columns and map baselines'
+          git add oilpick-bicycle.html data/public-facilities
+          git rm -r data/public-facilities-archive
+          git commit -m 'Integrate deduplicated public facilities and local spatial lookup'
           git push origin HEAD:work/bicycle-layout-gallery-20261228

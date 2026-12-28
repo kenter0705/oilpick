@@ -1,27 +1,40 @@
 from pathlib import Path
-import hashlib
+import hashlib, zipfile, json, gzip, re
 p=Path('oilpick-bicycle.html')
 original=p.read_bytes()
-assert hashlib.sha256(original).hexdigest()=='95e7401aa636d79307f00f82f8ab679363c85b9e434a640230f83940480b2c70','Unexpected source blob'
+assert hashlib.sha256(original).hexdigest()=='32448aa1999e1bbf7f66abed2e92c4111e6cb037a6f041402ba97f4cf5b8f2a1','Unexpected source'
 s=original.decode('utf-8')
-assert 'gil-official-guide-style' in s and 'gil-course-three-column' in s
-css='''<style id="gil-align-column-bottom">
-@media(min-width:1001px){
-#dashboard .g-subgrid{--gil-row-height:clamp(650px,45vw,840px);grid-template-rows:var(--gil-row-height)!important;align-items:stretch!important;row-gap:12px!important}
-#dashboard .g-subgrid>.g-course-column,#dashboard .g-subgrid>.g-course-map-column,#dashboard .g-subgrid>#gDetail{display:flex!important;flex-direction:column;align-items:stretch;min-height:0!important;height:100%!important;max-height:none!important;box-sizing:border-box;overflow:hidden}
-#dashboard .g-course-column>.g-list{flex:0 1 auto;min-height:0!important;max-height:240px!important;overflow:auto}
-#dashboard .g-course-column>.g-map-column{display:flex!important;flex-direction:column;flex:1 1 0;min-height:0!important;height:auto!important;margin-top:10px!important}
-#dashboard .g-subgrid>.g-course-column #gOverview,#dashboard .g-subgrid>.g-course-map-column #gRouteMap{flex:1 1 0;height:auto!important;max-height:none!important;min-height:0!important;width:100%}
-#dashboard .g-subgrid>.g-course-column #gOverviewStatus,#dashboard .g-subgrid>.g-course-map-column #gRouteLink{height:32px!important;min-height:32px!important;max-height:32px!important;display:flex;align-items:center;flex:0 0 32px;margin:0;padding:3px 0;box-sizing:border-box;overflow:hidden}
-#dashboard .g-subgrid>.g-course-map-column #gRouteLink{justify-content:space-between}
-#dashboard .g-subgrid>.g-course-map-column #gRouteMap[hidden]{display:none!important}
-#dashboard .g-subgrid>#gDetail>.gil-side-scroll{flex:1 1 0;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important}
-#dashboard .g-subgrid>#gDetail>#gLogTrip{flex:0 0 auto;align-self:flex-start;margin-top:8px}
-#dashboard #gCoursePhotos{margin-top:12px!important}
-}
-</style>'''
-assert 'gil-align-column-bottom' not in s
-s+='\n'+css
+def patch(a,b):
+    global s
+    assert s.count(a)==1, ('Unexpected patch match',a[:120],s.count(a))
+    s=s.replace(a,b,1)
+helpers="\nconst gilPublicNames={parking:'자전거보관소',wifi:'무료 Wi-Fi',bell:'안전비상벨',toilet:'화장실',food:'모범음식점',fishing:'낚시터',wash:'세차장',bump:'과속방지턱',cctv:'CCTV'};\nconst gilPublicLabels=Object.values(gilPublicNames);\nconst gilPublicPath='./data/public-facilities/';\nconst gilPublicCache=new Map();\nlet gilPublicManifestPromise=null,gilPublicState={key:'',status:'idle',rows:[]};\nfunction gilPublicManifest(){return gilPublicManifestPromise||(gilPublicManifestPromise=fetch(gilPublicPath+'manifest.json').then(r=>{if(!r.ok)throw Error('시설 인덱스');return r.json()}).catch(e=>{gilPublicManifestPromise=null;throw e}))}\nfunction gilPublicFetch(path){\n if(gilPublicCache.has(path))return gilPublicCache.get(path);\n const promise=fetch(gilPublicPath+path).then(async r=>{if(!r.ok)throw Error('시설 파일');const b=await r.arrayBuffer();const u=new Uint8Array(b);\n if(u[0]===31&&u[1]===139){if(!window.DecompressionStream)throw Error('압축 해제 미지원');return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}\n return JSON.parse(new TextDecoder().decode(b))}).catch(e=>{gilPublicCache.delete(path);throw e});\n gilPublicCache.set(path,promise);if(gilPublicCache.size>100)gilPublicCache.delete(gilPublicCache.keys().next().value);return promise;\n}\nfunction gilPublicTiles(points,radius){\n const keys=new Set();\n for(const p of points){for(let a=Math.floor((p[0]-radius/110)*4);a<=Math.floor((p[0]+radius/110)*4);a++)for(let b=Math.floor((p[1]-radius/85)*4);b<=Math.floor((p[1]+radius/85)*4);b++)keys.add(a+'_'+b)}\n return [...keys];\n}\nfunction gilPublicNearest(rows,points,radius){\n const bins=new Map(),scale=50;\n for(const p of points){const k=Math.floor(p[0]*scale)+'_'+Math.floor(p[1]*scale);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(p)}\n const result=[];\n for(const [category,name,a,b,address,detail,date] of rows){\n  if(!Number.isFinite(a)||!Number.isFinite(b))continue;let d=Infinity;\n  for(let i=Math.floor((a-radius/110)*scale);i<=Math.floor((a+radius/110)*scale);i++)for(let j=Math.floor((b-radius/85)*scale);j<=Math.floor((b+radius/85)*scale);j++)for(const p of bins.get(i+'_'+j)||[])d=Math.min(d,hav(p,[a,b]));\n  if(d<=radius)result.push({name,type:gilPublicNames[category],publicCategory:gilPublicNames[category],p:[a,b],d,address,detail,date});\n }\n return result.sort((a,b)=>a.d-b.d);\n}\nfunction gilPublicNearby(x,r,filter){\n const anchor=courseAnchor(x),points=r?.points||(anchor?[anchor]:[]),group=['CCTV','과속방지턱'].includes(filter)?'traffic':'core';\n const key=x.key+'|'+points.length+'|'+group;\n if(gilPublicState.key===key)return gilPublicState.rows;\n const current={key,status:points.length?'loading':'idle',rows:[]};gilPublicState=current;\n if(!points.length)return [];\n const radius=r?1:2;\n (async()=>{try{\n  const m=await gilPublicManifest(),keys=gilPublicTiles(points,radius).filter(k=>m.tileGroups[k]?.includes(group));\n  let rows=[];\n  for(let i=0;i<keys.length;i+=6){const b=await Promise.all(keys.slice(i,i+6).map(k=>gilPublicFetch('tiles/'+k+'-'+group+'.json.gz')));rows.push(...b.flat())}\n  current.rows=gilPublicNearest(rows,points,radius);current.status='ready';\n }catch(e){current.status='error'}\n if(gilPublicState===current&&selected===x.key&&$id('gDetail'))drawDetail();\n })();\n return [];\n}\nfunction gilPublicCombined(x,r,filter){\n const seen=new Set();\n return [...courseNearby(x,r),...gilPublicNearby(x,r,filter)].sort((a,b)=>a.d-b.d).filter(f=>{const k=norm(f.name)+'|'+f.p.map(v=>Number(v).toFixed(5)).join(',');if(seen.has(k))return false;seen.add(k);return true});\n}\nfunction gilPublicRegion(x){\n const region=String(x.region||'').slice(0,2);\n return ['전남','광주'].includes(region)?'전남·광주':region;\n}\nconst gilPublicRegions=['서울','부산','대구','인천','대전','울산','세종','경기','강원','충북','충남','전북','전남·광주','경북','경남','제주','기타'];\nfunction gilAddressPanel(x){\n const region=gilPublicRegion(x),term=x.key==='feature'?'창선':x.guide?.title?.split(' ')[0]||'';\n return '<details class=\"gil-address-panel\"><summary>주소로 시설 검색</summary><div class=\"gil-address-filters\"><select id=\"gilAddressRegion\">'+gilPublicRegions.map(v=>'<option'+(v===region?' selected':'')+'>'+E(v)+'</option>').join('')+'</select><select id=\"gilAddressType\"><option value=\"\">전체 시설</option>'+Object.entries(gilPublicNames).map(([k,v])=>'<option value=\"'+k+'\">'+E(v)+'</option>').join('')+'</select><input id=\"gilAddressQuery\" value=\"'+E(term)+'\" placeholder=\"시설명 또는 주소\"><button id=\"gilAddressSearch\">검색</button></div><div id=\"gilAddressResults\"></div></details>';\n}\nfunction gilBindAddressSearch(){\n const btn=$id('gilAddressSearch');if(!btn)return;\n btn.onclick=async()=>{const result=$id('gilAddressResults'),q=norm($id('gilAddressQuery').value.trim()),region=$id('gilAddressRegion').value,type=$id('gilAddressType').value;\n if(q.length<2){result.textContent='검색어를 두 글자 이상 입력하세요.';return}\n result.textContent='검색 중';try{const rows=await gilPublicFetch('addresses/'+region+'.json.gz');if(!result.isConnected)return;\n const matches=rows.filter(([c,name,address])=>(!type||type===c)&&norm(name+' '+address).includes(q));\n result.innerHTML=matches.slice(0,30).map(([c,name,address,detail,date])=>'<div class=\"gil-address-result\"><strong>'+E(name)+'</strong><small>'+E(gilPublicNames[c])+' · '+E(address)+'</small>'+(detail?'<small>'+E(detail)+'</small>':'')+link(naverLink(name+' '+address),'지도에서 보기')+'</div>').join('')||'<small>검색 결과 없음</small>';\n if(matches.length>30)result.insertAdjacentHTML('beforeend','<small>'+matches.length+'건 중 30건 표시</small>');\n }catch(e){if(result.isConnected)result.textContent='주소 자료를 불러올 수 없습니다.'}};\n}\n"
+patch('function drawDetail(){const target=$id(\'gDetail\')',helpers+'\nfunction drawDetail(){const target=$id(\'gDetail\')')
+patch("function gilCategory(f){const s=f.type+' '+f.name;", "function gilCategory(f){if(f.publicCategory)return f.publicCategory;const s=f.type+' '+f.name;")
+patch("all=courseNearby(x,r),groups=['전체',...new Set(all.map(gilCategory))]", "all=gilPublicCombined(x,r,gilNearbyFilter),groups=['전체',...new Set([...all.map(gilCategory),...gilPublicLabels])]")
+patch("const sig=x.key+'|'+(r?.points?.length||0)+'|'+gilNearbyFilter+'|'+near.length;", "const sig=x.key+'|'+(r?.points?.length||0)+'|'+gilNearbyFilter+'|'+near.map(v=>v.p.join(',')).join(';');")
+patch("((near.length||isFeature)?'<h3>주변 정보</h3>':'')+ (groups.length>1?'<div class=\"g-tabs\">'+groups.map(t=>'<button data-poi-filter=\"'+E(t)+'\" class=\"'+(t===gilNearbyFilter?'active':'')+'\">'+E(t)+'</button>').join('')+'</div>':'')+", "'<h3>주변 정보</h3><select id=\"gilFacilityFilter\" aria-label=\"주변시설 종류\">'+groups.map(t=>'<option'+(t===gilNearbyFilter?' selected':'')+'>'+E(t)+'</option>').join('')+'</select><small id=\"gilPublicStatus\" class=\"g-muted\">'+(gilPublicState.status==='loading'?'시설 불러오는 중':gilPublicState.status==='error'?'시설 자료 연결 실패':near.length?'':'')+'</small>'+")
+patch("E(v.type)+' · '+v.d.toFixed(2)+' km</small>'+link(naverLink(v.name),'상세 위치')", "E(v.type)+' · '+v.d.toFixed(2)+' km</small>'+(v.detail?'<small class=\"gil-poi-detail\">'+E(v.detail)+'</small>':'')+(v.address?'<small class=\"gil-poi-detail\">'+E(v.address)+'</small>':'')+link(naverLink(v.name+(v.address?' '+v.address:'')),'상세 위치')")
+patch("(isFeature?'<h3>일주 경유지</h3>'+courseStops(x):!guide&&x.route?'<h3>코스 정보</h3><p>'+E(x.route)+'</p>':'')", "gilAddressPanel(x)+(isFeature?'<h3>일주 경유지</h3>'+courseStops(x):!guide&&x.route?'<h3>코스 정보</h3><p>'+E(x.route)+'</p>':'')")
+patch("target.querySelectorAll('[data-poi-filter]').forEach(b=>b.onclick=()=>{gilNearbyFilter=b.dataset.poiFilter;drawDetail()});", "$id('gilFacilityFilter').onchange=()=>{gilNearbyFilter=$id('gilFacilityFilter').value;drawDetail()};gilBindAddressSearch();")
+s+='<style id="gil-public-facility-style">#dashboard #gilFacilityFilter{width:100%;margin:0 0 8px}#dashboard #gilPublicStatus{display:block}#dashboard #gilPublicStatus:empty{display:none}#dashboard .gil-poi-detail{display:block;width:100%;overflow-wrap:anywhere}#dashboard .gil-address-panel{margin:10px 0;border:1px solid #dce5db;padding:8px;border-radius:7px}#dashboard .gil-address-panel summary{cursor:pointer;font-weight:600;color:#36583f}#dashboard .gil-address-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;margin-top:8px}#dashboard .gil-address-filters>*{min-width:0;width:100%;box-sizing:border-box}#dashboard .gil-address-result{display:flex;flex-direction:column;gap:3px;border-bottom:1px solid #e2e7de;padding:8px 0}</style>'
+out=Path('data/public-facilities')
+out.mkdir(parents=True,exist_ok=True)
+files=set()
+for part in sorted(Path('data/public-facilities-archive').glob('*.zip')):
+    with zipfile.ZipFile(part) as z:
+        for name in z.namelist():
+            x=Path(name)
+            assert not x.is_absolute() and '..' not in x.parts and name not in files
+            f=out/x;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(z.read(name));files.add(name)
+assert len(files)==551
+manifest=json.loads((out/'manifest.json').read_text())
+mapped=addresses=0
+for name in files:
+    if name.endswith('.gz'):
+        rows=json.loads(gzip.decompress((out/name).read_bytes()))
+        if name.startswith('tiles/'):mapped+=len(rows)
+        if name.startswith('addresses/'):addresses+=len(rows)
+assert mapped==563396 and addresses==66835,(mapped,addresses)
 p.write_bytes(s.encode('utf-8'))
-print('BASE SHA256',hashlib.sha256(original).hexdigest())
-print('NEW SHA256',hashlib.sha256(p.read_bytes()).hexdigest())
+print('BASE SHA256',hashlib.sha256(original).hexdigest(),'NEW SHA256',hashlib.sha256(p.read_bytes()).hexdigest(),'MAPPED',mapped,'ADDRESS',addresses)
