@@ -5,7 +5,6 @@ on:
     paths:
       - 'api/worker.js'
       - 'api/gilmaru-kakao.js'
-      - 'api/gilmaru-naver.js'
       - 'wrangler.toml'
       - '.github/workflows/deploy-api-worker.yml'
   workflow_dispatch:
@@ -60,30 +59,4 @@ jobs:
                       raise
                   print(f"Health check attempt {attempt}: {type(error).__name__}; retrying")
           print("Worker health verified; live SMS alerts disabled")
-          PY
-      - name: Verify NAVER live connection without Opinet calls
-        shell: bash
-        run: |
-          python - <<'PY'
-          import json, urllib.parse, urllib.request, urllib.error
-          base = "https://oilpick-api.kenter6746060.workers.dev/api/gilmaru/naver/"
-          def get(path, **params):
-              u = base + path + "?" + urllib.parse.urlencode(params)
-              req = urllib.request.Request(u, headers={"Origin":"https://kenter0705.github.io","Accept":"application/json","Cache-Control":"no-cache","User-Agent":"Oilpick-Deployment-Check/1.0"})
-              try:
-                  with urllib.request.urlopen(req, timeout=20) as res:
-                      body = json.load(res)
-              except urllib.error.HTTPError as e:
-                  try: reason = json.load(e).get("error","unknown")
-                  except Exception: reason = "non-json"
-                  raise RuntimeError(f"NAVER {path}: HTTP {e.code}, {reason}") from None
-              assert body.get("ok") is True, "NAVER gateway failed"
-              return body
-          addr = get("geocode", query="경상남도 남해군 창선면")
-          candidates = [x for x in addr.get("documents",[]) if "창선면" in x.get("address","")]
-          assert candidates, "Changseon-myeon address lookup returned no match; verify address handling"
-          point = candidates[0]
-          result = get("directions", origin="127.1058342,37.359708", destination=f"{point['lon']},{point['lat']}", option="trafast")
-          assert result.get("paths") and result.get("distance",0)>0 and result.get("duration",0)>0, "No usable route"
-          print("NAVER Geocoding and Directions 5 live verified (2 calls, no Opinet)")
           PY
