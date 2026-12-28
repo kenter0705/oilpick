@@ -30,7 +30,7 @@ async function savedSearch(query){
 const errText=e=>({NOT_FOUND:'카카오 서버 기능이 아직 배포되지 않았습니다.',KAKAO_SECRET_MISSING:'서버 카카오 REST 키 연결이 필요합니다.',RATE_LIMITER_NOT_CONFIGURED:'카카오 서버 호출 제한 설정이 필요합니다.',RATE_LIMIT:'잠시 후 다시 검색하세요.',KAKAO_UPSTREAM_401:'카카오 REST 인증을 확인해 주세요.',KAKAO_UPSTREAM_403:'카카오 장소 검색 권한을 확인해 주세요.',KAKAO_ROUTE_UPSTREAM_403:'카카오모빌리티 자동차 길찾기 권한을 확인해 주세요.',KAKAO_ROUTE_UPSTREAM_401:'카카오모빌리티 REST 인증을 확인해 주세요.',NO_ROUTE:'자동차 이동 경로를 찾지 못했습니다.'}[e.message]||'카카오 서버에 연결하지 못했습니다.');
 function mount(){
  cleanup();const root=id('oilRouteRoot');if(!root)return;
- let disposed=false,map=null,layer=null,routeToken=0,pick=null,baseline=null,viaResult=null,station=null,candidates=[],manual=[],stationToken=0;
+ let disposed=false,map=null,layer=null,previewLayer=null,routeToken=0,pick=null,baseline=null,viaResult=null,station=null,candidates=[],manual=[],stationToken=0;
  const forms=['From','To'].map((key,i)=>({key,i,input:id('route'+key),list:id('route'+key+'List'),status:id('route'+key+'Status'),find:id('routeFind'+key),pick:id('routePick'+key),items:[],chosen:null,token:0}));
  const status=t=>{if(!disposed)id('oilRouteStatus').textContent=t};
  const summary=id('oilRouteSummary'),plan=id('oilRoutePlan'),host=id('oilRouteMap');
@@ -39,30 +39,37 @@ function mount(){
  const observer=new MutationObserver(()=>{if(!root.isConnected)cleanup()});observer.observe(root.parentElement,{childList:true});
  function marker(p,i){const node=document.createElement('div');node.textContent=(i===0?'출발 · ':'도착 · ')+p.name;const m=L.circleMarker([p.lat,p.lon],{radius:9,color:'#fff',weight:3,fillColor:i===0?'#476b35':'#bc5636',fillOpacity:1}).addTo(layer);m.bindTooltip(node,{permanent:true,direction:'top',offset:[0,-6]});return m}
  function renderPoints(paths=[],alternate=[]){
-  if(!map)return;layer.clearLayers();const points=[];forms.forEach(f=>{if(f.chosen){marker(f.chosen,f.i);points.push([f.chosen.lat,f.chosen.lon])}});
+  if(!map)return;layer.clearLayers();previewLayer?.clearLayers();const points=[];forms.forEach(f=>{if(f.chosen){marker(f.chosen,f.i);points.push([f.chosen.lat,f.chosen.lon])}});
   for(const path of paths){L.polyline(path,{color:'#456e37',weight:5,opacity:.9}).addTo(layer);points.push(...path)}
   for(const path of alternate){L.polyline(path,{color:'#b66a28',weight:5,dashArray:'8 5',opacity:.9}).addTo(layer);points.push(...path)}
   if(station){const node=document.createElement('div');node.textContent='주유소 · '+station.name;L.circleMarker([station.lat,station.lon],{radius:8,color:'#fff',weight:2,fillColor:'#b66a28',fillOpacity:1}).addTo(layer).bindTooltip(node);points.push([station.lat,station.lon])}
   if(points.length===1)map.setView(points[0],15);else if(points.length>1)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:16});
  }
  if(window.L){
-  map=L.map(host,{scrollWheelZoom:false}).setView([36.35,127.8],7);
-  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  const korea=L.latLngBounds([33.0,124.6],[38.8,131.9]);
+  map=L.map(host,{scrollWheelZoom:false,maxBounds:korea,maxBoundsViscosity:1,minZoom:6}).fitBounds(korea,{padding:[6,6]});
+  id('oilRouteKorea').addEventListener('click',()=>{previewLayer?.clearLayers();map.fitBounds(korea,{padding:[6,6]})});
+  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,noWrap:true,bounds:korea,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   let loaded=false;tiles.on('tileload',()=>{loaded=true;id('oilRouteMapNotice')&&(id('oilRouteMapNotice').textContent='배경 지도: OpenStreetMap · 카카오 검색 좌표 및 자동차 경로 표시')});
   tiles.on('tileerror',()=>{if(!loaded&&id('oilRouteMapNotice'))id('oilRouteMapNotice').textContent='지도 타일을 불러오지 못했습니다. 인터넷 연결을 확인하세요.'});
-  layer=L.layerGroup().addTo(map);
+  layer=L.layerGroup().addTo(map);previewLayer=L.layerGroup().addTo(map);
   map.on('click',e=>{if(!pick)return;const f=pick;pick=null;const {lat,lng:lon}=e.latlng;if(!valid(lat,lon)){f.status.textContent='국내 위치를 선택하세요.';return}f.token++;f.find.disabled=false;const p={name:'지도에서 선택한 위치',address:lat.toFixed(5)+', '+lon.toFixed(5),lat,lon,source:'지도 직접 선택'};f.items=[p];f.list.replaceChildren(new Option(p.name+' · '+p.address,'0'));f.list.disabled=false;f.list.value='0';f.input.value=p.name;choose(f);});
-  requestAnimationFrame(()=>{if(!disposed)map.invalidateSize()});
- }else{host.textContent='지도 프로그램을 불러오지 못했습니다. 인터넷 연결 후 다시 열어 주세요.';forms.forEach(f=>f.pick.disabled=true)}
+  requestAnimationFrame(()=>{if(!disposed){map.invalidateSize();map.fitBounds(korea,{padding:[6,6]})}});
+ }else{host.textContent='지도 프로그램을 불러오지 못했습니다. 인터넷 연결 후 다시 열어 주세요.';forms.forEach(f=>f.pick.disabled=true);id('oilRouteKorea').disabled=true}
  function invalidate(){routeToken++;baseline=null;resetStation();plan.disabled=!forms.every(f=>f.chosen);plan.textContent='경로 검색';summary.textContent='';updateMetrics();renderPoints();}
  function choose(f){const p=f.items[Number(f.list.value)];f.chosen=f.list.value!==''&&p?p:null;f.status.textContent=f.chosen?f.chosen.name+' · '+(f.chosen.address||'주소 없음')+' ('+f.chosen.source+')':'검색 결과를 선택하세요.';pick=null;invalidate();status(forms.every(f=>f.chosen)?'출발지와 도착지를 선택했습니다. 경로 검색을 누르세요.':'다른 위치를 검색하고 선택하세요.')}
+ function preview(f){
+  if(!map||!previewLayer||!f.items.length)return;previewLayer.clearLayers();const points=[];
+  f.items.forEach((p,i)=>{const node=document.createElement('div');node.textContent=p.name+' · '+(p.address||'');const marker=L.circleMarker([p.lat,p.lon],{radius:7,color:'#fff',weight:2,fillColor:'#306caa',fillOpacity:.95}).addTo(previewLayer);marker.bindTooltip(node);marker.on('click',()=>{f.list.value=String(i);choose(f)});points.push([p.lat,p.lon])});
+  if(points.length===1)map.setView(points[0],15);else map.fitBounds(L.latLngBounds(points),{padding:[30,30],maxZoom:15});
+ }
  async function find(f){
   const q=f.input.value.trim();if(q.length<2){f.status.textContent='두 글자 이상 입력하세요.';f.input.focus();return}
   const token=++f.token;f.chosen=null;f.items=[];f.list.replaceChildren(new Option('검색 중…',''));f.list.disabled=true;f.find.disabled=true;invalidate();f.status.textContent='카카오 장소 검색 중…';
   let rows=[],note='';
   try{const result=await request('keyword',{query:q});rows=(result.documents||[]).filter(p=>valid(p.lat,p.lon)).map(p=>({...p,source:'카카오 장소 검색'}));note=rows.length?rows.length+'곳 · 원하는 장소를 선택하세요.':'검색 결과가 없습니다. 상세 주소나 다른 검색어를 입력하세요.'}
   catch(e){note=errText(e);try{rows=await savedSearch(q)}catch{}note+=rows.length?' 오피넷에 저장된 주유소 위치 '+rows.length+'곳을 대신 표시합니다.':' 지도에서 위치를 직접 선택할 수 있습니다.'}
-  if(disposed||token!==f.token)return;f.items=rows;f.list.replaceChildren(new Option(rows.length?'검색 결과 선택':'검색 결과 없음',''),...rows.map((p,i)=>new Option(p.name+' · '+(p.address||'주소 없음'),String(i))));f.list.disabled=!rows.length;f.find.disabled=false;f.status.textContent=note;
+  if(disposed||token!==f.token)return;f.items=rows;f.list.replaceChildren(new Option(rows.length?'검색 결과 선택':'검색 결과 없음',''),...rows.map((p,i)=>new Option(p.name+' · '+(p.address||'주소 없음'),String(i))));f.list.disabled=!rows.length;f.find.disabled=false;f.status.textContent=note;if(rows.length)preview(f);
  }
  forms.forEach(f=>{
   f.find.addEventListener('click',()=>find(f));f.input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find(f)}});
@@ -110,6 +117,17 @@ function mount(){
    note.textContent=candidates.length+'곳 · 오피넷 저장 자료에서 경로 5km 이내 후보(직선거리, 최대 30곳) · 경유 계산은 실제 자동차 경로를 이용합니다. 저장가격은 현재 판매가격과 다를 수 있습니다.';
   }catch{if(!disposed&&baseline===baseRoute)note.textContent='저장 가격 자료를 불러오지 못했습니다. 주유소를 직접 검색하고 가격을 입력하세요.'}
  }
+ id('oilRouteGps').addEventListener('click',()=>{
+  if(!navigator.geolocation){status('이 브라우저에서 GPS를 지원하지 않습니다.');return}
+  const btn=id('oilRouteGps'),f=forms[0],token=++f.token;btn.disabled=true;f.find.disabled=true;f.status.textContent='GPS 현재 위치 확인 중…';status('위치 권한을 허용해 주세요.');
+  navigator.geolocation.getCurrentPosition(pos=>{
+   if(disposed||f.token!==token){if(!disposed){btn.disabled=false;f.find.disabled=false}return}
+   btn.disabled=false;f.find.disabled=false;const {latitude:lat,longitude:lon,accuracy}=pos.coords;
+   if(!valid(lat,lon)){f.status.textContent='국내 GPS 위치가 아닙니다. 다른 출발지를 검색하세요.';return}
+   const p={name:'내 현재 위치 (GPS)',address:lat.toFixed(5)+', '+lon.toFixed(5)+' · 정확도 약 '+Math.round(accuracy)+'m',lat,lon,source:'기기 GPS'};
+   f.items=[p];f.list.replaceChildren(new Option(p.name+' · '+p.address,'0'));f.list.disabled=false;f.list.value='0';f.input.value=p.name;choose(f);
+  },err=>{if(disposed)return;btn.disabled=false;f.find.disabled=false;if(f.token!==token)return;f.status.textContent=err.code===1?'위치 권한이 거부되었습니다. 브라우저 설정에서 위치 접근을 허용하세요.':err.code===3?'GPS 위치 확인 시간이 초과되었습니다. 다시 시도하세요.':'현재 위치를 확인하지 못했습니다.';status('GPS 확인 실패 · 검색이나 지도 직접 선택을 이용하세요.')},{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+ });
  function pickStation(p){stationToken++;viaResult=null;station=p||null;price.value=p&&Number(p.price)>0?String(p.price):'';detail.textContent=p?p.name+' · '+(p.address||'주소 없음')+(p.when?' · 저장 가격 '+new Date(p.when).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):' · 현재 판매가격을 입력하세요.'):'주유소를 선택하세요.';renderPoints(allPaths(baseline));updateMetrics();compare.disabled=!p||!baseline||!price.value}
  stationList.addEventListener('change',()=>{manualList.value='';pickStation(stationList.value===''?null:candidates[Number(stationList.value)])});
  manualList.addEventListener('change',()=>{stationList.value='';pickStation(manualList.value===''?null:manual[Number(manualList.value)])});
