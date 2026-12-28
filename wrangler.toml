@@ -16,3 +16,9 @@ new_sqlite_classes = ["OpinetDailyBudget"]
 # Configure OPINET_API_KEY using `npx wrangler secret put OPINET_API_KEY`.
 # Do not commit authentication credentials to this file.
 # If you use EX_API_KEY, set it as a separate secret.
+
+# Kakao requests are independent of the Opinet budget. Keep REST keys as Secrets.
+[[ratelimits]]
+name = "GILMARU_KAKAO_RATE_LIMITER"
+namespace_id = "202612284"
+simple = { limit = 12, period = 60 }
