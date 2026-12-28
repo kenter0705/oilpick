@@ -16,8 +16,8 @@ window.__overlays=[];window.naver={maps:{
  Polyline:class{constructor(opts){this.opts=opts;window.__overlays.push(this)}setMap(v){this.removed=!v}},
  Event:{addListener(m,k,f){m[k]=f}}
 }};`;
-const pageHtml='<!doctype html><html lang="ko"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+styles+'</style><body><div class="shell"><input id="eff" value="14"><input id="lit" value="40"><input id="base" value="1800"><select id="fuel"><option>휘발유</option></select><div class="panel">'+markup+'</div></div><script>window.proj4=()=>[127.5,36.5];</script><script src="/oilpick/api/route-map.js"></script></body></html>';
-const json=(r,v)=>r.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'https://kenter0705.github.io'},body:JSON.stringify(v)});
+const pageHtml='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+styles+'</style><body><div class="shell"><input id="eff" value="14"><input id="lit" value="40"><input id="base" value="1800"><select id="fuel"><option>휘발유</option></select><div class="panel">'+markup+'</div></div><script>window.proj4=()=>[127.5,36.5];</script><script src="/oilpick/api/route-map.js"></script></body></html>';
+const json=(r,v)=>r.fulfill({contentType:'application/json; charset=utf-8',headers:{'Access-Control-Allow-Origin':'https://kenter0705.github.io'},body:JSON.stringify(v)});
 (async()=>{
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:['--no-sandbox']});
  try{
@@ -26,8 +26,8 @@ const json=(r,v)=>r.fulfill({contentType:'application/json',headers:{'Access-Con
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async r=>{
    const u=new URL(r.request().url());calls.push(u.href);
-   if(u.host==='kenter0705.github.io'&&u.pathname==='/oilpick/test')return r.fulfill({contentType:'text/html',body:pageHtml});
-   if(u.pathname.endsWith('/route-map.js'))return r.fulfill({contentType:'application/javascript',body:script});
+   if(u.host==='kenter0705.github.io'&&u.pathname==='/oilpick/test')return r.fulfill({contentType:'text/html; charset=utf-8',body:pageHtml});
+   if(u.pathname.endsWith('/route-map.js'))return r.fulfill({contentType:'application/javascript; charset=utf-8',body:script});
    if(u.host==='oapi.map.naver.com')return r.fulfill({contentType:'application/javascript',body:sdk});
    if(u.pathname.endsWith('/naver/config'))return json(r,{ok:true,clientId:'public-fake-id'});
    if(u.pathname.endsWith('/naver/geocode')){const a=u.searchParams.get('query')==='출발 주소';return json(r,{ok:true,documents:[{name:a?'출발 주소':'도착 주소',address:'시험 주소',lat:a?36.8:35.2,lon:a?127.35:129.05}]})}
