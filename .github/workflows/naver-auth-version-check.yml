@@ -26,6 +26,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("api/gilmaru-naver.js")
+          s=p.read_text()
+          old="if(clientId===clientSecret||clientId===opinet||clientSecret===opinet)return fail('API_KEY_COLLISION',503);"
+          assert old in s
+          replacement="if(clientId===clientSecret||clientId===opinet||clientSecret===opinet)return json({ok:false,error:'API_KEY_COLLISION',pairs:[...(clientId===clientSecret?['NAVER_ID=NAVER_SECRET']:[]),...(clientId===opinet?['NAVER_ID=OPINET_KEY']:[]),...(clientSecret===opinet?['NAVER_SECRET=OPINET_KEY']:[])]},503);"
+          p.write_text(s.replace(old,replacement))
+          PY
           npx --yes wrangler@4.81.0 versions upload 2>&1 | tee /tmp/naver-upload.log
           python - <<'PY'
           import os, re
@@ -67,7 +76,12 @@ jobs:
               try:
                   with urllib.request.urlopen(req,timeout=20) as res: result=json.load(res)
               except urllib.error.HTTPError as e:
-                  try: error=json.load(e).get("error","unknown")
+                  try:
+                      details=json.load(e)
+                      error=details.get("error","unknown")
+                      pairs=details.get("pairs",[])
+                      if error=="API_KEY_COLLISION":
+                          error+=" "+",".join(p for p in pairs if p in ("NAVER_ID=NAVER_SECRET","NAVER_ID=OPINET_KEY","NAVER_SECRET=OPINET_KEY"))
                   except Exception: error="non-json"
                   raise RuntimeError(f"{path}: HTTP {e.code} {error}") from None
               assert result.get("ok") is True, f"{path}: unsuccessful"
