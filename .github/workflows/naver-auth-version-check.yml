@@ -18,12 +18,29 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Upload fresh version inheriting newly deployed secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.81.0 versions upload 2>&1 | tee /tmp/naver-upload.log
+          python - <<'PY'
+          import os, re
+          log=open("/tmp/naver-upload.log").read()
+          match=re.search(r"Worker Version ID:\s*([0-9a-f-]{36})",log)
+          assert match, "Worker version ID missing"
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              out.write("NAVER_CHECK_VERSION="+match.group(1)+"\n")
+          PY
       - name: Verify uploaded version at zero percent traffic and restore deployment
         shell: bash
         run: |
           python - <<'PY'
           import os, json, time, urllib.parse, urllib.request, urllib.error
-          candidate="15b5e22e-3542-467a-8fb4-75b6e4065ad2"
+          candidate=os.environ["NAVER_CHECK_VERSION"]
           endpoint="https://api.cloudflare.com/client/v4/accounts/"+os.environ["CLOUDFLARE_ACCOUNT_ID"]+"/workers/scripts/oilpick-api/deployments"
           base="https://oilpick-api.kenter6746060.workers.dev/api/gilmaru/naver/"
           def cf(body=None):
