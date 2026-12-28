@@ -1,0 +1,49 @@
+name: Bicycle map staged repair
+on:
+  push:
+    branches: ['work/bicycle-map-20261228']
+    paths: ['scripts/fix-bicycle-map.py','.github/workflows/bicycle-map-stage.yml','tests/bicycle-map-regression.cjs']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Backup current original and confirm SHA-256
+        run: |
+          set -eu
+          test "$(git rev-parse refs/remotes/origin/backup/pre-bicycle-map-20261228)" = 5bd67680d7604f3da3667cd56b83d71c5081c91a
+          mkdir -p /tmp/bicycle-backup
+          git archive --format=tar.gz --output=/tmp/bicycle-backup/oilpick-pre-bicycle.tar.gz 5bd67680d7604f3da3667cd56b83d71c5081c91a
+          cd /tmp/bicycle-backup
+          sha256sum oilpick-pre-bicycle.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oilpick-pre-bicycle-full-backup
+          path: /tmp/bicycle-backup/
+          retention-days: 90
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply narrowly scoped map and search repair
+        run: python scripts/fix-bicycle-map.py
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run real Leaflet map tests without external API calls
+        run: |
+          python -m http.server 8770 --bind 127.0.0.1 > /tmp/bicycle-server.log 2>&1 &
+          node tests/bicycle-map-regression.cjs
+      - name: Commit validated HTML to staging branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add oilpick-bicycle.html
+          git commit -m "Repair bicycle map layers and filtered course view"
+          git push origin HEAD:refs/heads/work/bicycle-map-20261228
