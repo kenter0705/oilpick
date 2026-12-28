@@ -11,7 +11,7 @@ const coord=v=>{
 const nonnegative=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
 export async function handleGilmaruNaver(request,env,fetcher=fetch){
   const url=new URL(request.url);
-  const operation=url.pathname==='/api/gilmaru/naver/geocode'?'geocode':url.pathname==='/api/gilmaru/naver/directions'?'directions':null;
+  const operation=url.pathname==='/api/gilmaru/naver/config'?'config':url.pathname==='/api/gilmaru/naver/geocode'?'geocode':url.pathname==='/api/gilmaru/naver/directions'?'directions':null;
   if(!operation)return null;
   const origin=request.headers.get('Origin');
   const allowed=env.GILMARU_ALLOWED_ORIGIN||'https://kenter0705.github.io';
@@ -23,6 +23,8 @@ export async function handleGilmaruNaver(request,env,fetcher=fetch){
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}});
   if(request.method!=='GET')return fail('METHOD_NOT_ALLOWED',405);
   if(!env.NAVER_MAP_CLIENT_ID||!env.NAVER_MAP_CLIENT_SECRET)return fail('NAVER_SECRET_MISSING',503);
+  // Browser Maps SDK requires the public client ID; never return the REST secret.
+  if(operation==='config')return json({ok:true,clientId:env.NAVER_MAP_CLIENT_ID});
   let endpoint,params,option,api;
   if(operation==='geocode'){
     const query=(url.searchParams.get('query')||'').trim();

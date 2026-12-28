@@ -42,3 +42,7 @@ test('address lookup returns address-only metadata',async()=>{
 test('health reports secrets presence only and preserves existing fields',async()=>{
  const j=await body(await worker.fetch(req('/api/health'),{...env,OPINET_API_KEY:'private'}));assert.equal(j.naverConfigured,true);assert.equal(j.opinetConfigured,true);assert.ok(!JSON.stringify(j).includes('test-secret'));
 });
+test('config exposes public browser ID only, never REST secret',async()=>{
+ const r=await handleGilmaruNaver(req('/api/gilmaru/naver/config'),env,noFetch);const j=await body(r);
+ assert.deepEqual(j,{ok:true,clientId:'test-id'});assert.ok(!JSON.stringify(j).includes('test-secret'));
+});

@@ -1,0 +1,24 @@
+name: Naver Maps staged regression
+on:
+  push:
+    branches: ['work/naver-maps-20261228']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Mocked API regression
+        run: node --test tests/naver-maps.test.mjs
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Actual route markup desktop and mobile with mocked network
+        run: node tests/naver-route-ui.cjs
