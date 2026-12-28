@@ -1,0 +1,60 @@
+name: NAVER credential and route version check
+on:
+  push:
+    branches: ['work/naver-maps-20261228']
+    paths: ['.github/workflows/naver-auth-version-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 6
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/naver-maps.test.mjs
+      - name: Upload isolated version without deploying production traffic
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.81.0'
+          command: versions upload --keep-vars --preview-alias naver-auth-check-20261228
+      - name: Verify three keys are distinct and make at most two NAVER calls
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, time, urllib.parse, urllib.request, urllib.error
+          base = "https://naver-auth-check-20261228-oilpick-api.kenter6746060.workers.dev/api/gilmaru/naver/"
+          def get(path, **params):
+              req = urllib.request.Request(base+path+"?"+urllib.parse.urlencode(params),headers={"Origin":"https://kenter0705.github.io","User-Agent":"Oilpick-Deployment-Check/1.0","Accept":"application/json","Cache-Control":"no-cache"})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as res: result=json.load(res)
+              except urllib.error.HTTPError as e:
+                  try: error=json.load(e).get("error","unknown")
+                  except Exception: error="non-json"
+                  raise RuntimeError(f"{path}: HTTP {e.code} {error}") from None
+              assert result.get("ok") is True, f"{path}: unsuccessful"
+              return result
+          for attempt in range(3):
+              try: cfg=get("config");break
+              except RuntimeError:
+                  if attempt==2:raise
+                  time.sleep(5)
+          assert cfg.get("clientId") and "clientSecret" not in cfg
+          print("Cloudflare secret presence and distinctness: PASS; no Opinet calls")
+          addr=get("geocode",query="경상남도 남해군 창선면")
+          candidates=[x for x in addr.get("documents",[]) if "창선면" in x.get("address","")]
+          print(f"NAVER geocode authentication: PASS (Changseon-myeon candidates={len(candidates)})")
+          destination=(f"{candidates[0]['lon']},{candidates[0]['lat']}" if candidates else "129.075986,35.179470")
+          route=get("directions",origin="127.1058342,37.359708",destination=destination,option="trafast")
+          assert route.get("paths") and route.get("distance",0)>0 and route.get("duration",0)>0
+          print("NAVER Directions 5 real route: PASS; no Opinet calls")
+          PY

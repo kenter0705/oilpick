@@ -22,9 +22,11 @@ export async function handleGilmaruNaver(request,env,fetcher=(...args)=>globalTh
   if(origin!==allowed)return fail('ORIGIN_NOT_ALLOWED',403);
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}});
   if(request.method!=='GET')return fail('METHOD_NOT_ALLOWED',405);
-  if(!env.NAVER_MAP_CLIENT_ID||!env.NAVER_MAP_CLIENT_SECRET)return fail('NAVER_SECRET_MISSING',503);
+  const clientId=String(env.NAVER_MAP_CLIENT_ID||'').trim(),clientSecret=String(env.NAVER_MAP_CLIENT_SECRET||'').trim(),opinet=String(env.OPINET_API_KEY||'').trim();
+  if(!clientId||!clientSecret)return fail('NAVER_SECRET_MISSING',503);
+  if(clientId===clientSecret||clientId===opinet||clientSecret===opinet)return fail('API_KEY_COLLISION',503);
   // Browser Maps SDK requires the public client ID; never return the REST secret.
-  if(operation==='config')return json({ok:true,clientId:env.NAVER_MAP_CLIENT_ID});
+  if(operation==='config')return json({ok:true,clientId});
   let endpoint,params,option,api;
   if(operation==='geocode'){
     const query=(url.searchParams.get('query')||'').trim();
@@ -58,10 +60,13 @@ export async function handleGilmaruNaver(request,env,fetcher=(...args)=>globalTh
   let phase='FETCH';
   try{
     const response=await fetcher(BASE+endpoint+'?'+params,{headers:{
-      'x-ncp-apigw-api-key-id':env.NAVER_MAP_CLIENT_ID,
-      'x-ncp-apigw-api-key':env.NAVER_MAP_CLIENT_SECRET,Accept:'application/json'
+      'x-ncp-apigw-api-key-id':clientId,
+      'x-ncp-apigw-api-key':clientSecret,Accept:'application/json'
     },signal:ctl.signal,redirect:'manual'});
-    if(!response.ok)return fail('NAVER_UPSTREAM_'+response.status,response.status===429?429:502);
+    if(!response.ok){
+      if(response.status===401){let subtype='';try{const error=await response.json();const code=String(error?.error?.errorCode??error?.errorCode??error?.code??'');if(code==='200'||code==='210')subtype='_'+code}catch{}return fail('NAVER_UPSTREAM_401'+subtype,502)}
+      return fail('NAVER_UPSTREAM_'+response.status,response.status===429?429:502);
+    }
     phase='PARSE';
     const body=await response.json();
     if(operation==='geocode'){
