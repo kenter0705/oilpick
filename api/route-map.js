@@ -137,7 +137,7 @@ function mount(){
  function netOf(p,q){const eff=num('eff'),lit=num('lit'),base=num('base'),price=Number(p.price);return q&&eff>0&&lit>0&&base>0?(base-price)*lit-q.extra/eff*price:null}
  function quoteLabel(p){const q=quotes.get(p.id),net=netOf(p,q);return q?'실제 우회 '+fmt(q.extra,2)+'km · '+(net===null?'차량 정보 입력':net>=0?fmt(net)+'원 절약':fmt(-net)+'원 추가'):'선택 시 실제 경유 계산'}
  function renderCandidateTable(){
-  if(disposed)return;const rows=sorted();rec.replaceChildren();results.replaceChildren();
+  if(disposed)return;const rows=sorted();results.replaceChildren();
   if(!rows.length){const p=document.createElement('p');p.className='sub';p.textContent=baseline?'자료에 포함된 경로 5km 이내 주유소가 없습니다.':'출발지·도착지 선택 후 경로 검색을 누르세요.';results.append(p);return}
   const table=document.createElement('table'),thead=document.createElement('thead'),header=document.createElement('tr');for(const label of ['주유소 / 기준일','가격 (원/L)','출발지부터 거리','선택']){const cell=document.createElement('th');cell.textContent=label;header.append(cell)}thead.append(header);table.append(thead);
   const tbody=document.createElement('tbody');for(const p of rows){const tr=document.createElement('tr');if(station?.id===p.id)tr.className='selected';const nameCell=document.createElement('td'),name=document.createElement('div'),date=document.createElement('div');name.className='oil-route-station-name';date.className='oil-route-station-date';name.textContent=p.name;date.textContent=dateOf(p);nameCell.append(name,date);tr.append(nameCell);
