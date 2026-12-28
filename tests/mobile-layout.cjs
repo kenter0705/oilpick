@@ -90,7 +90,7 @@ const browserOptions = {channel:'chrome',headless:true,args:['--no-sandbox','--d
    return {exists:!!btn,left:rect?.left,right:rect?.right};
   });
   if(!inputBox.exists||inputBox.left<0||inputBox.right>width+1){errors++;console.error('FAIL GPS button',width,JSON.stringify(inputBox))}
-  if(uiErrors.length)console.warn('Page JS warnings',width,uiErrors.slice(0,3));
+  if(uiErrors.length){errors++;console.error('FAIL page JavaScript error',width,uiErrors.slice(0,3));}
   await page.close();
  }
  await browser.close();
