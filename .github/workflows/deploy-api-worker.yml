@@ -51,6 +51,7 @@ jobs:
                       data = json.load(response)
                   assert data.get("ok") is True and data.get("service") == "oilpick-api", "Unexpected Worker health response"
                   assert data.get("liveSmsAlertsEnabled") is False, "Live SMS alerts must be disabled"
+                  assert data.get("kakaoStationRateLimitConfigured") is True, "Kakao station sampling limiter missing"
                   assert data.get("kakaoRateLimitConfigured") is True, "Kakao rate limiter binding missing"
                   assert data.get("opinetConfigured") is True and data.get("opinetBudgetConfigured") is True, "Required Oilpick configuration missing"
                   break
