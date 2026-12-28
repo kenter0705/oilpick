@@ -1,0 +1,31 @@
+name: Approved panorama and national map verification
+on:
+  push:
+    branches: [work/bicycle-banner-20261228]
+    paths: ['scripts/apply-approved-panorama.py']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python scripts/apply-approved-panorama.py
+          npm install --no-save playwright
+          npx playwright install chromium
+      - run: |
+          python -m http.server 8772 >/tmp/http.log 2>&1 &
+          node tests/bicycle-panorama-layout.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-panorama-and-national-map
+          path: |
+            pano-banner-*.png
+            national-layout-*.png
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oilpick-bicycle.html
+          git commit -m 'Display approved horizontal bridge panorama at native aspect ratio'
+          git push origin HEAD:work/bicycle-banner-20261228
