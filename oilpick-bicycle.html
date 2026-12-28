@@ -101,10 +101,10 @@ function gilDisposeMap(el){
  gilActiveMaps.delete(el);state.observer?.disconnect();state.overlays?.forEach(o=>o.setMap(null));state.masks?.forEach(o=>o.setMap(null));state.map?.destroy?.();state.node?.remove();
 }
 function gilDisposeAll(){for(const el of [...gilActiveMaps.keys()])gilDisposeMap(el)}
-function gilMap(id,points,parts=[],click=null,national=false){
+function gilMap(id,points,parts=[],click=null,national=false,viewport=null){
  const el=document.getElementById(id);if(!el)return;
  const valid=points.map((p,index)=>({p,index})).filter(({p})=>Number.isFinite(+p[0])&&Number.isFinite(+p[1])&&+p[0]>=33&&+p[0]<=38.7&&+p[1]>=124.5&&+p[1]<=132);
- const config={valid,parts,click,national:national||!valid.length};
+ const config={valid,parts,click,national:national||!valid.length,viewport};
  const old=gilActiveMaps.get(el);
  if(old){old.config=config;if(old.map)old.render();return}
  gilSchematic(id,points,parts,click,config.national);
@@ -136,7 +136,7 @@ function gilMap(id,points,parts=[],click=null,national=false){
    const c=state.config,bounds=new N.LatLngBounds(),all=[];
    for(const {p,index} of c.valid){const pos=ll(p);all.push(pos);const marker=new N.Marker({map,position:pos,title:String(p[2]||'등록 위치'),zIndex:20,icon:{content:p[4]?'<span class="gil-naver-poi">'+Number(p[4])+'</span>':p[3]?'<span class="gil-naver-number">'+Number(p[3])+'</span>':'<span class="gil-naver-dot"></span>',anchor:p[3]||p[4]?new N.Point(12,12):new N.Point(7,7)}});state.overlays.push(marker);if(c.click)N.Event.addListener(marker,'click',()=>c.click(index))}
    for(const part of c.parts)if(part.length>1){const path=part.map(ll);all.push(...path);state.overlays.push(new N.Polyline({map,path,strokeColor:'#176f54',strokeWeight:5,strokeOpacity:.9,zIndex:10}))}
-   if(c.national){state.fitNational()}
+   if(c.viewport){map.setCenter(ll(c.viewport.p));map.setZoom(c.viewport.zoom);node.dataset.regionalViewport='true'}else if(c.national){state.fitNational()}
    else if(all.length===1){map.setCenter(all[0]);map.setZoom(13)}
    else{all.forEach(v=>bounds.extend(v));map.fitBounds(bounds,{top:24,right:24,bottom:24,left:24})}
   };state.render();
@@ -239,7 +239,7 @@ function nearby(){if(!navigator.geolocation){$id('gNearbyMsg').textContent='위�
 let overviewSignature=null;
 function drawList(){if(!$id('gList'))return;const q=norm($id('gSearch').value.trim()),reg=$id('gRegion').value,dist=$id('gDistance').value;
 let keys=mode==='top'?['feature','r2','r11']:mode==='routes'?routes.map(r=>'r'+r.id):mode==='hundred'?hundred.map(r=>'h'+r.id):mode==='fav'?favs():mode==='nearby'?nearbyRows||[]:[...recordMap.keys()];let rows=keys.map(k=>recordMap.get(k)).filter(Boolean).filter(r=>{let p=routeFor(r),km=r.guide&&r.guide.km.length===1?r.guide.km[0]:p&&!p.gaps.length?p.mappedKm:r.km;return(!q||norm([r.name,r.region,r.route].join(' ')).includes(q))&&(!reg||String(r.region||'').startsWith(reg))&&(!dist||(Number.isFinite(km)&&(dist==='short'?km<20:dist==='medium'?km>=20&&km<50:km>=50)))});let pages=Math.max(1,Math.ceil(rows.length/12));page=Math.min(page,pages-1);$id('gListTitle').textContent=mode==='top'?'추천 자전거 코스 TOP 3':rows.length+'개 검색 결과';$id('gList').innerHTML=rows.slice(page*12,page*12+12).map(x=>'<button class="g-course '+(x.key===selected?'selected':'')+'" data-key="'+E(x.key)+'"><strong>'+E(x.name)+'</strong><small>'+E(x.region||'행안부 원본 노선')+' · '+E(x.guide?x.guide.km.map(v=>v+' km').join(' / '):routeFor(x)?lengthText(routeFor(x)):Number.isFinite(x.km)?x.km+' km':'')+'</small></button>').join('')||'<p class="g-muted">조건에 맞는 코스 없음</p>';$id('gList').querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>select(b.dataset.key));$id('gPage').textContent=(page+1)+' / '+pages;$id('gPrev').disabled=!page;$id('gNext').disabled=page+1>=pages;const filtered=Boolean(q||reg||dist||!['top','all','routes'].includes(mode));const sig=filtered?rows.map(r=>r.key).join(','):'national';const node=$id('gOverview');if(node&&(node.dataset.mapSignature!==sig)){node.dataset.mapSignature=sig;drawOverview(filtered?rows:null)}}
-const gilKnownAnchors={'광안해변로자전거길':{p:[35.1538,129.1185],name:'광안리해수욕장',source:'https://infotravelog.com/places/2836'}};
+const gilKnownAnchors={'서울숲자전거길':{p:[37.544625,127.039844],name:'서울숲',source:'https://ko.wikipedia.org/wiki/서울숲'},'광안해변로자전거길':{p:[35.1538,129.1185],name:'광안리해수욕장',source:'https://infotravelog.com/places/2836'}};
 let gilNearbyFilter='전체',gilNearbyKey='',gilNearbyCache=null;
 function courseAnchor(x){return x.anchor||gilKnownAnchors[norm(x.name)]?.p||null}
 function courseNearby(x,r){
@@ -254,6 +254,7 @@ function courseNearby(x,r){
 }
 function gilCategory(f){if(f.publicCategory)return f.publicCategory;const s=f.type+' '+f.name;return /카페|커피|음식|식당|맛집|음료|베이커리/.test(s)?'카페·식당':/대여|수리|정비|자전거/.test(s)?'자전거':/숙박|호텔|펜션|모텔/.test(s)?'숙박':/화장실|쉼터|편의|휴식|주차/.test(s)?'편의·쉼터':'명소·기타'}
 function gilFocus(p){const state=gilActiveMaps.get($id('gRouteMap'));if(state?.map&&window.naver?.maps){state.map.setCenter(new naver.maps.LatLng(...p));state.map.setZoom(15)}}
+const gilRegionView={서울:[37.55,127.0,11],부산:[35.18,129.08,10],대구:[35.87,128.60,10],인천:[37.46,126.53,10],광주:[35.16,126.85,11],대전:[36.35,127.38,11],울산:[35.55,129.25,10],세종:[36.50,127.25,11],경기:[37.45,127.20,8],강원:[37.65,128.25,8],충북:[36.80,127.85,8],충남:[36.55,126.85,8],전북:[35.75,127.10,8],전남:[34.85,126.90,8],경북:[36.35,128.75,8],경남:[35.25,128.30,8],제주:[33.40,126.55,10]};
 function drawLocalCourseMap(x,r,near){
  const node=$id('gRouteMap');if(!node)return;
  $id('gRouteTitle').textContent=x.name;
@@ -265,7 +266,8 @@ function drawLocalCourseMap(x,r,near){
  $id('gRouteFit').disabled=!pts.length;
  $id('gRouteFit').onclick=()=>gilActiveMaps.get(node)?.render?.();
  if(node.dataset.mapSignature===sig)return;node.dataset.mapSignature=sig;
- if(!pts.length){gilDisposeMap(node);node.hidden=true;return}
+ if(!pts.length){const region=String(x.region||'').slice(0,2),v=gilRegionView[region];node.hidden=false;$id('gRouteFit').disabled=false;$id('gRouteFit').textContent='지역 전체';$id('gRouteLink').innerHTML='<small>'+E(v?region+' 지역 지도':'전국 지도')+' · '+E('코스 경로 미등록')+'</small> '+link(naverLink(x.name),'네이버 지도에서 보기');gilMap('gRouteMap',[],[],null,true,v?{p:v.slice(0,2),zoom:v[2]}:null);return}
+ $id('gRouteFit').textContent='코스 전체';
  node.hidden=false;gilMap('gRouteMap',pts,routeParts(r),i=>{if(i>=startCount){const v=near[i-startCount];if(v){gilFocus(v.p);$id('gil-poi-'+(i-startCount))?.scrollIntoView({block:'nearest'})}}else gilFocus(pts[i].slice(0,2))},false);
 }
 function shortCourseName(s){return String(s||'').replace('서북 해안도로 경유점','서북 해안').replace('서쪽 해안도로 경유점','서쪽 해안').replace('적량 방면 동쪽 해안도로 경유점','적량 방면').replace(/\s*\([^)]*\)/g,'')}
