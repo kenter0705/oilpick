@@ -27,7 +27,7 @@ one('state.map=map;','''state.map=map;
 one("if(c.national){map.fitBounds(new N.LatLngBounds(ll([33.05,124.7]),ll([38.62,131.95])),{top:8,right:8,bottom:8,left:8})}","if(c.national){state.fitNational()}")
 # Keep full photo across the same width: precisely shorten vertical display only, no blur/sidebars.
 one('filter:blur(18px);opacity:.55;z-index:-1','filter:blur(18px);opacity:.55;z-index:-1;display:none')
-one('object-fit:contain!important;object-position:center!important','object-fit:fill!important;object-position:center!important')
+one('#hero[data-page="0"] .bike-art img{position:relative!important;inset:auto!important;display:block;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important}', '#hero[data-page="0"] .bike-art img{position:relative!important;inset:auto!important;display:block;width:100%!important;height:100%!important;object-fit:fill!important;object-position:center!important}')
 css='''
 /* Nationwide layout: use left-hand space for selected course, full-height national map. */
 #dashboard .g-subgrid{grid-template-columns:minmax(0,47%) minmax(0,1fr)!important;grid-template-areas:"courses map" "details map";grid-template-rows:auto 1fr;gap:12px;align-items:start}
