@@ -22,3 +22,9 @@ new_sqlite_classes = ["OpinetDailyBudget"]
 name = "GILMARU_KAKAO_RATE_LIMITER"
 namespace_id = "202612284"
 simple = { limit = 12, period = 60 }
+
+# Separate bounded rate for category discovery; shared counter per Cloudflare location.
+[[ratelimits]]
+name = "GILMARU_KAKAO_STATION_RATE_LIMITER"
+namespace_id = "202612285"
+simple = { limit = 36, period = 60 }
