@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch();try{for(const width of [1920,390]){
+ const p=await browser.newPage({viewport:{width,height:900}});
+ await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8772/')?r.continue():r.abort());
+ await p.addInitScript(()=>{window.__tileReady=[];class LatLng{constructor(lat,lng){this.lat=lat;this.lng=lng}}class Bounds{extend(){}}class MapMock{constructor(el){this.el=el;el.dataset.mockMap='true'}setCenter(){}setZoom(){}setSize(){}fitBounds(){}destroy(){}}class Overlay{constructor(o){this.o=o}setMap(){}}class Marker extends Overlay{}class Polyline extends Overlay{constructor(o){super(o);o.map.el.dataset.pathCount=String(o.path.length)}}window.naver={maps:{Map:MapMock,LatLng,LatLngBounds:Bounds,Marker,Polyline,Polygon:Overlay,Point:class{},Size:class{},Event:{addListener(_,e,fn){if(e==='tilesloaded')window.__tileReady.push(fn)}}}}});
+ await p.goto('http://127.0.0.1:8772/oilpick-bicycle.html',{waitUntil:'domcontentloaded'});
+ await p.evaluate(()=>openMenu(3));await p.locator('#gilCsvMap svg').waitFor();
+ assert.equal(await p.locator('#gilCsvRegion').inputValue(),'');assert.equal(await p.locator('[data-fac-category]').count(),9);assert(await p.locator('#gilCsvPager').isHidden());
+ if(width>650)assert((await p.locator('#gilCsvQuery').boundingBox()).width<400);
+ await p.locator('#gilCsvRegion').selectOption('서울');await p.locator('#gilCsvType').selectOption('parking');await p.locator('#gilCsvQuery').fill('서울숲');await p.locator('#gilCsvSearch').click();await p.waitForFunction(()=>document.querySelector('#gilCsvRows [data-csv-row]'));assert((await p.locator('#gilCsvRows').innerText()).includes('서울숲'));await p.locator('#gilCsvRows [data-csv-row]').first().click();assert((await p.locator('#gilCsvDetail').innerText()).includes('서울숲'));
+ await p.locator('#gilCsvNation').click();assert(await p.locator('#gilCsvSummary').isVisible());
+ await p.evaluate(()=>openMenu(4));await p.locator('#gProdTab2').click();assert.equal(await p.locator('#gilPartsList [data-part]').count(),17);await p.locator('#gilPartsType').selectOption('구동계');assert.equal(await p.locator('#gilPartsList [data-part]').count(),4);await p.locator('#gilPartsList [data-part]').first().click();assert((await p.locator('#gilPartsDetail').innerText()).includes('체인'));await p.locator('#gProdTab0').click();assert(!(await p.locator('#gProdPane0').innerText()).includes('원문 회수 중'));await p.locator('#marketList [data-rec]').first().check();assert((await p.locator('#marketCompare').innerText()).includes('1개'));
+ await p.goto('http://127.0.0.1:8772/index.html',{waitUntil:'domcontentloaded'});await p.locator('.gil-fuel-art img').waitFor();let art=await p.locator('.gil-fuel-art img').evaluate(async i=>{await i.decode();let a=i.getBoundingClientRect();return {ratio:a.width/a.height,nw:i.naturalWidth,nh:i.naturalHeight}});assert(Math.abs(art.ratio-art.nw/art.nh)<.03);
+ console.log('PASS POLISH',width);await p.close();
+ }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
