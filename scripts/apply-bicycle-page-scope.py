@@ -83,6 +83,7 @@ s+='''
 #dashboard .gil-region-gallery figcaption strong{font-size:13px}#dashboard .gil-region-gallery figcaption small{font-size:11px}
 .gil-csv-layout{align-items:stretch}.gil-csv-layout>section{min-width:0}.gil-csv-layout .g-fac-list{max-height:520px;overflow:auto}.gil-csv-layout .g-fac-list button{display:flex;flex-direction:column;width:100%;text-align:left;gap:3px}
 @media(max-width:1000px){#dashboard .gil-region-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1000px){#dashboard .g-course-column .g-map-column{display:block!important;position:relative!important;top:auto!important;min-width:0!important}#dashboard #gOverview{display:block!important;width:100%!important;height:clamp(220px,42vh,340px)!important;min-height:220px!important}}
 @media(max-width:650px){#dashboard .gil-region-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboard .gil-region-gallery figure>a{height:120px}}
 </style>
 '''
