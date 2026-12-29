@@ -1,0 +1,32 @@
+name: Verify scoped bicycle pages
+on:
+  push:
+    branches: [work/bicycle-page-scope-20261229]
+    paths: ['scripts/apply-bicycle-page-scope.py','scripts/bicycle-page-scope.js','tests/bicycle-page-scope.cjs']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sha256sum oilpick-bicycle.html
+          python scripts/apply-bicycle-page-scope.py
+          npm install --no-save playwright
+          npx playwright install chromium
+      - run: |
+          python -m http.server 8772 >/tmp/http.log 2>&1 &
+          node tests/bicycle-page-scope.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bicycle-scoped-screenshots
+          path: gilmaru-region-*.png
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oilpick-bicycle.html data/public-facilities/region-tiles.json
+          if [ -d assets/bicycle-region ]; then git add assets/bicycle-region; fi
+          git commit -m 'Separate bicycle page scope and retain initial map view'
+          git push origin HEAD:work/bicycle-page-scope-20261229

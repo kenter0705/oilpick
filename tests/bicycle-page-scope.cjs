@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch();try{for(const width of [1920,1280,390]){
+ const p=await browser.newPage({viewport:{width,height:900}}),errors=[],calls=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.route('**/*',r=>{if(r.request().url().startsWith('http://127.0.0.1:8772/'))return r.continue();calls.push(r.request().url());return r.abort()});
+ await p.addInitScript(()=>{window.__tileReady=[];class LatLng{constructor(lat,lng){this.lat=lat;this.lng=lng}}class Bounds{extend(){}}class MapMock{constructor(el){this.el=el;el.dataset.mockMap='true'}setCenter(){}setZoom(){}setSize(){}fitBounds(){}destroy(){}}class Overlay{constructor(o){this.o=o}setMap(){}}class Marker extends Overlay{}class Polyline extends Overlay{constructor(o){super(o);o.map.el.dataset.pathCount=String(o.path.length)}}window.naver={maps:{Map:MapMock,LatLng,LatLngBounds:Bounds,Marker,Polyline,Polygon:Overlay,Point:class{},Size:class{},Event:{addListener(_,e,fn){if(e==='tilesloaded')window.__tileReady.push(fn)}}}}});
+ await p.goto('http://127.0.0.1:8772/oilpick-bicycle.html',{waitUntil:'domcontentloaded'});
+ await p.waitForFunction(()=>document.querySelector('#gRouteMap .gil-naver-map')?.dataset.pathCount>100&&document.querySelector('#gOverview .gil-naver-map')?.dataset.nationalZoom);
+ assert(await p.locator('#gRouteMap .gil-map-fallback svg').isVisible());assert(await p.locator('#gOverview .gil-map-fallback svg').isVisible());
+ assert(await p.locator('#gCoursePhotos').isHidden());assert.equal(await p.locator('#gilFacilityFilter').count(),0);assert((await p.locator('#gListTitle').innerText()).includes('TOP 3'));
+ await p.evaluate(()=>window.__tileReady.forEach(fn=>fn()));assert.equal(await p.locator('#dashboard .gil-map-pending').count(),0);
+ await p.locator('#gilRegionToggle').click();await p.waitForFunction(()=>document.querySelector('#gilPublicStatus')?.textContent!=='시설 불러오는 중');
+ assert(await p.locator('#gilFacilityFilter').isVisible());assert.equal(await p.locator('.gil-region-gallery img').count(),6);assert(await p.locator('#gCoursePhotos').isVisible());
+ const photo=await p.locator('.gil-region-gallery img').first().evaluate(async e=>{await e.decode();const r=e.getBoundingClientRect();return {w:r.width,h:r.height,nw:e.naturalWidth,nh:e.naturalHeight,cols:getComputedStyle(e.closest('.gil-region-gallery')).gridTemplateColumns.split(' ').length,href:e.parentElement.getAttribute('href'),src:e.getAttribute('src')}});
+ assert(photo.w<=photo.nw+1&&photo.h<=photo.nh+1&&Math.abs(photo.w/photo.h-photo.nw/photo.nh)<.03,JSON.stringify(photo));assert.equal(photo.cols,width<=650?2:6);assert.equal(photo.href,photo.src);
+ await p.screenshot({path:'gilmaru-region-'+width+'.png',fullPage:true});await p.locator('#gilRegionToggle').click();assert(await p.locator('#gCoursePhotos').isHidden());assert.equal(await p.locator('#gilFacilityFilter').count(),0);
+ await p.evaluate(()=>openMenu(12));assert(await p.locator('#dashboard').isHidden());assert(await p.locator('#workspace').isVisible());
+ await p.evaluate(()=>openMenu(3));assert(await p.locator('#dashboard').isHidden());assert(await p.locator('#gilCsvSearch').isVisible());
+ await p.locator('#gilCsvRegion').selectOption('서울');await p.locator('#gilCsvType').selectOption('parking');await p.locator('#gilCsvQuery').fill('서울숲');await p.locator('#gilCsvSearch').click();await p.waitForFunction(()=>document.querySelector('#gilCsvRows [data-csv-row]'));assert((await p.locator('#gilCsvRows').innerText()).includes('서울숲'));assert(await p.locator('#gilCsvMap').isVisible());assert(await p.locator('#gilCsvDetail').innerText().then(x=>x.includes('서울숲')));
+ await p.evaluate(()=>openMenu(1));assert(await p.locator('#dashboard').isVisible());assert(await p.locator('#workspace').isHidden());assert(await p.locator('#gCoursePhotos').isHidden());await p.waitForFunction(()=>{const e=document.querySelector('#hero .bike-art img');return e?.complete&&e.naturalWidth===2172});
+ await p.locator('#gilRegionToggle').click();assert(await p.locator('.gil-region-gallery img').count()>=2);
+ assert.equal(errors.length,0,errors.join('\n'));assert(!calls.some(x=>x.includes('oilpick-api')||x.includes('oapi.map.naver')));
+ console.log('PASS SCOPE',width,'regional gallery columns',photo.cols);await p.close();
+ }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
