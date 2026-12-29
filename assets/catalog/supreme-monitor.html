@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supreme Bikes 브랜드 리스트 필터 & 한국어 상품 카탈로그 모니터</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, Noto Sans KR, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', 'Inter', monospace; }
+    .nice-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .nice-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .nice-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .nice-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .drawer-panel {
+      transform: translateX(100%);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .drawer-panel.open {
+      transform: translateX(0);
+    }
+    .mega-collapse {
+      transition: max-height 0.3s ease, opacity 0.25s ease;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-slate-900 selection:text-white">
+
+  <!-- 상단 헤더 & 리스트 박스 컨트롤 바 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 space-y-3.5">
+      <!-- 1행: 로고 / 상태 배지 / 실시간 조회 / 환율 -->
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-950 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="6.5" cy="16.5" r="3.5" />
+              <circle cx="17.5" cy="16.5" r="3.5" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 16.5L10.5 9.5H15L17.5 16.5M10.5 9.5L12.5 16.5M14 6.5H16.5" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Supreme Bikes 브랜드 카탈로그 모니터</h1>
+              <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                내장 카탈로그 모드
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              검색어 입력 없이 <strong>리스트 박스</strong> 또는 <strong>전체 브랜드 메가 리스트</strong>에서 클릭만 하면 해당 업체 상품이 즉시 표시됩니다.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 실시간 환율 입력 -->
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <span class="text-slate-500 font-medium whitespace-nowrap">환율 1 ₱ =</span>
+            <input id="fxRateInput" type="number" step="0.1" min="1" max="100" value="24.5"
+              class="w-14 bg-white px-1.5 py-0.5 rounded border border-slate-300 font-mono-tech font-bold text-slate-900 text-right focus:outline-none focus:border-slate-900" />
+            <span class="text-slate-500 font-medium">₩</span>
+          </div>
+
+          <!-- 메가 리스트 토글 버튼 -->
+          <button id="toggleMegaBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+            </svg>
+            전체 브랜드 한눈에 보기 (메가 리스트)
+          </button>
+
+          <!-- 실시간 Shopify JSON 조회 버튼 -->
+          <button id="liveFetchBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-950 text-white hover:bg-slate-800 shadow-sm transition">
+            <svg id="fetchSpinner" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            실시간 Shopify JSON 조회
+          </button>
+        </div>
+      </div>
+
+      <!-- 2행: 카테고리 리스트 박스 + 브랜드 리스트 박스 + 재고 필터 -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-100 items-end">
+        <!-- 1) 카테고리 리스트 박스 -->
+        <div class="md:col-span-4">
+          <label for="categorySelect" class="block text-[11px] font-bold text-slate-600 mb-1">
+            1. 카테고리 선택 (Category List Box)
+          </label>
+          <select id="categorySelect"
+            class="w-full px-3 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900 transition cursor-pointer">
+            <!-- JS 동적 채움 -->
+          </select>
+        </div>
+
+        <!-- 2) 브랜드 리스트 박스 -->
+        <div class="md:col-span-5">
+          <label for="brandSelect" class="block text-[11px] font-bold text-slate-600 mb-1">
+            2. 브랜드 선택 (Brand List Box — 선택 즉시 상품 필터링)
+          </label>
+          <select id="brandSelect"
+            class="w-full px-3 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900 transition cursor-pointer">
+            <!-- JS 동적 채움 -->
+          </select>
+        </div>
+
+        <!-- 3) 재고 필터 & 결과 수 -->
+        <div class="md:col-span-3 flex items-center justify-between md:justify-end gap-2">
+          <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs w-full md:w-auto justify-center">
+            <button data-stock="all" class="stock-btn px-3 py-1 rounded-lg font-bold bg-white text-slate-900 shadow-sm transition">전체</button>
+            <button data-stock="in" class="stock-btn px-3 py-1 rounded-lg font-semibold text-slate-500 hover:text-emerald-700 transition">재고 있음</button>
+            <button data-stock="out" class="stock-btn px-3 py-1 rounded-lg font-semibold text-slate-500 hover:text-slate-900 transition">품절</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5컬럼 전체 브랜드 메가 리스트 (스크린샷 image_577f9c.png 구조 그대로) -->
+    <div id="megaMenuPanel" class="mega-collapse max-h-[600px] opacity-100 border-t border-slate-200 bg-white">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5">
+        <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-slate-900">전체 브랜드 한눈에 보기</span>
+            <button id="megaAllBrandsBtn" type="button" class="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-slate-300 text-slate-700 hover:bg-slate-900 hover:text-white transition">
+              All Brands (전체 보기)
+            </button>
+          </div>
+          <span class="text-[11px] text-slate-400">원하는 브랜드명을 클릭하면 아래에 상품과 가격이 즉시 표시됩니다.</span>
+        </div>
+
+        <div id="megaColumnsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 text-xs">
+          <!-- JS 동적 생성 (Accessories and Tools | Apparel | Bikes | Helmets | Parts) -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 상품 그리드 영역 -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <!-- 현재 선택된 브랜드 헤더 바 -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span id="activeCategoryPill" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-200/80 text-slate-700">Accessories and Tools</span>
+        <h2 id="activeBrandHeading" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Cateye</h2>
+        <span id="productCountBadge" class="font-mono-tech text-xs font-semibold text-slate-500 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full">8개 상품</span>
+      </div>
+      <a id="activeCollectionUrl" href="https://supremebikes.ph/collections/cateye" target="_blank" rel="noopener noreferrer"
+        class="inline-flex items-center gap-1.5 text-xs font-mono-tech text-slate-500 hover:text-slate-900 underline underline-offset-4">
+        supremebikes.ph/collections/cateye
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+      </a>
+    </div>
+
+    <!-- 4컬럼 반응형 상품 카드 그리드 -->
+    <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      <!-- JS 동적 렌더링 -->
+    </div>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-5 mt-8">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>Supreme Bikes (supremebikes.ph) 브랜드 카탈로그 필터 모니터</span>
+      <span class="font-mono-tech">PHP(₱) → KRW(₩) 실시간 환율 계산 지원</span>
+    </div>
+  </footer>
+
+  <!-- 우측 상세 정보 드로어 -->
+  <div id="drawerBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 hidden"></div>
+  <aside id="detailDrawer" class="drawer-panel fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+      <div>
+        <span id="drawerBrandLabel" class="text-[10px] font-mono-tech font-bold uppercase tracking-wider text-slate-500">CATEYE</span>
+        <h3 class="text-sm font-extrabold text-slate-900">상품 상세 정보</h3>
+      </div>
+      <button id="closeDrawerBtn" type="button" class="p-2 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div id="drawerBody" class="flex-1 overflow-y-auto nice-scroll p-5 space-y-5">
+      <!-- JS 동적 렌더링 -->
+    </div>
+
+    <div class="p-4 border-t border-slate-200 bg-slate-50">
+      <a id="drawerExternalLink" href="https://supremebikes.ph/collections/cateye" target="_blank" rel="noopener noreferrer"
+        class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-slate-950 text-white hover:bg-slate-800 transition">
+        supremebikes.ph 원문 페이지 열기
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+      </a>
+    </div>
+  </aside>
+
+  <script>
+    // 1. 스크린샷(image_577f9c.png)의 모든 카테고리 및 브랜드 전체 목록 (누락 없음)
+    const CATEGORIES = [
+      {
+        id: 'accessories',
+        label: 'Accessories and Tools',
+        labelKo: '액세서리 & 공구',
+        allLabel: 'All Accessories',
+        brands: [
+          'Blackburn', 'Buzz Rack', 'Camelbak', 'Cateye', 'Ciclovation',
+          'Crankbrothers', 'Elite', 'Giyo', 'Lezyne', 'Muc-Off',
+          'Park Tool', 'Selle', 'Super B Tools', 'Weldtite', 'WD40',
+          'Zefal', 'All Accessories'
+        ]
+      },
+      {
+        id: 'apparel',
+        label: 'Apparel',
+        labelKo: '의류 & 슈즈',
+        allLabel: 'All Apparel',
+        brands: [
+          '6bySix', 'Bont', 'Cyclonus', 'Giro', 'IXS',
+          'Look', 'Shimano', 'Santic Cycling', 'All Apparel'
+        ]
+      },
+      {
+        id: 'bikes',
+        label: 'Bikes',
+        labelKo: '완성차 (Bikes)',
+        allLabel: 'All Bikes',
+        brands: [
+          'BMC', 'Canyon', 'Cannondale', 'Cervelo', 'Crosta',
+          'Dahon', 'Fuji Bikes', 'Jamis', 'Mountain Peak', 'Orbea',
+          'Reid Bikes', 'Scott', 'Trek', 'Willier', 'All Bikes'
+        ]
+      },
+      {
+        id: 'helmets',
+        label: 'Helmets',
+        labelKo: '헬멧 (Helmets)',
+        allLabel: 'All Helmets',
+        brands: [
+          'ABUS', 'Bell', 'Giro', 'MET', 'Lazer',
+          'IXS', 'Spyder', 'All Helmets'
+        ]
+      },
+      {
+        id: 'parts',
+        label: 'Parts',
+        labelKo: '부품 & 구동계',
+        allLabel: 'All Parts',
+        brands: [
+          'DT Swiss', 'Funn', 'FSA', 'Hope Tech', 'Jagwire',
+          'KMC', 'Microshift', 'Mountain Peak', 'Ragusa', 'Redshift',
+          'RockShox', 'Sagmit', 'Shimano', 'Spank', 'SRAM',
+          'Traction', 'TRP', 'All Parts'
+        ]
+      }
+    ];
+
+    function toSlug(name) {
+      return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }
+
+    // 2. 고해상도 인라인 SVG 제품 일러스트 생성기 (외부 이미지 깨짐 방지)
+    function renderProductSvg(type, accent = '#dc2626', brandTag = '') {
+      const safeTag = (brandTag || '').toUpperCase().slice(0, 10);
+      switch (type) {
+        case 'taillight':
+          return `<svg viewBox="0 0 220 220" class="w-40 h-40 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <rect x="74" y="34" width="72" height="152" rx="28" fill="#1e293b"/>
+            <rect x="82" y="42" width="56" height="136" rx="22" fill="${accent}"/>
+            <circle cx="110" cy="78" r="14" fill="#fee2e2" opacity="0.92"/>
+            <circle cx="110" cy="112" r="14" fill="#fecaca" opacity="0.88"/>
+            <circle cx="110" cy="146" r="14" fill="#fee2e2" opacity="0.92"/>
+            <text x="110" y="180" text-anchor="middle" fill="#fff" font-size="9" font-weight="800" font-family="Inter,sans-serif">${safeTag}</text>
+          </svg>`;
+        case 'headlight':
+          return `<svg viewBox="0 0 220 220" class="w-44 h-44 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <rect x="40" y="84" width="138" height="50" rx="14" fill="#0f172a"/>
+            <rect x="148" y="90" width="28" height="38" rx="6" fill="#e2e8f0"/>
+            <circle cx="162" cy="109" r="11" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+            <rect x="64" y="76" width="22" height="8" rx="3" fill="#334155"/>
+            <path d="M 96 134 L 96 154 C 96 168, 124 168, 124 154 L 124 134" fill="none" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/>
+            <text x="95" y="114" text-anchor="middle" fill="#f1f5f9" font-size="11" font-weight="800" font-family="Inter,sans-serif">${safeTag}</text>
+          </svg>`;
+        case 'set':
+          return `<svg viewBox="0 0 220 220" class="w-44 h-44 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(-14,-8)">
+              <rect x="38" y="86" width="108" height="44" rx="12" fill="#0f172a"/>
+              <rect x="122" y="92" width="24" height="32" rx="5" fill="#e2e8f0"/>
+              <text x="80" y="112" text-anchor="middle" fill="#f1f5f9" font-size="9" font-weight="800" font-family="Inter,sans-serif">AMPP400</text>
+            </g>
+            <g transform="translate(28,12)">
+              <rect x="126" y="72" width="38" height="96" rx="16" fill="#1e293b"/>
+              <rect x="131" y="77" width="28" height="86" rx="12" fill="#dc2626"/>
+              <circle cx="145" cy="100" r="7" fill="#fee2e2"/>
+              <circle cx="145" cy="122" r="7" fill="#fee2e2"/>
+              <circle cx="145" cy="144" r="7" fill="#fee2e2"/>
+            </g>
+          </svg>`;
+        case 'tool':
+          return `<svg viewBox="0 0 220 220" class="w-40 h-40 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <rect x="46" y="92" width="128" height="34" rx="10" fill="${accent}"/>
+            <circle cx="58" cy="109" r="22" fill="#e2e8f0" stroke="#0f172a" stroke-width="5"/>
+            <circle cx="162" cy="109" r="18" fill="#e2e8f0" stroke="#0f172a" stroke-width="5"/>
+            <text x="110" y="113" text-anchor="middle" fill="#fff" font-size="10" font-weight="800" font-family="Inter,sans-serif">${safeTag}</text>
+          </svg>`;
+        case 'bottle':
+          return `<svg viewBox="0 0 220 220" class="w-40 h-40 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <rect x="78" y="64" width="64" height="122" rx="18" fill="${accent}"/>
+            <rect x="82" y="42" width="56" height="24" rx="6" fill="#0f172a"/>
+            <rect x="98" y="28" width="24" height="16" rx="4" fill="#334155"/>
+            <text x="110" y="130" text-anchor="middle" fill="#fff" font-size="11" font-weight="800" font-family="Inter,sans-serif">${safeTag}</text>
+          </svg>`;
+        case 'apparel':
+          return `<svg viewBox="0 0 220 220" class="w-40 h-40 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 68 50 L 92 40 L 128 40 L 152 50 L 184 82 L 160 104 L 146 90 L 146 178 L 74 178 L 74 90 L 60 104 L 36 82 Z" fill="${accent}"/>
+            <text x="110" y="122" text-anchor="middle" fill="#fff" font-size="11" font-weight="800" font-family="Inter,sans-serif">${safeTag}</text>
+          </svg>`;
+        case 'helmet':
+          return `<svg viewBox="0 0 220 220" class="w-40 h-40 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 38 134 C 42 74, 92 52, 136 58 C 172 64, 188 94, 190 124 L 166 138 L 48 138 Z" fill="#0f172a"/>
+            <path d="M 62 96 C 84 74, 126 70, 152 84" fill="none" stroke="${accent}" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 74 138 L 96 172 L 136 172 L 154 138" fill="none" stroke="#475569" stroke-width="6" stroke-linejoin="round"/>
+          </svg>`;
+        case 'bike':
+          return `<svg viewBox="0 0 240 160" class="w-48 h-32 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="58" cy="112" r="34" fill="none" stroke="#0f172a" stroke-width="7"/>
+            <circle cx="182" cy="112" r="34" fill="none" stroke="#0f172a" stroke-width="7"/>
+            <path d="M 58 112 L 106 112 L 152 60 L 92 60 Z M 106 112 L 92 60 M 182 112 L 152 60" fill="none" stroke="${accent}" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+            <line x1="146" y1="50" x2="168" y2="50" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>
+            <line x1="80" y1="50" x2="100" y2="50" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>
+          </svg>`;
+        case 'wheel':
+          return `<svg viewBox="0 0 220 220" class="w-40 h-40 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="110" cy="110" r="74" fill="none" stroke="#0f172a" stroke-width="14"/>
+            <circle cx="110" cy="110" r="65" fill="none" stroke="${accent}" stroke-width="4"/>
+            <circle cx="110" cy="110" r="16" fill="#1e293b"/>
+            <g stroke="#64748b" stroke-width="2">
+              <line x1="110" y1="36" x2="110" y2="184"/><line x1="36" y1="110" x2="184" y2="110"/>
+              <line x1="58" y1="58" x2="162" y2="162"/><line x1="162" y1="58" x2="58" y2="162"/>
+            </g>
+          </svg>`;
+        default:
+          return `<svg viewBox="0 0 220 220" class="w-40 h-40 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+            <rect x="44" y="64" width="132" height="92" rx="18" fill="#1e293b"/>
+            <circle cx="110" cy="110" r="26" fill="none" stroke="${accent}" stroke-width="8"/>
+            <text x="110" y="148" text-anchor="middle" fill="#fff" font-size="10" font-weight="800" font-family="Inter,sans-serif">${safeTag}</text>
+          </svg>`;
+      }
+    }
+
+    // 3. 대표 내장 상품 DB (Cateye 8종 정확 반영 + 주요 브랜드별 대표 상품)
+    const BRAND_PRODUCTS = {
+      cateye: [
+        { brand: 'Cateye', cat: 'Accessories and Tools', titleEn: 'Cateye Omni 3 Bike Taillight - Red', titleKo: '캣아이 옴니 3 후미등 - 레드', pricePhp: 500, inStock: false, icon: 'taillight', accent: '#dc2626', desc: '360도 시인성을 제공하는 3 LED 초소형 후미등입니다. OMNI directional 기술로 측면 가시성이 뛰어납니다.' },
+        { brand: 'Cateye', cat: 'Accessories and Tools', titleEn: 'Cateye Rapid Mini Minimalist Bike Taillight', titleKo: '캣아이 래피드 미니 후미등', pricePhp: 1150, inStock: false, icon: 'taillight', accent: '#b91c1c', desc: 'USB 충전식 초경량 미니멀 후미등(25루멘). 컴팩트한 디자인으로 깔끔하게 장착됩니다.' },
+        { brand: 'Cateye', cat: 'Accessories and Tools', titleEn: 'Cateye Omni 5 Bike Taillight - Red', titleKo: '캣아이 옴니 5 후미등 - 레드', pricePhp: 600, inStock: false, icon: 'taillight', accent: '#ef4444', desc: 'Omni 3 대비 LED를 5개로 늘려 더 강력한 밝기와 360도 가시성을 확보한 베스트셀러 후미등입니다.' },
+        { brand: 'Cateye', cat: 'Accessories and Tools', titleEn: 'Cateye AMPP100 100 Lumens Headlight for Bike', titleKo: '캣아이 AMPP100 100루멘 전조등', pricePhp: 750, inStock: false, icon: 'headlight', accent: '#334155', desc: '가볍고 경제적인 USB 충전식 100루멘 전조등입니다. OptiCube™ 렌즈로 넓은 배광을 지원합니다.' },
+        { brand: 'Cateye', cat: 'Accessories and Tools', titleEn: 'Cateye AMPP400 / VIZ150 Bike Headlight and Rear Tail Light Set', titleKo: '캣아이 AMPP400 / VIZ150 전후미등 세트', pricePhp: 1900, inStock: false, icon: 'set', accent: '#dc2626', desc: '400루멘 전조등(AMPP400)과 150루멘 고휘도 후미등(VIZ150)으로 구성된 야간 라이딩 필수 패키지입니다.' },
+        { brand: 'Cateye', cat: 'Accessories and Tools', titleEn: 'Cateye VIZ 450 Bike Taillight 450 Lumens', titleKo: '캣아이 VIZ 450 450루멘 후미등', pricePhp: 1700, inStock: false, icon: 'taillight', accent: '#991b1b', desc: '압도적인 450루멘 출력의 데이타임(주간) 안전 후미등입니다. 직사광선 아래에서도 시인성이 탁월합니다.' },
+        { brand: 'Cateye', cat: 'Accessories and Tools', titleEn: 'Cateye AMPP500 500 Lumens Headlight for Bike - Black', titleKo: '캣아이 AMPP500 500루멘 전조등 - 블랙', pricePhp: 1350, inStock: false, icon: 'headlight', accent: '#0f172a', desc: '야간 자전거도로 및 어두운 공도 주행에 적합한 500루멘 충전식 전조등입니다.' },
+        { brand: 'Cateye', cat: 'Accessories and Tools', titleEn: 'Cateye HL-EL135 Triple LED OptiCube Lens Headlight', titleKo: '캣아이 HL-EL135 트리플 LED 전조등', pricePhp: 680, inStock: false, icon: 'headlight', accent: '#475569', desc: 'AA 건전지 2개로 최대 80시간(점등) / 320시간(점멸) 작동하는 스테디셀러 전조등입니다.' }
+      ],
+      shimano: [
+        { brand: 'Shimano', cat: 'Parts', titleEn: 'Shimano 105 R7100 12-Speed Cassette (11-34T)', titleKo: '시마노 105 R7100 12단 스프라켓 (11-34T)', pricePhp: 3450, inStock: true, icon: 'part', accent: '#0284c7', desc: '12단 로드 구동계를 위한 넓은 기어비 카세트. 기존 11단 HG 바디와 호환됩니다.' },
+        { brand: 'Shimano', cat: 'Parts', titleEn: 'Shimano Ultegra RT-CL800 Center Lock Rotor 160mm', titleKo: '시마노 울테그라 RT-CL800 센터락 로터 160mm', pricePhp: 2950, inStock: true, icon: 'wheel', accent: '#0369a1', desc: '긴 다운힐에서 열변형을 억제한 Ice-Tech FREEZA 센터락 디스크 로터입니다.' },
+        { brand: 'Shimano', cat: 'Apparel', titleEn: 'Shimano RC702 Wide Road Cycling Shoes', titleKo: '시마노 RC702 와이드 로드 클릿슈즈', pricePhp: 11200, inStock: true, icon: 'apparel', accent: '#0f172a', desc: '듀얼 BOA 다이얼과 카본 컴포지트 아웃솔을 갖춘 퍼포먼스 로드 슈즈입니다.' }
+      ],
+      'dt-swiss': [
+        { brand: 'DT Swiss', cat: 'Parts', titleEn: 'DT Swiss ERC 1400 Dicut 45 Carbon Wheelset', titleKo: 'DT Swiss ERC 1400 Dicut 45 카본 휠셋', pricePhp: 88000, inStock: true, icon: 'wheel', accent: '#0284c7', desc: '측풍 안정성과 승차감을 잡은 45mm 딥 림 카본 휠셋. 240 Dicut 허브 적용.' },
+        { brand: 'DT Swiss', cat: 'Parts', titleEn: 'DT Swiss 350 Straightpull Hub Set', titleKo: 'DT Swiss 350 스트레이트풀 허브 세트', pricePhp: 15800, inStock: true, icon: 'wheel', accent: '#334155', desc: '정비성이 뛰어난 36T 스타 래칫이 장착된 내구성 최강 허브 세트입니다.' }
+      ],
+      'park-tool': [
+        { brand: 'Park Tool', cat: 'Accessories and Tools', titleEn: 'Park Tool CC-4 Chain Checker', titleKo: '파크툴 CC-4 체인 체커 (마모도 측정기)', pricePhp: 1250, inStock: true, icon: 'tool', accent: '#2563eb', desc: '레이저 커팅 정밀 게이지로 체인 마모도 0.5% / 0.75%를 측정합니다.' },
+        { brand: 'Park Tool', cat: 'Accessories and Tools', titleEn: 'Park Tool PCS-9.3 Home Mechanic Repair Stand', titleKo: '파크툴 PCS-9.3 접이식 정비 스탠드', pricePhp: 9800, inStock: true, icon: 'tool', accent: '#1d4ed8', desc: '가정용 자가 정비를 위한 튼튼하고 안정적인 자전거 클램프 스탠드입니다.' }
+      ],
+      giro: [
+        { brand: 'Giro', cat: 'Helmets', titleEn: 'Giro Aries Spherical MIPS Road Helmet', titleKo: '지로 아리스 스피리컬 MIPS 로드 헬멧', pricePhp: 17500, inStock: true, icon: 'helmet', accent: '#0284c7', desc: '회전 충격 분산 기술 MIPS Spherical이 적용된 최상급 초경량 헬멧입니다.' },
+        { brand: 'Giro', cat: 'Apparel', titleEn: 'Giro Regime Road Cycling Shoes', titleKo: '지로 레짐 로드 클릿슈즈', pricePhp: 9800, inStock: true, icon: 'apparel', accent: '#334155', desc: '통기성이 뛰어난 시네트릭 갑피와 듀얼 BOA 다이얼을 적용했습니다.' }
+      ],
+      canyon: [
+        { brand: 'Canyon', cat: 'Bikes', titleEn: 'Canyon Aeroad CF SLX 8 Di2 Aero Road Bike', titleKo: '캐니언 에어로드 CF SLX 8 Di2 완성차', pricePhp: 285000, inStock: false, icon: 'bike', accent: '#0284c7', desc: '울테그라 Di2 12단과 DT Swiss ARC 1400 휠셋을 장착한 에어로 로드 완성차입니다.' },
+        { brand: 'Canyon', cat: 'Bikes', titleEn: 'Canyon Ultimate CF SL 7 Disc', titleKo: '캐니언 얼티밋 CF SL 7 디스크 완성차', pricePhp: 168000, inStock: true, icon: 'bike', accent: '#0f172a', desc: '가벼운 무게와 반응성으로 업힐에 최적화된 올라운드 카본 로드바이크입니다.' }
+      ],
+      sram: [
+        { brand: 'SRAM', cat: 'Parts', titleEn: 'SRAM Rival eTap AXS 12-Speed Rear Derailleur', titleKo: '스램 라이벌 eTap AXS 12단 뒷드레일러', pricePhp: 14500, inStock: true, icon: 'part', accent: '#dc2626', desc: '완전 무선 12단 전동 변속을 합리적 가격으로 제공하는 뒷드레일러입니다.' },
+        { brand: 'SRAM', cat: 'Parts', titleEn: 'SRAM Force XG-1270 Cassette 10-33T', titleKo: '스램 포스 XG-1270 12단 스프라켓 (10-33T)', pricePhp: 9200, inStock: true, icon: 'part', accent: '#1e293b', desc: 'XDR 바디 전용 10-33T 12단 카세트로 촘촘한 기어비를 지원합니다.' }
+      ],
+      'muc-off': [
+        { brand: 'Muc-Off', cat: 'Accessories and Tools', titleEn: 'Muc-Off Nano Tech Bike Cleaner 1L', titleKo: '먹오프 나노 테크 바이크 클리너 1L', pricePhp: 850, inStock: true, icon: 'bottle', accent: '#db2777', desc: '프레임·구동계 안전 세척을 위한 생분해성 핑크 포뮬러 클리너입니다.' },
+        { brand: 'Muc-Off', cat: 'Accessories and Tools', titleEn: 'Muc-Off C3 Dry Ceramic Chain Lube 120ml', titleKo: '먹오프 C3 드라이 세라믹 체인 오일 120ml', pricePhp: 950, inStock: true, icon: 'bottle', accent: '#0f172a', desc: '마찰을 최소화하는 세라믹 코팅 건식 체인 윤활제입니다.' }
+      ]
+    };
+
+    // 미등록 모든 브랜드도 클릭 시 절대 빈 화면이 나오지 않도록 카테고리 맞춤 기본 상품 2종 자동 생성
+    let collectedCatalog = null;
+    const safeText = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function safeImage(value){try{const u=new URL(value);return u.protocol==='https:'?safeText(u.href):null}catch{return null}}
+    function collectionSlug(category, brand){
+      if(category==='Helmets' && ['Giro','IXS'].includes(brand))return toSlug(brand)+'-helmets';
+      if(brand==='6bySix')return '6bysix';
+      return brand.startsWith('All ')?'all':toSlug(brand);
+    }
+    function normalize(p, brand, category){
+      const variants=Array.isArray(p.variants)?p.variants:[], vals=variants.map(v=>Number(v.price??v.pricePhp)).filter(x=>Number.isFinite(x)&&x>0);
+      const n=Number(p.minPhp??p.pricePhp??(vals.length?Math.min(...vals):0)), handle=String(p.handle||'');
+      const title=String(p.title||'');
+      return {brand:safeText(p.vendor||brand),cat:safeText(p.product_type||p.productType||category),titleEn:safeText(title),titleKo:safeText(p.titleKo||title),pricePhp:n>0?n:null,inStock:variants.length?variants.some(v=>v.available===true):p.available===true,imageUrl:safeImage(p.images?.[0]?.src||p.images?.[0]||p.image||''),productUrl:/^[a-z0-9-]+$/i.test(handle)?'https://supremebikes.ph/products/'+handle:'https://supremebikes.ph/collections/'+collectionSlug(category,brand),icon:'part',accent:'#0f172a',desc:safeText(p.descriptionKo||'한국어 설명 미수집 · '+String(p.bodyHtml||p.body_html||'').replace(/<[^>]*>/g,' ').slice(0,500))};
+    }
+    function getProductsForBrand(categoryLabel,brandName){
+      const entries=Object.values(collectedCatalog?.brands||{}).filter(x=>(brandName==='All Brands'||x.category===categoryLabel)&&(brandName.startsWith('All ')||x.brand===brandName));
+      return entries.flatMap(x=>(Array.isArray(x.items)?x.items:[]).map(p=>normalize(p,x.brand,x.category)));
+    }
+    // 상태 관리
+    let selectedCategory = 'accessories'; // 'all' | 'accessories' | 'apparel' | 'bikes' | 'helmets' | 'parts'
+    let selectedBrand = 'Cateye';
+    let stockFilter = 'all';
+    let currentProducts = getProductsForBrand('Accessories and Tools', 'Cateye');
+    let megaOpen = true;
+
+    // DOM 요소
+    const categorySelect = document.getElementById('categorySelect');
+    const brandSelect = document.getElementById('brandSelect');
+    const megaMenuPanel = document.getElementById('megaMenuPanel');
+    const megaColumnsGrid = document.getElementById('megaColumnsGrid');
+    const toggleMegaBtn = document.getElementById('toggleMegaBtn');
+    const megaAllBrandsBtn = document.getElementById('megaAllBrandsBtn');
+    const fxRateInput = document.getElementById('fxRateInput');
+    const statusBadge = document.getElementById('statusBadge');
+    const liveFetchBtn = document.getElementById('liveFetchBtn');
+    const fetchSpinner = document.getElementById('fetchSpinner');
+    const activeCategoryPill = document.getElementById('activeCategoryPill');
+    const activeBrandHeading = document.getElementById('activeBrandHeading');
+    const activeCollectionUrl = document.getElementById('activeCollectionUrl');
+    const productCountBadge = document.getElementById('productCountBadge');
+    const productGrid = document.getElementById('productGrid');
+    const detailDrawer = document.getElementById('detailDrawer');
+    const drawerBackdrop = document.getElementById('drawerBackdrop');
+    const drawerBody = document.getElementById('drawerBody');
+    const drawerBrandLabel = document.getElementById('drawerBrandLabel');
+    const drawerExternalLink = document.getElementById('drawerExternalLink');
+
+    function getFxRate() {
+      const val = parseFloat(fxRateInput.value);
+      return isNaN(val) || val <= 0 ? 24.5 : val;
+    }
+
+    function fmtPhp(val) {
+      if(!(val>0))return '가격 미확인'; return `₱${Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function fmtKrw(php) {
+      if(!(php>0))return '환산 불가'; return `₩${Math.round(Number(php) * getFxRate()).toLocaleString('ko-KR')}`;
+    }
+
+    function setStatus(mode, text) {
+      if (mode === 'live') {
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>${text}`;
+      } else if (mode === 'loading') {
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200';
+        statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-ping"></span>${text}`;
+      } else {
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200';
+        statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>${text}`;
+      }
+    }
+
+    // 1) 카테고리 리스트 박스 채우기
+    function populateCategorySelect() {
+      categorySelect.innerHTML = `<option value="all">All Brands (전체 카테고리)</option>`;
+      CATEGORIES.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${c.label} (${c.labelKo})`;
+        categorySelect.appendChild(opt);
+      });
+      categorySelect.value = selectedCategory;
+    }
+
+    // 2) 브랜드 리스트 박스 동적 채우기 (전체 선택 시 optgroup으로 모든 브랜드 그룹화)
+    function populateBrandSelect() {
+      brandSelect.innerHTML = '';
+      if (selectedCategory === 'all') {
+        const allOpt = document.createElement('option');
+        allOpt.value = 'All Brands';
+        allOpt.textContent = '★ All Brands (전체 브랜드 대표 상품)';
+        brandSelect.appendChild(allOpt);
+
+        CATEGORIES.forEach((c) => {
+          const grp = document.createElement('optgroup');
+          grp.label = `${c.label} (${c.labelKo})`;
+          c.brands.forEach((b) => {
+            const opt = document.createElement('option');
+            opt.value = `${c.id}::${b}`;
+            opt.textContent = b;
+            grp.appendChild(opt);
+          });
+          brandSelect.appendChild(grp);
+        });
+        brandSelect.value = selectedBrand === 'All Brands' ? 'All Brands' : `${findCategoryIdByBrand(selectedBrand)}::${selectedBrand}`;
+      } else {
+        const cat = CATEGORIES.find((c) => c.id === selectedCategory);
+        cat.brands.forEach((b) => {
+          const opt = document.createElement('option');
+          opt.value = `${cat.id}::${b}`;
+          opt.textContent = b;
+          brandSelect.appendChild(opt);
+        });
+        brandSelect.value = `${cat.id}::${selectedBrand}`;
+      }
+    }
+
+    function findCategoryIdByBrand(brandName) {
+      const found = CATEGORIES.find((c) => c.brands.includes(brandName));
+      return found ? found.id : 'accessories';
+    }
+
+    // 3) 스크린샷(image_577f9c.png) 구조의 5컬럼 메가 리스트 렌더링
+    function renderMegaMenu() {
+      megaColumnsGrid.innerHTML = '';
+      CATEGORIES.forEach((cat) => {
+        const col = document.createElement('div');
+        col.className = 'space-y-1';
+        col.innerHTML = `<div class="text-[12px] font-extrabold text-slate-900 pb-1.5 mb-1 border-b border-slate-100">${cat.label}</div>`;
+        cat.brands.forEach((b) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = selectedBrand === b && (selectedCategory === 'all' || selectedCategory === cat.id);
+          btn.className = `block w-full text-left py-1 px-1.5 rounded text-[12px] transition ${
+            isActive
+              ? 'font-bold text-slate-950 underline underline-offset-4 bg-slate-100'
+              : 'text-slate-600 hover:text-slate-950 hover:bg-slate-50'
+          }`;
+          btn.textContent = b;
+          btn.addEventListener('click', () => {
+            selectCategoryAndBrand(cat.id, b);
+          });
+          col.appendChild(btn);
+        });
+        megaColumnsGrid.appendChild(col);
+      });
+    }
+
+    function selectCategoryAndBrand(catId, brandName) {
+      requestSequence++;
+      selectedCategory = catId;
+      selectedBrand = brandName;
+      const catObj = CATEGORIES.find((c) => c.id === catId);
+      const catLabel = catObj ? catObj.label : 'All Brands';
+
+      categorySelect.value = catId;
+      populateBrandSelect();
+      renderMegaMenu();
+
+      currentProducts = getProductsForBrand(catLabel, brandName);
+      activeCategoryPill.textContent = catLabel;
+      activeBrandHeading.textContent = brandName;
+      const slug = collectionSlug(catLabel,brandName);
+      const url = `https://supremebikes.ph/collections/${slug}`;
+      activeCollectionUrl.href = url;
+      activeCollectionUrl.childNodes[0].textContent = `supremebikes.ph/collections/${slug} `;
+
+      setStatus('fallback', currentProducts.length?'저장된 실제 상품 '+currentProducts.length+'건':'데이터 미수집 · 공식 컬렉션 확인');
+      renderProducts();
+    }
+
+    // 4) 상품 카드 그리드 렌더링
+    function renderProducts() {
+      const filtered = currentProducts.filter((p) => {
+        if (stockFilter === 'in' && !p.inStock) return false;
+        if (stockFilter === 'out' && p.inStock) return false;
+        return true;
+      });
+
+      productCountBadge.textContent = `${filtered.length}개 상품`;
+      productGrid.innerHTML = '';
+
+      if (filtered.length === 0) {
+        productGrid.innerHTML = `<div class="col-span-full bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center text-sm text-slate-500">수집된 실제 상품이 없거나 해당 검색 조건에 맞는 자료가 없습니다. 위의 공식 컬렉션 또는 JSON 불러오기를 이용하세요. 상단 필터를 <strong>[전체]</strong>로 변경해 보세요.</div>`;
+        return;
+      }
+
+      filtered.forEach((p) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'group text-left bg-white rounded-2xl overflow-hidden border border-slate-200 hover:border-slate-900 shadow-sm hover:shadow-md transition-all flex flex-col';
+
+        const stockBadge = p.inStock
+          ? `<span class="absolute bottom-3 left-3 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-600 text-white shadow-sm">재고 있음 / In stock</span>`
+          : `<span class="absolute bottom-3 left-3 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950 text-white shadow-sm">품절 / Sold out</span>`;
+
+        const visualHtml = p.imageUrl
+          ? `<img src="${p.imageUrl}" alt="${p.titleEn}" class="w-full h-full object-contain p-4 group-hover:scale-105 transition-transform" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+             <div class="hidden w-full h-full items-center justify-center">${'실물 사진 미수집'}</div>`
+          : `<div class="w-full h-full flex items-center justify-center group-hover:scale-105 transition-transform">${'실물 사진 미수집'}</div>`;
+
+        card.innerHTML = `
+          <div class="relative aspect-square w-full bg-white flex items-center justify-center border-b border-slate-100 overflow-hidden">
+            <span class="absolute top-3 left-3 text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">${p.brand}</span>
+            ${visualHtml}
+            ${stockBadge}
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+            <div class="space-y-1">
+              <h3 class="text-[13.5px] font-extrabold text-slate-900 leading-snug line-clamp-2 group-hover:underline">${p.titleKo}</h3>
+              <p class="text-[11.5px] text-slate-500 line-clamp-1">${p.titleEn}</p>
+            </div>
+            <div class="pt-2.5 border-t border-slate-100 flex items-baseline justify-between gap-2">
+              <span class="text-sm font-semibold text-slate-600 font-mono-tech">${fmtPhp(p.pricePhp)}</span>
+              <span class="text-base font-extrabold text-slate-950 font-mono-tech">${fmtKrw(p.pricePhp)}</span>
+            </div>
+          </div>
+        `;
+        card.addEventListener('click', () => openDrawer(p));
+        productGrid.appendChild(card);
+      });
+    }
+
+    // 5) 우측 상세 드로어 열기
+    function openDrawer(p) {
+      drawerBrandLabel.textContent = `${p.brand.toUpperCase()} · ${p.cat}`;
+      const slug = toSlug(p.brand);
+      drawerExternalLink.href = p.productUrl || `https://supremebikes.ph/collections/${slug}`;
+
+      const badge = p.inStock
+        ? `<span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white">재고 있음 / In stock</span>`
+        : `<span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-slate-950 text-white">품절 / Sold out</span>`;
+
+      const visual = p.imageUrl
+        ? `<img src="${p.imageUrl}" alt="${p.titleEn}" class="w-full h-60 object-contain p-4" />`
+        : `<div class="w-full h-56 flex items-center justify-center">${'실물 사진 미수집'}</div>`;
+
+      drawerBody.innerHTML = `
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden flex items-center justify-center">
+          ${visual}
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            ${badge}
+            <span class="text-[11px] font-mono-tech text-slate-500">1 ₱ = ${getFxRate()} ₩</span>
+          </div>
+          <h4 class="text-lg font-extrabold text-slate-900 leading-snug">${p.titleKo}</h4>
+          <p class="text-xs text-slate-500">${p.titleEn}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+            <div class="text-[10px] font-semibold text-slate-500 mb-0.5">현지 가격 (PHP)</div>
+            <div class="text-lg font-bold text-slate-900 font-mono-tech">${fmtPhp(p.pricePhp)}</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-900 rounded-xl p-3.5">
+            <div class="text-[10px] font-semibold text-slate-400 mb-0.5">환산 가격 (KRW)</div>
+            <div class="text-lg font-extrabold text-white font-mono-tech">${fmtKrw(p.pricePhp)}</div>
+          </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
+          <h5 class="text-xs font-extrabold text-slate-900">한국어 제품 설명</h5>
+          <p class="text-xs text-slate-600 leading-relaxed">${p.desc}</p>
+        </div>
+      `;
+
+      drawerBackdrop.classList.remove('hidden');
+      detailDrawer.classList.add('open');
+    }
+
+    function closeDrawer() {
+      detailDrawer.classList.remove('open');
+      drawerBackdrop.classList.add('hidden');
+    }
+
+    // 6) 실시간 Shopify JSON 조회 시도 + 안전한 폴백
+    let requestSequence=0;
+    async function fetchLiveShopify() {
+      const sequence=++requestSequence, brand=selectedBrand, category=CATEGORIES.find(c=>c.id===selectedCategory)?.label||'All Brands', slug=collectionSlug(category,brand);
+      setStatus('loading','실제 상품 조회 중…');fetchSpinner.classList.add('animate-spin');
+      try {
+        let products=[], found=false;
+        for(const url of ['./data/brands/'+slug+'.json','https://supremebikes.ph/collections/'+slug+'/products.json?limit=250']){
+          try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)continue;const d=await r.json();const a=Array.isArray(d)?d:d.products;if(!Array.isArray(a))continue;products=a;found=true;break}catch{}
+        }
+        if(sequence!==requestSequence||brand!==selectedBrand)return;
+        if(found){currentProducts=products.map(p=>normalize(p,brand,category));setStatus('live','실제 조회 상품 '+currentProducts.length+'건');}
+        else {currentProducts=getProductsForBrand(category,brand);setStatus('fallback',currentProducts.length?'저장된 실제 상품':'데이터 미수집 · 연결 제한 또는 빈 자료');}
+        renderProducts();
+      }finally{fetchSpinner.classList.remove('animate-spin')}
+    }
+    // 이벤트 바인딩
+    categorySelect.addEventListener('change', (e) => {
+      selectedCategory = e.target.value;
+      if (selectedCategory === 'all') {
+        selectedBrand = 'All Brands';
+      } else {
+        const cat = CATEGORIES.find((c) => c.id === selectedCategory);
+        selectedBrand = cat.brands[0];
+      }
+      selectCategoryAndBrand(selectedCategory, selectedBrand);
+    });
+
+    brandSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val === 'All Brands') {
+        selectCategoryAndBrand('all', 'All Brands');
+      } else {
+        const [catId, bName] = val.split('::');
+        selectCategoryAndBrand(catId, bName);
+      }
+    });
+
+    toggleMegaBtn.addEventListener('click', () => {
+      megaOpen = !megaOpen;
+      if (megaOpen) {
+        megaMenuPanel.classList.remove('max-h-0', 'opacity-0');
+        megaMenuPanel.classList.add('max-h-[600px]', 'opacity-100');
+      } else {
+        megaMenuPanel.classList.remove('max-h-[600px]', 'opacity-100');
+        megaMenuPanel.classList.add('max-h-0', 'opacity-0');
+      }
+    });
+
+    megaAllBrandsBtn.addEventListener('click', () => {
+      selectCategoryAndBrand('all', 'All Brands');
+    });
+
+    fxRateInput.addEventListener('input', renderProducts);
+    liveFetchBtn.addEventListener('click', fetchLiveShopify);
+
+    document.querySelectorAll('.stock-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stockFilter = btn.getAttribute('data-stock');
+        document.querySelectorAll('.stock-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'stock-btn px-3 py-1 rounded-lg font-bold bg-white text-slate-900 shadow-sm transition'
+            : 'stock-btn px-3 py-1 rounded-lg font-semibold text-slate-500 hover:text-slate-900 transition';
+        });
+        renderProducts();
+      });
+    });
+
+    document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+    drawerBackdrop.addEventListener('click', closeDrawer);
+
+    // 초기화
+    window.addEventListener('DOMContentLoaded', () => {
+      populateCategorySelect();
+      populateBrandSelect();
+      renderMegaMenu();
+      renderProducts();
+      const input=document.createElement('input');input.type='file';input.accept='application/json';input.setAttribute('aria-label','실제 상품 catalog.json 불러오기');
+      const label=document.createElement('label');label.textContent='실제 상품 JSON 불러오기 · ';label.append(input);
+      statusBadge.parentElement.append(label);
+      const load=d=>{if(!d||!d.brands||typeof d.brands!=='object')throw Error('카탈로그 형식 오류');collectedCatalog=d;selectCategoryAndBrand(selectedCategory,selectedBrand)};
+      input.onchange=async()=>{try{load(JSON.parse(await input.files[0].text()))}catch{alert('올바른 catalog.json 파일을 선택하세요.')}};
+      fetch('./data/catalog.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d)load(d);else setStatus('fallback','데이터 미수집 · JSON 불러오기')}).catch(()=>setStatus('fallback','데이터 미수집 · JSON 불러오기'));
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>자전거 기술 아나토미 텔레메트리 Sync-22 (22개 전용 라이브 계산기)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, Noto Sans KR, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      background-color: #020617;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.13), transparent 36%),
+        radial-gradient(circle at 88% 4%, rgba(52, 211, 153, 0.08), transparent 30%),
+        linear-gradient(to bottom, #020617, #060b18);
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', 'Inter', monospace; }
+    .telemetry-grid {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.07) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    @keyframes telemetryPulse {
+      0% { transform: translate(-50%, -50%) scale(0.88); opacity: 0.85; }
+      70% { transform: translate(-50%, -50%) scale(1.65); opacity: 0; }
+      100% { transform: translate(-50%, -50%) scale(1.65); opacity: 0; }
+    }
+    .hotspot-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      z-index: 20;
+      transition: transform 0.18s ease, opacity 0.2s ease;
+    }
+    .hotspot-node:hover { z-index: 40; transform: translate(-50%, -50%) scale(1.14); }
+    .hotspot-node.active { z-index: 45; transform: translate(-50%, -50%) scale(1.2); }
+    .hotspot-node.dimmed { opacity: 0.22; }
+    .hotspot-badge {
+      position: relative;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #f8fafc;
+      background: #0f172a;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.45), inset 0 0 4px rgba(56, 189, 248, 0.3);
+      transition: all 0.18s ease;
+    }
+    .hotspot-node.cat-drive .hotspot-badge {
+      border-color: #34d399;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.45), inset 0 0 4px rgba(52, 211, 153, 0.3);
+    }
+    .hotspot-node.cat-wheel .hotspot-badge {
+      border-color: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.45), inset 0 0 4px rgba(245, 158, 11, 0.3);
+    }
+    .hotspot-node.checked .hotspot-badge::after {
+      content: '';
+      position: absolute;
+      top: -2px; right: -2px;
+      width: 7px; height: 7px;
+      border-radius: 9999px;
+      background: #10b981;
+      border: 1.5px solid #020617;
+    }
+    .hotspot-node.active .hotspot-badge {
+      background: #0284c7;
+      border-color: #ffffff;
+      color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45), 0 0 20px rgba(56, 189, 248, 0.85);
+    }
+    .hotspot-node.cat-drive.active .hotspot-badge {
+      background: #059669;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.45), 0 0 20px rgba(52, 211, 153, 0.85);
+    }
+    .hotspot-node.cat-wheel.active .hotspot-badge {
+      background: #d97706;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45), 0 0 20px rgba(245, 158, 11, 0.85);
+    }
+    .hotspot-pulse {
+      position: absolute; top: 50%; left: 50%;
+      width: 28px; height: 28px;
+      border-radius: 9999px;
+      border: 2px solid rgba(56, 189, 248, 0.85);
+      animation: telemetryPulse 2s infinite ease-out;
+      pointer-events: none;
+    }
+    .hotspot-label {
+      position: absolute;
+      bottom: calc(100% + 7px);
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      pointer-events: none;
+      background: rgba(2, 6, 23, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+    .show-labels .hotspot-label,
+    .hotspot-node:hover .hotspot-label,
+    .hotspot-node.active .hotspot-label { opacity: 1; }
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 9999px;
+      background: #1e293b;
+      outline: none;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px; height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #020617;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+    }
+    input[type='range']::-moz-range-thumb {
+      width: 15px; height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #020617;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+    }
+    .tech-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .tech-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    .tech-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 9999px; }
+    .tech-scroll::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.65); }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- 상단 텔레메트리 내비게이션 바 -->
+  <header class="sticky top-0 z-50 border-b border-slate-800/90 bg-slate-950/85 backdrop-blur-xl">
+    <div class="max-w-[1560px] mx-auto px-4 sm:px-6 py-3 space-y-2.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 via-cyan-400 to-emerald-400 flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.35)] shrink-0">
+            <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <circle cx="6.5" cy="16.5" r="3.5" />
+              <circle cx="17.5" cy="16.5" r="3.5" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 16.5L10.5 9.5H15L17.5 16.5M10.5 9.5L12.5 16.5M14 6.5H16.5" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">자전거 기술 아나토미 텔레메트리 Sync-22</h1>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono-tech font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                22 DEDICATED CALCS
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              모든 22개 부위별 전용 라이브 계산기 1:1 자동 연동 · KRW 가격대 · 단축키 <kbd class="px-1 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono-tech">←</kbd> <kbd class="px-1 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono-tech">→</kbd>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 sm:flex-none sm:w-56">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
+            <input id="searchInput" type="text" placeholder="포인트·용어·브랜드·계산식 검색..."
+              class="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-900 border border-slate-700/90 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/50 transition" />
+          </div>
+
+          <button id="toggleLabelsBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-700 hover:border-sky-400/60 hover:text-sky-300 transition">
+            <span id="labelDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            마커 라벨
+          </button>
+
+          <label for="bgUploadInput"
+            class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/40 hover:bg-sky-500/25 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            사진 교체
+          </label>
+          <input id="bgUploadInput" type="file" accept="image/*" class="hidden" />
+
+          <button id="resetBgBtn" type="button"
+            class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-rose-300 border border-rose-500/40 hover:bg-rose-500/15 transition">
+            SVG 복원
+          </button>
+        </div>
+      </div>
+
+      <!-- 2행: 카테고리 필터 & 전체 점검률 -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1 border-t border-slate-800/70">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-filter="all" class="filter-btn px-3 py-1 rounded-md text-xs font-semibold bg-sky-500 text-slate-950 shadow shadow-sky-500/30 transition">
+            전체 22개
+          </button>
+          <button data-filter="frame" class="filter-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-sky-500/50 transition">
+            <span class="inline-block w-2 h-2 rounded-full bg-sky-400 mr-1.5"></span>프레임·콕핏 (1–9)
+          </button>
+          <button data-filter="drive" class="filter-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-emerald-500/50 transition">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1.5"></span>구동계·페달 (10–15)
+          </button>
+          <button data-filter="wheel" class="filter-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-amber-500/50 transition">
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1.5"></span>휠·타이어·제동 (16–22)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2.5 text-[11px]">
+          <span class="text-slate-400">전체 점검률</span>
+          <div class="w-28 h-2 rounded-full bg-slate-800 overflow-hidden border border-slate-700/70">
+            <div id="headerProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <span id="headerProgressText" class="font-mono-tech font-bold text-emerald-400 w-10 text-right">0%</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 듀얼 모니터 레이아웃 -->
+  <main class="max-w-[1560px] mx-auto px-4 sm:px-6 py-5 space-y-6">
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+      <!-- 좌측: 22개 전체 번호 마커 SVG 모니터 -->
+      <section class="xl:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+        <div class="px-4 py-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between text-[11px]">
+          <div class="flex items-center gap-2">
+            <span class="flex gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/80"></span>
+            </span>
+            <span class="font-mono-tech text-sky-400 ml-1.5">TELEMETRY_VIEW :: SYNC_22_MATRIX</span>
+          </div>
+          <span id="activeFilterBadge" class="font-mono-tech text-slate-300 bg-slate-800/90 border border-slate-700 px-2 py-0.5 rounded">
+            ALL 22 VISIBLE
+          </span>
+        </div>
+
+        <div class="relative flex-1 min-h-[360px] sm:min-h-[470px] lg:min-h-[540px] bg-slate-950 telemetry-grid flex items-center justify-center p-3 sm:p-5 overflow-hidden select-none">
+          <div class="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-sky-500/45 pointer-events-none"></div>
+          <div class="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-sky-500/45 pointer-events-none"></div>
+          <div class="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-sky-500/45 pointer-events-none"></div>
+          <div class="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-sky-500/45 pointer-events-none"></div>
+
+          <div id="bikeStage" class="relative w-full max-w-[920px] aspect-[16/10] flex items-center justify-center">
+            <img id="customBikeImg" alt="사용자 업로드 자전거 사진" class="hidden w-full h-full object-contain rounded-xl drop-shadow-[0_0_24px_rgba(56,189,248,0.2)]" />
+
+            <!-- 기본 인라인 SVG: 에어로 디스크 로드 바이크 -->
+            <svg id="defaultBikeSvg" viewBox="0 0 920 560" class="w-full h-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.65)]" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="aeroBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#38bdf8" />
+                  <stop offset="40%" stop-color="#0284c7" />
+                  <stop offset="100%" stop-color="#1e3a8a" />
+                </linearGradient>
+                <linearGradient id="aeroEdge" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#7dd3fc" />
+                  <stop offset="55%" stop-color="#0369a1" />
+                  <stop offset="100%" stop-color="#0f172a" />
+                </linearGradient>
+                <linearGradient id="carbonMatte" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#475569" />
+                  <stop offset="55%" stop-color="#1e293b" />
+                  <stop offset="100%" stop-color="#090d16" />
+                </linearGradient>
+                <radialGradient id="floorGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="rgba(56, 189, 248, 0.22)" />
+                  <stop offset="100%" stop-color="rgba(2, 6, 23, 0)" />
+                </radialGradient>
+              </defs>
+
+              <ellipse cx="460" cy="492" rx="360" ry="13" fill="url(#floorGlow)" />
+              <line x1="90" y1="490" x2="830" y2="490" stroke="rgba(56,189,248,0.2)" stroke-width="1" stroke-dasharray="6 6" />
+
+              <!-- 뒷바퀴 -->
+              <g transform="translate(245, 340)">
+                <circle r="146" fill="none" stroke="#0b1120" stroke-width="15" />
+                <circle r="133" fill="none" stroke="#1e293b" stroke-width="16" />
+                <circle r="126" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.35" />
+                <g stroke="#475569" stroke-width="1.3" opacity="0.78">
+                  <line x1="0" y1="0" x2="0" y2="-125" /><line x1="0" y1="0" x2="43" y2="-117" />
+                  <line x1="0" y1="0" x2="81" y2="-95" /><line x1="0" y1="0" x2="108" y2="-62" />
+                  <line x1="0" y1="0" x2="123" y2="-22" /><line x1="0" y1="0" x2="123" y2="22" />
+                  <line x1="0" y1="0" x2="108" y2="62" /><line x1="0" y1="0" x2="81" y2="95" />
+                  <line x1="0" y1="0" x2="43" y2="117" /><line x1="0" y1="0" x2="0" y2="125" />
+                  <line x1="0" y1="0" x2="-43" y2="117" /><line x1="0" y1="0" x2="-81" y2="95" />
+                  <line x1="0" y1="0" x2="-108" y2="62" /><line x1="0" y1="0" x2="-123" y2="22" />
+                  <line x1="0" y1="0" x2="-123" y2="-22" /><line x1="0" y1="0" x2="-108" y2="-62" />
+                  <line x1="0" y1="0" x2="-81" y2="-95" /><line x1="0" y1="0" x2="-43" y2="-117" />
+                </g>
+                <circle r="34" fill="none" stroke="#94a3b8" stroke-width="5" stroke-dasharray="9 3" opacity="0.7" />
+                <circle r="24" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="4 2" />
+                <circle r="15" fill="#334155" stroke="#64748b" stroke-width="1.5" />
+                <circle r="6.5" fill="#020617" />
+                <text x="-28" y="137" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="1.4" font-family="Inter, sans-serif">AERO 50</text>
+              </g>
+
+              <!-- 앞바퀴 -->
+              <g transform="translate(675, 340)">
+                <circle r="146" fill="none" stroke="#0b1120" stroke-width="15" />
+                <circle r="133" fill="none" stroke="#1e293b" stroke-width="16" />
+                <circle r="126" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.35" />
+                <g stroke="#475569" stroke-width="1.3" opacity="0.78">
+                  <line x1="0" y1="0" x2="0" y2="-125" /><line x1="0" y1="0" x2="43" y2="-117" />
+                  <line x1="0" y1="0" x2="81" y2="-95" /><line x1="0" y1="0" x2="108" y2="-62" />
+                  <line x1="0" y1="0" x2="123" y2="-22" /><line x1="0" y1="0" x2="123" y2="22" />
+                  <line x1="0" y1="0" x2="108" y2="62" /><line x1="0" y1="0" x2="81" y2="95" />
+                  <line x1="0" y1="0" x2="43" y2="117" /><line x1="0" y1="0" x2="0" y2="125" />
+                  <line x1="0" y1="0" x2="-43" y2="117" /><line x1="0" y1="0" x2="-81" y2="95" />
+                  <line x1="0" y1="0" x2="-108" y2="62" /><line x1="0" y1="0" x2="-123" y2="22" />
+                  <line x1="0" y1="0" x2="-123" y2="-22" /><line x1="0" y1="0" x2="-108" y2="-62" />
+                  <line x1="0" y1="0" x2="-81" y2="-95" /><line x1="0" y1="0" x2="-43" y2="-117" />
+                </g>
+                <circle r="36" fill="none" stroke="#cbd5e1" stroke-width="5.5" stroke-dasharray="10 3" opacity="0.85" />
+                <circle r="21" fill="none" stroke="#64748b" stroke-width="2" />
+                <circle r="9" fill="#020617" />
+                <text x="-28" y="137" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="1.4" font-family="Inter, sans-serif">AERO 50</text>
+              </g>
+
+              <!-- 체인 & 리어 캘리퍼 -->
+              <line x1="245" y1="316" x2="425" y2="338" stroke="#94a3b8" stroke-width="2.8" stroke-dasharray="4 2" />
+              <line x1="255" y1="406" x2="425" y2="412" stroke="#94a3b8" stroke-width="2.8" stroke-dasharray="4 2" />
+              <path d="M 278 308 L 298 308 L 302 325 L 284 328 Z" fill="#1e293b" stroke="#475569" stroke-width="1" />
+
+              <!-- 프레임 세트 -->
+              <path d="M 245 340 L 428 374 L 425 388 L 245 348 Z" fill="url(#aeroBlue)" />
+              <path d="M 245 340 L 372 204 L 378 214 L 254 344 Z" fill="url(#aeroEdge)" />
+              <path d="M 358 148 L 378 148 L 434 382 L 414 382 Z" fill="url(#aeroBlue)" />
+              <path d="M 366 150 L 588 122 L 594 139 L 372 169 Z" fill="url(#aeroEdge)" />
+              <path d="M 412 372 L 588 144 L 615 164 L 444 386 Z" fill="url(#aeroBlue)" />
+              <g transform="translate(508, 272) rotate(-52)">
+                <text x="-52" y="6" fill="rgba(255,255,255,0.85)" font-size="14.5" font-weight="800" letter-spacing="4.2" font-family="Inter, sans-serif">SYNC-22</text>
+              </g>
+              <path d="M 578 110 L 606 106 L 626 174 L 596 180 Z" fill="url(#aeroBlue)" />
+              <path d="M 602 174 L 624 168 L 682 340 L 668 344 Z" fill="url(#aeroEdge)" />
+              <path d="M 642 308 L 662 314 L 656 332 L 636 326 Z" fill="#1e293b" stroke="#475569" stroke-width="1" />
+
+              <!-- 싯포스트 & 안장 -->
+              <path d="M 354 78 L 370 78 L 376 150 L 360 150 Z" fill="url(#carbonMatte)" />
+              <rect x="336" y="72" width="44" height="5" rx="2" fill="#475569" />
+              <path d="M 294 60 C 318 52, 345 58, 396 63 C 408 64, 408 72, 392 73 C 350 74, 326 68, 294 64 Z" fill="#1e293b" stroke="#475569" stroke-width="1" />
+
+              <!-- 일체형 에어로 콕핏 & STI 레버 -->
+              <path d="M 580 108 L 580 96 L 664 90 L 664 102 L 598 106 Z" fill="url(#carbonMatte)" />
+              <path d="M 656 94 C 698 94, 706 140, 672 152 L 624 160" fill="none" stroke="#1e293b" stroke-width="12" stroke-linecap="round" />
+              <path d="M 656 94 C 698 94, 706 140, 672 152 L 624 160" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round" />
+              <path d="M 674 96 L 690 74 C 696 72, 702 78, 699 88 L 692 126 C 688 134, 680 130, 680 120 Z" fill="#1e293b" stroke="#64748b" stroke-width="1" />
+
+              <!-- FD / RD / 크랭크 -->
+              <path d="M 412 310 L 430 310 L 435 338 L 418 338 Z" fill="#334155" stroke="#64748b" stroke-width="1" />
+              <g transform="translate(244, 356)">
+                <path d="M -2 0 L 18 16 L 12 46 L 0 44 L 4 20 L -10 10 Z" fill="#1e293b" stroke="#64748b" stroke-width="1" />
+                <circle cx="10" cy="24" r="6" fill="#475569" />
+                <circle cx="6" cy="46" r="6.5" fill="#475569" />
+              </g>
+              <g transform="translate(425, 376)">
+                <circle r="44" fill="#0f172a" stroke="#475569" stroke-width="3" />
+                <circle r="38" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3" />
+                <path d="M -10 -10 L -36 -26 M 10 -10 L 36 -26 M 10 10 L 36 26 M -10 10 L -36 26" stroke="#1e293b" stroke-width="11" stroke-linecap="round" />
+                <path d="M -8 -6 L 68 8 L 68 20 L -8 10 Z" fill="#1e293b" stroke="#64748b" stroke-width="1" />
+                <circle r="11" fill="#334155" stroke="#94a3b8" stroke-width="1.5" />
+                <rect x="64" y="8" width="22" height="8" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1" />
+              </g>
+            </svg>
+
+            <!-- 22개 원형 번호 마커 레이어 -->
+            <div id="hotspotLayer" class="absolute inset-0"></div>
+          </div>
+
+          <div class="absolute bottom-2.5 left-4 right-4 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-400 pointer-events-none">
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span>프레임·콕핏 (1–9)</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>구동계·페달 (10–15)</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>휠·타이어·제동 (16–22)</span>
+            </div>
+            <span class="font-mono-tech text-sky-400/80 hidden sm:inline">CLICK NODE → SYNCED CALC READY</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 우측: 3중 탭 모니터 패널 ([기술 해설] / [라이브 계산기] / [정비 로그]) -->
+      <aside class="xl:col-span-5 bg-slate-900/95 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+        <div class="px-3 pt-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1">
+            <button data-tab="spec" class="panel-tab px-3.5 py-2 text-xs font-bold rounded-t-lg border-b-2 border-sky-400 text-sky-300 bg-slate-900/90 transition">
+              기술 해설
+            </button>
+            <button data-tab="calc" class="panel-tab px-3.5 py-2 text-xs font-bold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
+              라이브 계산기
+              <span id="tabCalcBadge" class="font-mono-tech text-[10px] px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300">#01</span>
+            </button>
+            <button data-tab="log" class="panel-tab px-3.5 py-2 text-xs font-bold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+              정비 로그 <span id="tabLogCount" class="ml-1 font-mono-tech text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-emerald-400">0/66</span>
+            </button>
+          </div>
+          <span id="rightHeaderPt" class="hidden sm:inline font-mono-tech text-[11px] text-slate-500 pr-1">NODE #01</span>
+        </div>
+
+        <!-- 탭 1: 기술 해설 -->
+        <div id="tabContentSpec" class="p-4 sm:p-5 space-y-4 overflow-y-auto tech-scroll flex-1 max-h-[610px]"></div>
+
+        <!-- 탭 2: 선택 부위 전용 동기화 라이브 계산기 -->
+        <div id="tabContentCalc" class="hidden p-4 sm:p-5 space-y-4 overflow-y-auto tech-scroll flex-1 max-h-[610px]"></div>
+
+        <!-- 탭 3: 정비 로그 -->
+        <div id="tabContentLog" class="hidden p-4 sm:p-5 space-y-4 overflow-y-auto tech-scroll flex-1 max-h-[610px]">
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-bold text-emerald-300 uppercase tracking-wider">전체 22개 포인트 정비 진행률</h3>
+                <p id="logSummaryText" class="text-[11px] text-slate-400 mt-0.5">0 / 66 항목 점검 완료</p>
+              </div>
+              <button id="clearLogsBtn" type="button" class="text-[11px] px-2.5 py-1 rounded-md bg-slate-800 text-rose-300 border border-slate-700 hover:bg-rose-500/15 transition">
+                전체 초기화
+              </button>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden border border-slate-700/70">
+              <div id="logProgressBar" class="h-full bg-gradient-to-r from-sky-400 via-cyan-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+          <div id="logListContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- 이전 / 다음 포인트 내비게이션 -->
+        <div class="px-4 py-2.5 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between">
+          <button id="prevPtBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+            ← 이전 (1–22)
+          </button>
+          <span id="navCounter" class="font-mono-tech text-xs text-sky-400">01 / 22</span>
+          <button id="nextPtBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 transition">
+            다음 (1–22) →
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 하단: 전체 22개 포인트 데이터 인덱스 테이블 (가격대 + 빠른 '계산기' 버튼) -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            전체 22개 포인트 엔지니어링 인덱스 & 가격대 · 전용 계산기 바로가기
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">행을 클릭하면 [기술 해설]이 열리며, 우측 <strong>[계산기]</strong> 버튼을 누르면 해당 부위 전용 라이브 계산기로 즉시 이동합니다.</p>
+        </div>
+        <span id="tableCountText" class="text-[11px] font-mono-tech text-slate-400">SHOWING 22 / 22</span>
+      </div>
+
+      <div class="overflow-x-auto tech-scroll">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-950/80 text-slate-400 border-b border-slate-800">
+              <th class="py-2.5 px-4 font-mono-tech w-12">#</th>
+              <th class="py-2.5 px-3">카테고리</th>
+              <th class="py-2.5 px-3">명칭 (한글 / 영문)</th>
+              <th class="py-2.5 px-3 hidden md:table-cell">예상 가격대 (입문~하이엔드)</th>
+              <th class="py-2.5 px-3 hidden lg:table-cell">전용 계산기</th>
+              <th class="py-2.5 px-3 text-center w-20">점검</th>
+              <th class="py-2.5 px-4 text-right w-24">바로가기</th>
+            </tr>
+          </thead>
+          <tbody id="indexTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1560px] mx-auto px-4 sm:px-6 pb-8 pt-2 text-center text-[11px] text-slate-500 font-mono-tech">
+    CYCLING ANATOMY TELEMETRY SYNC-22 :: 22 ENGINEERING NODES × 22 DEDICATED LIVE CALCULATORS
+  </footer>
+
+  <script>
+    // 22개 전체 엔지니어링 포인트 데이터 (입문/중급/하이엔드 KRW 가격 + 전용 계산기 메타 포함)
+    const POINTS = [
+      {
+        id: 1, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: '콕핏 & 핸들바', nameEn: 'Cockpit & Handlebar',
+        x: 72.0, y: 17.0,
+        price: { entry: '6~12만원', mid: '20~40만원', high: '70~130만원' },
+        calcTitle: '견봉 너비 → 권장 핸들바 & CdA 절감 계산기',
+        terms: ['일체형 콕핏', '풀 인터널', '견봉 너비(C-C)', '플레어(Flare)'],
+        explanation: '상체 하중과 조향 입력을 가장 먼저 받는 부위입니다. 공기저항의 70~80%가 라이더 몸에서 발생하므로 견봉 기준에 맞춘 좁은 바 너비로 정면 투영 면적(A)을 줄이면 평지 40km/h 기준 10~20W 이상 절감 효과를 기대할 수 있습니다.',
+        trends: 'Canyon(CP0018 폭 조절), Specialized(Roval Rapide), Trek(Madone Aero) 등 너비 조절 및 컴퓨터 마운트 일체형 카본 콕핏이 표준화되었습니다.',
+        formula: '로드 권장 너비(C-C) ≈ 견봉 너비 (또는 -2cm)\nΔCdA ≈ (Δ너비_cm × -0.0045 m²) → ΔW (40km/h)',
+        checks: ['볼트 토크(4~6Nm) 규정값 확인', '바테이프 풀림 및 좌우 레버 수평 점검', '견봉 너비 기준 손목 꺾임 여부 확인']
+      },
+      {
+        id: 2, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: '스템 & 스페이서', nameEn: 'Stem & Spacers',
+        x: 65.5, y: 13.5,
+        price: { entry: '4~8만원', mid: '12~25만원', high: '35~55만원' },
+        calcTitle: '유효 리치(Eff. Reach) & 유효 스택(Eff. Stack) 계산기',
+        terms: ['스템 길이(90~120mm)', '스택 스페이서', '조향 토크'],
+        explanation: '리치와 스택을 최종 미세 조정하는 구간입니다. 스템 길이·각도와 스페이서 높이에 따라 실제 핸들바 중심 좌표가 달라지며, 카본 스티어러 튜브에 과도한 스페이서를 쌓으면 피로 파손 위험이 커집니다.',
+        trends: '브레이크 호스를 스템 하단으로 감추는 반내장/완전내장 설계와 분할형 에어로 스페이서가 주류입니다.',
+        formula: 'Eff.Reach = FrameReach + Spacer·cos(α) + Stem·cos(α+β-90°)\nEff.Stack = FrameStack + Spacer·sin(α) + Stem·sin(α+β-90°)',
+        checks: ['스페이서 최대 허용 높이(보통 30~40mm) 확인', '스템 페이스플레이트 갭 균일 체결', '스티어러 유격(예압) 흔들림 테스트']
+      },
+      {
+        id: 3, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: 'STI 레버 (후드)', nameEn: 'Shift/Brake Levers',
+        x: 78.2, y: 16.5,
+        price: { entry: '25~40만원', mid: '55~85만원', high: '110~170만원' },
+        calcTitle: '후드 리치 & 브레이크 레버 스로우 최적화',
+        terms: ['에어로 후드 인토(In-toe)', '리치 조절', '무선 변속'],
+        explanation: '장거리 주행 시 손을 가장 오래 올려두는 접점입니다. 손 크기에 맞춘 후드 리치 조절로 제동 레버 거리를 확보하고, 미세 안쪽 회전으로 손목 정렬과 공기역학을 동시에 개선합니다.',
+        trends: 'SRAM AXS와 Shimano Di2 모두 인체공학적 후드 그립과 상단 보너스 버튼(변속/속도계 제어)을 강화하고 있습니다.',
+        formula: '권장 레버 거리(Reach) ≈ 손 길이(cm) × 4.2 (mm 단위 근사)',
+        checks: ['변속 버튼/패들 작동 및 배터리 잔량 확인', '브레이크 레버 리치 & 프리스트로크 점검', '후드 커버 찢어짐 및 오염 제거']
+      },
+      {
+        id: 4, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: '헤드셋 & 베어링', nameEn: 'Headset & Bearings',
+        x: 63.2, y: 24.5,
+        price: { entry: '3~7만원', mid: '10~22만원', high: '30~55만원' },
+        calcTitle: '헤드셋 예압 토크 & 베어링 수명 추정기',
+        terms: ['상/하단 베어링', '예압(Preload)', '콤프레션 링'],
+        explanation: '포크의 회전을 매끄럽게 지지하는 베어링 시스템입니다. 과도한 예압은 조향이 뻑뻑해지고 베어링 레이스에 흠집(Brinelling)을 내며, 부족하면 브레이킹 시 포크 떨림이 발생합니다.',
+        trends: '인터널 케이블로 땀·수분이 유입되기 쉬워 스테인리스/세라믹 실드 베어링(SLT 등) 채택이 늘고 있습니다.',
+        formula: '권장 탑캡 예압 : 2~4 Nm (유격 제거 최소값)',
+        checks: ['앞브레이크 잡고 앞뒤 흔들어 유격 점검', '핸들 좌우 회전 시 걸림/모래 소리 확인', '상단 베어링 부식 여부(땀 유입) 점검']
+      },
+      {
+        id: 5, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: '탑튜브 & 지오메트리', nameEn: 'Top Tube & Geometry',
+        x: 49.0, y: 24.8,
+        price: { entry: '80~150만원', mid: '220~400만원', high: '550~900만원' },
+        calcTitle: 'STR 비율 (Stack ÷ Reach) & 성향 판정기',
+        terms: ['STR 비율', '스택 & 리치', 'T800/T1100 레이업'],
+        explanation: '프레임 사이즈와 상체 숙임 각도를 결정하는 핵심 구간입니다. BB 중심 기준 스택(수직)과 리치(수평) 비율(STR)을 통해 레이스/에어로(1.45↓)와 엔듀런스(1.55↑) 성격을 구분합니다.',
+        trends: 'FEA 시뮬레이션과 라텍스 내부 맨드릴을 활용해 내부 기포(Void)를 제거하고 수직 강성 대비 경량화를 극대화합니다.',
+        formula: 'STR = Stack(mm) ÷ Reach(mm)\n• 1.45↓ 레이스 | 1.45~1.55 올라운드 | 1.55↑ 엔듀런스',
+        checks: ['탑튜브 크랙·도장 벗겨짐 육안 점검', '물통/공구팩 고정 마운트 풀림 확인', '프레임 보호 필름 상태 확인']
+      },
+      {
+        id: 6, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: '다운튜브 & 공기역학', nameEn: 'Down Tube & Aero CdA',
+        x: 56.5, y: 45.0,
+        price: { entry: '프레임셋 포함', mid: '프레임셋 포함', high: '에어로 플래그십' },
+        calcTitle: '공기저항 파워 (P_aero = 0.5·ρ·CdA·v³) 계산기',
+        terms: ['CdA', '요 각도(Yaw Angle)', '캄테일(Kamm-tail)'],
+        explanation: '앞바퀴 난류가 가장 먼저 닿는 메인 튜브입니다. 측풍(5~15° 요 각도)에서 실속을 막기 위해 절두형(캄테일) 단면을 사용하며, 물통 케이지 장착부까지 통합 설계해 CdA를 낮춥니다.',
+        trends: 'Trek Full System Foil, Canyon Aeroad, Cervelo S5 등 프레임-물통-라이더를 하나의 시스템으로 CFD 해석합니다.',
+        formula: 'P_aero = 0.5 · ρ · CdA · (v + v_w)² · v',
+        checks: ['돌튐(Stone Chip) 손상 및 크랙 점검', '물통 케이지 볼트 체결 확인', '배수구(하단 드레인 홀) 막힘 확인']
+      },
+      {
+        id: 7, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: '안장 & 피팅 좌표', nameEn: 'Saddle & Fit Coordinates',
+        x: 37.5, y: 10.5,
+        price: { entry: '4~10만원', mid: '15~30만원', high: '40~65만원' },
+        calcTitle: '좌골 폭 + 자세 오프셋 → 권장 안장 너비',
+        terms: ['인심(Inseam)', '좌골 폭', '압력 매핑(COP)', '3D 프린팅'],
+        explanation: '체중이 가장 오래 실리는 접점입니다. 좌골 결절 폭에 맞는 너비와 회음부 압박을 줄이는 컷아웃 설계가 핵심이며, 자세가 세워질수록 더 넓은 여유폭이 필요합니다.',
+        trends: 'Specialized Mirror, Fizik Adaptive 등 영역별 탄성을 다르게 출력한 3D 프린팅 격자 안장과 숏노즈 형태가 대세입니다.',
+        formula: '권장 안장 너비 = 좌골 폭(mm) + 오프셋(15~30mm)',
+        checks: ['수평계로 안장 틸트(0° ~ -2°) 확인', '레일 클램프 한계선(MAX/MIN) 이내 장착', '레일·쉘 파손 및 삐걱거림 점검']
+      },
+      {
+        id: 8, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: '싯포스트 클램프', nameEn: 'Seatpost Clamp',
+        x: 40.2, y: 26.5,
+        price: { entry: '2~5만원', mid: '8~18만원', high: '25~45만원' },
+        calcTitle: '안장 높이(인심×0.883) & 카본 페이스트 토크',
+        terms: ['히든 웨지 클램프', '카본 페이스트', '르몽드 공식'],
+        explanation: 'D자형·에어로 싯포스트를 고정하는 매립형 웨지 구조입니다. 카본 페이스트를 얇게 도포하면 권장 토크 이하에서도 싯포스트 흘러내림을 효과적으로 막아줍니다.',
+        trends: '외부 밴드 클램프 대신 공기역학과 깔끔한 외관을 위해 탑튜브 내부에 숨긴 웨지 방식을 주로 채택합니다.',
+        formula: '안장 높이(BB~상단) = 인심(cm) × 0.883',
+        checks: ['카본 페이스트 재도포 및 스크래치 점검', '웨지 볼트 토크 렌치(4~6Nm) 체결 확인', '땀·빗물 유입 방지 고무 부츠 밀착 확인']
+      },
+      {
+        id: 9, cat: 'frame', catLabel: '프레임·콕핏',
+        nameKo: '싯스테이 & 순응성', nameEn: 'Seatstays & Compliance',
+        x: 33.8, y: 42.0,
+        price: { entry: '프레임셋 포함', mid: '프레임셋 포함', high: '컴플라이언스 설계' },
+        calcTitle: '프레임 강성 대 중량비 & 수직 순응성 지수',
+        terms: ['드롭드 싯스테이', '수직 순응성', '임피던스 손실'],
+        explanation: '싯튜브 아래쪽으로 낮게 접합된 싯스테이는 후면 난류를 줄이는 동시에 싯튜브가 미세하게 휘며 노면 진동을 흡수하도록 돕습니다.',
+        trends: 'Trek IsoFlow, BMC TCC, Giant D-Fuse 등 구조적 컴플라이언스로 경량화와 승차감을 동시에 확보합니다.',
+        formula: 'Stiffness-to-Weight = BB강성(N/mm) ÷ 프레임무게(kg)',
+        checks: ['싯스테이-싯튜브 접합부 미세 크랙 점검', '타이어 클리어런스(최소 3~4mm 여유) 확인', '리어 라이트/백 장착부 손상 확인']
+      },
+
+      // 구동계 · 페달 (10~15, category: 'drive')
+      {
+        id: 10, cat: 'drive', catLabel: '구동계·페달',
+        nameKo: '바텀 브라켓 (BB)', nameEn: 'Bottom Bracket',
+        x: 44.5, y: 69.5,
+        price: { entry: '3~6만원', mid: '10~20만원', high: '35~70만원' },
+        calcTitle: 'BB 동심도 공차 & 베어링 마찰 손실 계산기',
+        terms: ['BSA / T47 / PF86', '동심도(Concentricity)', 'C3 클리어런스'],
+        explanation: '크랭크 축을 지지하는 메인 베어링 쉘입니다. 프레임 쉘 규격과 크랭크 스핀들 직경(24/28.99/30mm)이 정확히 일치해야 하며 동심도가 어긋나면 크릭 소음과 마찰 손실이 급증합니다.',
+        trends: '정비성·정숙성이 뛰어난 T47 나사산 BB와 Thread-together BB가 인기입니다.',
+        formula: 'BB 손실(W) ≈ 기본마찰 + 동심도오차·예압 계수',
+        checks: ['크랭크 흔들어 베어링 유격·유음 점검', '회전 시 서걱거림(수분·모래 유입) 확인', 'BB 쉘 주변 배수 및 방청 상태 점검']
+      },
+      {
+        id: 11, cat: 'drive', catLabel: '구동계·페달',
+        nameKo: '크랭크암 & 페달/클릿', nameEn: 'Crankarm, Pedal & Cleat',
+        x: 53.5, y: 71.0,
+        price: { entry: '15~25만원', mid: '35~65만원', high: '100~180만원' },
+        calcTitle: '인심 → 권장 크랭크 길이 & 고관절 각도 변화',
+        terms: ['크랭크 길이(160~172.5)', 'Q-Factor', '중족골 정렬', '플로트'],
+        explanation: '인체 에너지가 기계적 토크로 변환되는 지점입니다. 짧은 크랭크(160~165mm)는 상사점 고관절 폐쇄 각도를 열어 에어로 포지션의 호흡 효율과 무릎 부담을 줄여줍니다.',
+        trends: '프로 펠로톤과 피팅 스튜디오 중심으로 165mm 이하 숏크랭크와 양측 파워미터 페달 보급이 가속화되고 있습니다.',
+        formula: 'Δ고관절 각도 ≈ (크랭크 단축 mm × 0.4°~0.5°)',
+        checks: ['페달 액슬 유격 및 클릿 마모 상태 확인', '클릿 볼트 체결 및 좌우 플로트 유격 점검', '크랭크암 핀치 볼트 토크(12~14Nm) 확인']
+      },
+      {
+        id: 12, cat: 'drive', catLabel: '구동계·페달',
+        nameKo: '체인링 (앞 톱니)', nameEn: 'Chainrings',
+        x: 47.0, y: 58.0,
+        price: { entry: '6~12만원', mid: '18~32만원', high: '45~85만원' },
+        calcTitle: '체인링 피치(디벨롭먼트) & 케이던스 속도',
+        terms: ['50/34T · 52/36T · 54/40T', '1x vs 2x', '시프트 램프'],
+        explanation: '기어비의 큰 범위를 결정하는 앞 톱니입니다. 작은 톱니가 가볍고(업힐) 큰 톱니가 무겁습니다(평지/다운힐).',
+        trends: '스램 12/13단의 48/35T, 46/33T 컴팩트 조합과 그래블/TT용 1x(싱글 체인링)가 확산 중입니다.',
+        formula: '디벨롭먼트(m) = (앞T ÷ 뒤T) × 휠 둘레(m)',
+        checks: ['톱니 상어 지느러미 마모 점검', '체인링 볼트 풀림 확인', '체인 캐처(Chain Catcher) 정렬 점검']
+      },
+      {
+        id: 13, cat: 'drive', catLabel: '구동계·페달',
+        nameKo: '앞드레일러 (FD)', nameEn: 'Front Derailleur',
+        x: 41.8, y: 54.5,
+        price: { entry: '4~8만원', mid: '15~28만원', high: '40~65만원' },
+        calcTitle: '체인라인 각도 & 크로스체인 마찰 손실',
+        terms: ['H/L 리미트', '케이지 정렬', '크로스체인', '트리밍'],
+        explanation: '체인라인 각도가 꺾인 크로스체인(예: 대-대, 소-소) 상태에서는 체인 링크 마찰이 커져 수 와트(W)의 동력이 손실되고 소음·마모가 빨라집니다.',
+        trends: '전동 구동계는 뒷기어 위치에 맞춰 앞드레일러가 자동으로 미세 이동(오토 트림)해 체인 쓸림 소음을 없애줍니다.',
+        formula: '체인 꺾임각 = atan(측면 오프셋 ÷ 체인스테이 길이)',
+        checks: ['케이지와 큰 체인링 평행 및 높이(1~3mm) 확인', '이너/아우터 체인 이탈 방지 세팅 점검', '가이드 플레이트 마모 확인']
+      },
+      {
+        id: 14, cat: 'drive', catLabel: '구동계·페달',
+        nameKo: '체인 & 핫 왁싱', nameEn: 'Chain & Hot Waxing',
+        x: 34.5, y: 56.5,
+        price: { entry: '3~5만원', mid: '6~10만원', high: '12~22만원' },
+        calcTitle: '건식·습식·핫 왁싱 마찰 손실(W) & 수명 비교',
+        terms: ['건식/습식 오일', '이머전 핫 왁싱', '체인 마모(0.5%)', '퀵링크'],
+        explanation: '구동계 마찰 손실(약 2~10W)과 수명을 좌우하는 부품입니다. 오일에 먼지가 붙어 생기는 연마제 효과를 피하기 위해 파라핀 핫 왁싱을 쓰면 효율이 최상이 됩니다.',
+        trends: '체인 2~3개를 퀵링크로 로테이션하며 핫 왁싱 + 드립 왁스 보충 루틴이 표준화되고 있습니다.',
+        formula: '교체 기준 : 11·12단 체인 마모도 0.5% 도달 시 즉시 교체',
+        checks: ['체인 체커로 늘어남(0.5%) 주기적 측정', '오염/건조 상태 확인 및 재왁싱/오일링', '퀵링크 결합 상태 및 링크 뻣뻣함 점검']
+      },
+      {
+        id: 15, cat: 'drive', catLabel: '구동계·페달',
+        nameKo: '뒷드레일러 & 카세트', nameEn: 'Rear Derailleur & Cassette',
+        x: 27.5, y: 69.5,
+        price: { entry: '15~30만원', mid: '45~85만원', high: '120~200만원' },
+        calcTitle: '기어비 · 기어인치 · 속도 & W\'bal 퀵 체크',
+        terms: ['Di2 / AXS', 'B-텐션 갭', 'W\'bal', '10-33T/11-34T'],
+        explanation: '정밀한 뒷변속과 체인 텐션을 유지합니다. 12·13단 초협폭 카세트에서는 전용 갭 게이지로 상단 가이드 풀리와 최대 코그 간격을 맞추고, 훈련 시 CP/W\'bal 모델로 인터벌을 관리합니다.',
+        trends: '풀와이어리스(SRAM AXS), 세미와이어리스(Shimano Di2), 오버사이즈 풀리 케이지(OSPW)가 인기입니다.',
+        formula: '기어인치 = (앞T/뒤T) × 27  |  지속시간(s) = W\' ÷ (P - CP)',
+        checks: ['전동 배터리 충전 상태 및 펌웨어 확인', 'B-텐션 갭과 변속 행어 수직 정렬 점검', '풀리 찌꺼기 제거 및 회전 확인']
+      },
+
+      // 휠 · 타이어 · 제동 (16~22, category: 'wheel')
+      {
+        id: 16, cat: 'wheel', catLabel: '휠·타이어·제동',
+        nameKo: '액슬 & 드롭아웃 (UDH)', nameEn: 'Thru-Axle & UDH Hanger',
+        x: 20.5, y: 60.5,
+        price: { entry: '3~6만원', mid: '7~14만원', high: '18~30만원' },
+        calcTitle: '스루액슬 체결 토크 → 축방향 클램핑력 계산',
+        terms: ['12×142mm 스루액슬', 'UDH 통합 행어', '클램핑력'],
+        explanation: '휠을 프레임에 강성 높게 고정하는 축입니다. 디스크 브레이크의 비틀림 하중을 견디기 위해 12×100(앞) / 12×142mm(뒤) 스루액슬이 표준입니다.',
+        trends: 'SRAM이 제안한 UDH(유니버설 드레일러 행어)가 그래블·MTB를 넘어 최신 로드 바이크까지 빠르게 확산 중입니다.',
+        formula: '클램핑력 F(N) = Torque(N·m) ÷ (K · 직경_m)',
+        checks: ['액슬 체결 토크(10~12Nm) 및 구리스 도포', '드레일러 행어 정렬(HAG 게이지) 확인', '나사산 손상 및 이물질 유입 점검']
+      },
+      {
+        id: 17, cat: 'wheel', catLabel: '휠·타이어·제동',
+        nameKo: '허브 & 프리허브 바디', nameEn: 'Hub & Freehub Body',
+        x: 25.0, y: 58.0,
+        price: { entry: '10~20만원', mid: '30~60만원', high: '80~150만원' },
+        calcTitle: '래칫 맞물림 각도 (360° ÷ POE) & 호환성',
+        terms: ['HG / XDR / MS / N3W', '래칫(POE)', '예압 조절'],
+        explanation: '휠의 회전 중심이자 코스팅 시 라쳇음이 나는 부위입니다. 스프라켓 규격에 맞춰 HG/MS/XDR/N3W 바디가 정확히 일치해야 하며, 노치 수(POE)가 많을수록 페달 반응이 빠릅니다.',
+        trends: '기존 폴(Pawl) 방식보다 내구성과 정비가 우수한 스타 래칫(DT Swiss 등 36T/54T) 구조가 선호됩니다.',
+        formula: '맞물림 각도(°) = 360 ÷ POE(래칫 노치 수)',
+        checks: ['카세트 유격 및 락링(40Nm) 체결 확인', '프리허브 내부 래칫 그리스 보충', '허브 베어링 좌우 유격 점검']
+      },
+      {
+        id: 18, cat: 'wheel', catLabel: '휠·타이어·제동',
+        nameKo: '스포크 & 니플', nameEn: 'Spokes & Nipples',
+        x: 19.0, y: 46.0,
+        price: { entry: '3~7만원', mid: '10~22만원', high: '40~90만원' },
+        calcTitle: 'DS vs NDS 스포크 장력 밸런스 & 피로도 판정',
+        terms: ['DS vs NDS 장력', '2:1 스포킹', '블레이드 스포크'],
+        explanation: '뒷바퀴는 스프라켓 공간 때문에 드라이브 사이드(DS) 장력이 훨씬 높습니다. 절대 장력보다 인접 스포크 간 편차(±5~10%)를 줄이는 것이 휠 내구성의 핵심입니다.',
+        trends: '에어로 블레이드 스테인리스 스포크 외에 경량·강성을 극대화한 카본 스포크 휠셋이 늘고 있습니다.',
+        formula: '장력 비율 = (NDS 평균 ÷ DS 평균) × 100%',
+        checks: ['휠 회전 시 좌우 흔들림(트루잉) 점검', '스포크 음정(장력) 균일성 확인', '니플 부식 및 스포크 휨 여부 점검']
+      },
+      {
+        id: 19, cat: 'wheel', catLabel: '휠·타이어·제동',
+        nameKo: '휠셋 림 (105% 법칙)', nameEn: 'Wheelset Rim & Rule of 105',
+        x: 14.5, y: 74.5,
+        price: { entry: '30~60만원', mid: '100~200만원', high: '280~500만원' },
+        calcTitle: '에어로 105% 법칙 실시간 판정기',
+        terms: ['에어로 105% 법칙', '림 내폭 / 외폭', '훅리스(Hookless)'],
+        explanation: '공기가 타이어를 지나 림 옆면으로 매끄럽게 흘러가려면 림 외폭이 타이어 실측폭보다 최소 5% 이상 넓어야 합니다.',
+        trends: '내폭 21~25mm, 외폭 30~35mm 와이드 U자형/토로이달 카본 림이 측풍 안정성과 에어로 성능을 동시에 확보합니다.',
+        formula: '림 외폭(mm) ≥ 타이어 실측폭(mm) × 1.05',
+        checks: ['림 사이드월 크랙·스크래치 점검', '밸브 코어 풀림 및 림테이프 확인', '스루액슬 체결 후 휠 중앙 정렬 확인']
+      },
+      {
+        id: 20, cat: 'wheel', catLabel: '휠·타이어·제동',
+        nameKo: '타이어 & 공기압', nameEn: 'Tire Width & Pressure',
+        x: 68.0, y: 86.5,
+        price: { entry: '4~7만원(개당)', mid: '8~11만원', high: '12~16만원' },
+        calcTitle: '림 내폭→실측폭 & 전후 적정 공기압 계산기',
+        terms: ['실측폭', '튜블리스', '구름 저항(Crr)', '훅리스 72.5psi'],
+        explanation: '림 내폭 1mm 증가 시 타이어 실측폭은 약 0.4~0.5mm 커집니다. 하중은 뒤가 더 크므로 뒷바퀴를 앞보다 3~5 psi 높게 맞추며, 지나친 고압은 진동 손실을 높입니다.',
+        trends: '28~30c(그래블 40~45mm) 와이드 튜블리스 타이어가 구름 저항과 승차감의 표준이 되었습니다.',
+        formula: '실측폭 ≈ 표기폭 + (림내폭 - 19) × 0.45\n뒤 공기압 ≈ 앞 + 3~5 psi (훅리스 ≤72.5psi)',
+        checks: ['라이딩 전 전후 적정 공기압 게이지 측정', '트레드 마모 인디케이터 및 측면 컷 점검', '튜블리스 실란트 잔량(3~6개월) 보충']
+      },
+      {
+        id: 21, cat: 'wheel', catLabel: '휠·타이어·제동',
+        nameKo: '프론트 포크 & 트레일', nameEn: 'Front Fork & Trail',
+        x: 70.5, y: 41.0,
+        price: { entry: '20~40만원', mid: '50~85만원', high: '100~160만원' },
+        calcTitle: '헤드각·휠반경·오프셋 → 트레일(Trail) 계산기',
+        terms: ['오프셋(Rake)', '트레일(Trail)', '클리어런스'],
+        explanation: '헤드튜브 각도와 포크 오프셋이 만드는 트레일(로드 약 55~60mm)이 직진 안정성과 코너링 민첩성을 결정합니다.',
+        trends: '엔듀런스·올로드 프레임은 32~35mm 타이어를 수용하는 넓은 포크 클리어런스를 기본 제공합니다.',
+        formula: 'Trail = (R · cos(α) - Rake) ÷ sin(α)',
+        checks: ['포크 내부 타이어 쓸림 흔적 확인', '브레이크 호스 클립 고정 점검', '낙차 후 포크 크라운/블레이드 크랙 확인']
+      },
+      {
+        id: 22, cat: 'wheel', catLabel: '휠·타이어·제동',
+        nameKo: '디스크 브레이크 시스템', nameEn: 'Hydraulic Disc Brake',
+        x: 74.5, y: 63.0,
+        price: { entry: '15~25만원', mid: '35~60만원', high: '80~130만원' },
+        calcTitle: '로터 직경별 제동 토크 배율 & 열용량 계산',
+        terms: ['미네랄 vs DOT', '센터락 / 6볼트', '레진 / 메탈 패드', '로터 직경'],
+        explanation: '로터 직경(140/160/180mm)이 클수록 지렛대 원리로 제동 토크가 커지고 방열 성능이 좋아집니다. 시마노(미네랄)와 스램(DOT) 오일은 절대 혼용할 수 없습니다.',
+        trends: '플랫마운트 캘리퍼와 센터락 방열 로터(Ice-Tech 등)가 표준이며, 저소음 레진 패드 선호도가 높습니다.',
+        formula: '토크 배율 = 로터 직경 ÷ 140mm  (160mm=+14%, 180mm=+29%)',
+        checks: ['브레이크 패드 잔량(1mm 미만 교체) 확인', '로터 휨·오일 오염 여부 점검', '레버 압력 스펀지 현상(블리딩 필요) 확인']
+      }
+    ];
+
+    // 상태 관리
+    let selectedId = 1;
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let showLabels = false;
+    let activeTab = 'spec';
+
+    // 체크리스트 localStorage
+    const STORAGE_KEY = 'cycling_sync22_checks_v1';
+    let checkedState = {};
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) checkedState = JSON.parse(saved);
+    } catch (e) { checkedState = {}; }
+    function saveChecks() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(checkedState)); } catch (e) {}
+    }
+
+    // 22개 전용 계산기별 기본 입력값 상태
+    const calcState = {
+      1: { acromion: 40, bar: 38 },
+      2: { fReach: 390, fStack: 550, spacer: 20, stemLen: 100, stemAng: -6, headAng: 73 },
+      3: { handLen: 18.5, leverAdj: 78 },
+      4: { torque: 3.0, seal: 'standard' },
+      5: { stack: 550, reach: 390 },
+      6: { speed: 40, cda: 0.32, wind: 0, rho: 1.225 },
+      7: { sitbone: 115, posture: 20 },
+      8: { inseam: 80, torque: 5.0 },
+      9: { bbStiff: 115, weight: 0.85 },
+      10: { bbType: 't47', misalign: 0.05 },
+      11: { inseam: 79, crank: 170 },
+      12: { frontT: 52, rearT: 14, cadence: 90 },
+      13: { stay: 410, offset: 8 },
+      14: { lube: 'wax', wear: 0.3 },
+      15: { frontT: 50, rearT: 11, cadence: 90, cp: 260, wprime: 18, targetP: 360 },
+      16: { torque: 11, dia: 12 },
+      17: { poe: 36, body: 'HG' },
+      18: { ds: 115, nds: 68 },
+      19: { rimExt: 31, tireReal: 29 },
+      20: { weight: 83, labelW: 28, rimIn: 21, type: 'tl' },
+      21: { headAng: 73.0, wheelR: 340, rake: 45 },
+      22: { rotor: 160, oil: 'mineral', speed: 45 }
+    };
+
+    // DOM 참조
+    const bikeStage = document.getElementById('bikeStage');
+    const hotspotLayer = document.getElementById('hotspotLayer');
+    const tabContentSpec = document.getElementById('tabContentSpec');
+    const tabContentCalc = document.getElementById('tabContentCalc');
+    const tabContentLog = document.getElementById('tabContentLog');
+    const rightHeaderPt = document.getElementById('rightHeaderPt');
+    const tabCalcBadge = document.getElementById('tabCalcBadge');
+    const navCounter = document.getElementById('navCounter');
+    const indexTableBody = document.getElementById('indexTableBody');
+    const tableCountText = document.getElementById('tableCountText');
+    const activeFilterBadge = document.getElementById('activeFilterBadge');
+    const headerProgressBar = document.getElementById('headerProgressBar');
+    const headerProgressText = document.getElementById('headerProgressText');
+    const tabLogCount = document.getElementById('tabLogCount');
+    const logProgressBar = document.getElementById('logProgressBar');
+    const logSummaryText = document.getElementById('logSummaryText');
+    const logListContainer = document.getElementById('logListContainer');
+
+    function matchesFilter(pt) {
+      const catOk = activeFilter === 'all' || pt.cat === activeFilter;
+      if (!catOk) return false;
+      if (!searchQuery) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        String(pt.id).includes(q) ||
+        pt.nameKo.toLowerCase().includes(q) ||
+        pt.nameEn.toLowerCase().includes(q) ||
+        pt.catLabel.toLowerCase().includes(q) ||
+        pt.calcTitle.toLowerCase().includes(q) ||
+        pt.terms.some((t) => t.toLowerCase().includes(q)) ||
+        pt.trends.toLowerCase().includes(q)
+      );
+    }
+
+    function getPointCheckProgress(pt) {
+      let done = 0;
+      pt.checks.forEach((_, idx) => { if (checkedState[`${pt.id}-${idx}`]) done++; });
+      return { done, total: pt.checks.length };
+    }
+
+    function updateGlobalProgress() {
+      let total = 0, done = 0;
+      POINTS.forEach((pt) => {
+        const p = getPointCheckProgress(pt);
+        done += p.done; total += p.total;
+      });
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      headerProgressBar.style.width = `${pct}%`;
+      headerProgressText.textContent = `${pct}%`;
+      tabLogCount.textContent = `${done}/${total}`;
+      logProgressBar.style.width = `${pct}%`;
+      logSummaryText.textContent = `${done} / ${total} 항목 점검 완료 (${pct}%)`;
+    }
+
+    // 22개 원형 번호 마커 렌더링
+    function renderHotspots() {
+      hotspotLayer.innerHTML = '';
+      let visibleCount = 0;
+      POINTS.forEach((pt) => {
+        const matched = matchesFilter(pt);
+        if (matched) visibleCount++;
+        const isActive = pt.id === selectedId;
+        const prog = getPointCheckProgress(pt);
+        const isDoneAll = prog.done === prog.total && prog.total > 0;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `hotspot-node cat-${pt.cat} ${isActive ? 'active' : ''} ${!matched ? 'dimmed' : ''} ${isDoneAll ? 'checked' : ''}`;
+        btn.style.left = `${pt.x}%`;
+        btn.style.top = `${pt.y}%`;
+        btn.setAttribute('aria-label', `${pt.id}번 ${pt.nameKo}`);
+        btn.innerHTML = `
+          ${isActive ? '<span class="hotspot-pulse"></span>' : ''}
+          <span class="hotspot-badge">${pt.id}</span>
+          <span class="hotspot-label"><span class="text-sky-400 font-mono-tech mr-1">#${String(pt.id).padStart(2, '0')}</span>${pt.nameKo}</span>
+        `;
+        btn.addEventListener('click', () => selectPoint(pt.id, false));
+        hotspotLayer.appendChild(btn);
+      });
+      activeFilterBadge.textContent = activeFilter === 'all' && !searchQuery ? 'ALL 22 VISIBLE' : `FILTERED: ${visibleCount} / 22`;
+    }
+
+    // 탭 1: [기술 해설] 렌더링
+    function renderSpecTab() {
+      const pt = POINTS.find((p) => p.id === selectedId) || POINTS[0];
+      const padId = String(pt.id).padStart(2, '0');
+      rightHeaderPt.textContent = `NODE #${padId}`;
+      tabCalcBadge.textContent = `#${padId}`;
+      navCounter.textContent = `${padId} / 22`;
+
+      const catColor =
+        pt.cat === 'drive' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' :
+        pt.cat === 'wheel' ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' :
+        'bg-sky-500/15 text-sky-300 border-sky-500/35';
+
+      const termHtml = pt.terms
+        .map((t) => `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800/90 text-sky-200 border border-slate-700/80">${t}</span>`)
+        .join('');
+
+      const checksHtml = pt.checks
+        .map((c, idx) => {
+          const key = `${pt.id}-${idx}`;
+          const isChecked = !!checkedState[key];
+          return `
+            <label class="flex items-start gap-2.5 p-2 rounded-lg cursor-pointer hover:bg-slate-800/60 transition border border-transparent ${isChecked ? 'bg-emerald-500/10 border-emerald-500/25' : ''}">
+              <input type="checkbox" data-check-key="${key}" ${isChecked ? 'checked' : ''} class="mt-0.5 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500/40" />
+              <span class="text-xs leading-relaxed ${isChecked ? 'text-emerald-200 line-through opacity-80' : 'text-slate-200'}">${c}</span>
+            </label>
+          `;
+        }).join('');
+
+      tabContentSpec.innerHTML = `
+        <div class="border-b border-slate-800 pb-3.5 space-y-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded font-mono-tech text-[11px] font-bold bg-sky-500 text-slate-950">#${padId}</span>
+            <span class="px-2 py-0.5 rounded text-[11px] font-semibold border ${catColor}">${pt.catLabel}</span>
+          </div>
+          <h2 class="text-xl font-extrabold text-white tracking-tight">${pt.nameKo}</h2>
+          <p class="text-[11px] font-mono-tech text-slate-400">${pt.nameEn}</p>
+
+          <!-- 가격 정보 (입문/중급/하이엔드 KRW) -->
+          <div class="grid grid-cols-3 gap-1.5 pt-1 text-[10px] font-mono-tech">
+            <div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5">
+              <div class="text-slate-500">입문(Entry)</div>
+              <div class="text-slate-200 font-semibold">${pt.price.entry}</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5">
+              <div class="text-slate-500">중급(Mid)</div>
+              <div class="text-sky-300 font-semibold">${pt.price.mid}</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5">
+              <div class="text-slate-500">하이엔드(Pro)</div>
+              <div class="text-amber-300 font-semibold">${pt.price.high}</div>
+            </div>
+          </div>
+
+          <!-- 핵심 CTA 버튼: 이 부위 전용 라이브 계산기 열기 -->
+          <button id="openSyncedCalcBtn" type="button"
+            class="w-full mt-2 py-2.5 px-4 rounded-xl text-xs font-extrabold tracking-tight bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 text-slate-950 shadow-lg shadow-sky-500/25 hover:brightness-110 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <rect x="4" y="2" width="16" height="20" rx="2" />
+              <line x1="8" y1="6" x2="16" y2="6" />
+              <line x1="8" y1="11" x2="10" y2="11" /><line x1="14" y1="11" x2="16" y2="11" />
+              <line x1="8" y1="15" x2="10" y2="15" /><line x1="14" y1="15" x2="16" y2="15" />
+            </svg>
+            이 부위 전용 라이브 계산기 열기 (#${padId})
+          </button>
+        </div>
+
+        <div>
+          <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">핵심 용어 (Key Terms)</h3>
+          <div class="flex flex-wrap gap-1.5">${termHtml}</div>
+        </div>
+
+        <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-3.5">
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-sky-300 mb-1.5">엔지니어링 해설</h3>
+          <p class="text-xs sm:text-[13px] text-slate-200 leading-relaxed">${pt.explanation}</p>
+        </div>
+
+        <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-3.5">
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-indigo-300 mb-1.5">브랜드 기술 동향</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">${pt.trends}</p>
+        </div>
+
+        <div class="bg-slate-950 border border-sky-500/35 rounded-xl overflow-hidden">
+          <div class="px-3 py-1.5 bg-sky-500/10 border-b border-sky-500/20 text-[10px] font-mono-tech font-semibold text-sky-300">
+            CORE FORMULA / SPECIFICATION
+          </div>
+          <pre class="p-3 text-xs font-mono-tech text-emerald-300 whitespace-pre-wrap leading-relaxed overflow-x-auto">${pt.formula}</pre>
+        </div>
+
+        <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-amber-300">실전 점검 체크리스트</h3>
+            <span class="text-[10px] font-mono-tech text-slate-400">자동 저장됨</span>
+          </div>
+          ${checksHtml}
+        </div>
+      `;
+
+      document.getElementById('openSyncedCalcBtn').addEventListener('click', () => setTab('calc'));
+      tabContentSpec.querySelectorAll('input[data-check-key]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          checkedState[cb.getAttribute('data-check-key')] = cb.checked;
+          saveChecks();
+          updateGlobalProgress();
+          renderSpecTab();
+          renderHotspots();
+          renderLogTab();
+          renderTable();
+        });
+      });
+    }
+
+    // 헬퍼: 슬라이더/셀렉트 UI 블록 생성
+    function sliderRow(id, label, min, max, step, val, unit) {
+      return `
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-300 font-medium">${label}</span>
+            <span id="lbl_${id}" class="font-mono-tech font-bold text-sky-300">${val}${unit}</span>
+          </div>
+          <input id="inp_${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" class="w-full" />
+        </div>
+      `;
+    }
+
+    function resultCard(label, value, colorClass = 'text-white') {
+      return `
+        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-center">
+          <div class="text-[10px] text-slate-400 mb-0.5">${label}</div>
+          <div class="font-mono-tech text-sm sm:text-base font-extrabold ${colorClass}">${value}</div>
+        </div>
+      `;
+    }
+
+    function verdictBadge(text, type = 'good') {
+      const cls =
+        type === 'good' ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' :
+        type === 'warn' ? 'bg-amber-500/15 border-amber-500/35 text-amber-300' :
+        'bg-rose-500/15 border-rose-500/35 text-rose-300';
+      return `<div class="rounded-lg border px-3 py-2 text-xs font-semibold flex items-center justify-between ${cls}"><span>판정</span><span>${text}</span></div>`;
+    }
+
+    // 탭 2: 선택된 포인트(1~22) 전용 라이브 계산기 동적 렌더링
+    function renderDedicatedCalc() {
+      const pt = POINTS.find((p) => p.id === selectedId) || POINTS[0];
+      const padId = String(pt.id).padStart(2, '0');
+      const s = calcState[pt.id];
+
+      let controlsHtml = '';
+      if (pt.id === 1) {
+        controlsHtml = sliderRow('acromion', '견봉 너비 (cm)', 34, 48, 0.5, s.acromion, ' cm') +
+                       sliderRow('bar', '장착 핸들바 너비 C-C (cm)', 34, 46, 1, s.bar, ' cm');
+      } else if (pt.id === 2) {
+        controlsHtml =
+          `<div class="grid grid-cols-2 gap-3">
+            ${sliderRow('fReach', '프레임 Reach', 350, 430, 1, s.fReach, 'mm')}
+            ${sliderRow('fStack', '프레임 Stack', 500, 620, 1, s.fStack, 'mm')}
+          </div>` +
+          sliderRow('spacer', '스페이서 높이', 0, 40, 5, s.spacer, ' mm') +
+          `<div class="grid grid-cols-2 gap-3">
+            ${sliderRow('stemLen', '스템 길이', 70, 130, 5, s.stemLen, 'mm')}
+            ${sliderRow('stemAng', '스템 각도', -17, 10, 1, s.stemAng, '°')}
+          </div>` +
+          sliderRow('headAng', '헤드튜브 각도', 70, 74, 0.5, s.headAng, '°');
+      } else if (pt.id === 3) {
+        controlsHtml = sliderRow('handLen', '손바닥~중지 길이', 15, 22, 0.5, s.handLen, ' cm') +
+                       sliderRow('leverAdj', '현재 레버 거리(Reach)', 65, 95, 1, s.leverAdj, ' mm');
+      } else if (pt.id === 4) {
+        controlsHtml = sliderRow('torque', '탑캡 예압 토크', 1, 8, 0.5, s.torque, ' Nm') +
+          `<div><label class="text-[11px] text-slate-300 block mb-1">베어링 실링 등급</label>
+            <select id="inp_seal" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="standard" ${s.seal === 'standard' ? 'selected' : ''}>일반 실드 베어링</option>
+              <option value="stainless" ${s.seal === 'stainless' ? 'selected' : ''}>스테인리스 실드 (방수 강화)</option>
+              <option value="slt" ${s.seal === 'slt' ? 'selected' : ''}>CeramicSpeed SLT (고체 폴리머)</option>
+            </select></div>`;
+      } else if (pt.id === 5) {
+        controlsHtml = sliderRow('stack', '프레임 Stack', 490, 630, 1, s.stack, ' mm') +
+                       sliderRow('reach', '프레임 Reach', 350, 430, 1, s.reach, ' mm');
+      } else if (pt.id === 6) {
+        controlsHtml = sliderRow('speed', '주행 속도', 20, 55, 1, s.speed, ' km/h') +
+                       sliderRow('cda', '항력계수 × 투영면적 (CdA)', 0.18, 0.48, 0.01, s.cda, ' m²') +
+                       sliderRow('wind', '맞바람(+)/뒷바람(-)', -10, 15, 0.5, s.wind, ' m/s') +
+                       sliderRow('rho', '공기밀도 ρ', 0.95, 1.35, 0.005, s.rho, ' kg/m³');
+      } else if (pt.id === 7) {
+        controlsHtml = sliderRow('sitbone', '좌골 폭', 85, 160, 1, s.sitbone, ' mm') +
+          `<div><label class="text-[11px] text-slate-300 block mb-1">라이딩 자세 오프셋</label>
+            <select id="inp_posture" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="15" ${s.posture == 15 ? 'selected' : ''}>레이스 / 에어로 (+15mm)</option>
+              <option value="20" ${s.posture == 20 ? 'selected' : ''}>올라운드 (+20mm)</option>
+              <option value="25" ${s.posture == 25 ? 'selected' : ''}>엔듀런스 / 그래블 (+25mm)</option>
+              <option value="30" ${s.posture == 30 ? 'selected' : ''}>편안한 일상/투어링 (+30mm)</option>
+            </select></div>`;
+      } else if (pt.id === 8) {
+        controlsHtml = sliderRow('inseam', '인심(Inseam) 길이', 65, 95, 0.5, s.inseam, ' cm') +
+                       sliderRow('torque', '싯포스트 클램프 토크', 2, 9, 0.5, s.torque, ' Nm');
+      } else if (pt.id === 9) {
+        controlsHtml = sliderRow('bbStiff', 'BB 비틀림 강성', 70, 150, 1, s.bbStiff, ' N/mm') +
+                       sliderRow('weight', '프레임 단품 무게', 0.65, 1.45, 0.05, s.weight, ' kg');
+      } else if (pt.id === 10) {
+        controlsHtml = `<div><label class="text-[11px] text-slate-300 block mb-1">BB 결합 방식</label>
+            <select id="inp_bbType" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="bsa" ${s.bbType === 'bsa' ? 'selected' : ''}>BSA (나사산, 정숙성 최상)</option>
+              <option value="t47" ${s.bbType === 't47' ? 'selected' : ''}>T47 (대구경 나사산)</option>
+              <option value="pf" ${s.bbType === 'pf' ? 'selected' : ''}>PF86/BB30 (프레스핏)</option>
+            </select></div>` +
+          sliderRow('misalign', 'BB 쉘 동심도 오차', 0.00, 0.25, 0.01, s.misalign, ' mm');
+      } else if (pt.id === 11) {
+        controlsHtml = sliderRow('inseam', '인심(Inseam) 길이', 65, 95, 0.5, s.inseam, ' cm') +
+                       sliderRow('crank', '현재 크랭크암 길이', 155, 175, 2.5, s.crank, ' mm');
+      } else if (pt.id === 12) {
+        controlsHtml = sliderRow('frontT', '앞 체인링 (T)', 30, 56, 1, s.frontT, ' T') +
+                       sliderRow('rearT', '뒤 스프라켓 (T)', 10, 36, 1, s.rearT, ' T') +
+                       sliderRow('cadence', '케이던스 (rpm)', 50, 120, 1, s.cadence, ' rpm');
+      } else if (pt.id === 13) {
+        controlsHtml = sliderRow('stay', '체인스테이 길이', 400, 445, 1, s.stay, ' mm') +
+                       sliderRow('offset', '기어 체인라인 오프셋', 0, 22, 1, s.offset, ' mm');
+      } else if (pt.id === 14) {
+        controlsHtml = `<div><label class="text-[11px] text-slate-300 block mb-1">윤활 방식</label>
+            <select id="inp_lube" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="wax" ${s.lube === 'wax' ? 'selected' : ''}>이머전 핫 왁싱 (최저 마찰)</option>
+              <option value="dry" ${s.lube === 'dry' ? 'selected' : ''}>건식 오일 (Dry Lube)</option>
+              <option value="wet" ${s.lube === 'wet' ? 'selected' : ''}>습식 오일 (Wet Lube)</option>
+            </select></div>` +
+          sliderRow('wear', '체인 마모도 (%)', 0.0, 1.0, 0.05, s.wear, ' %');
+      } else if (pt.id === 15) {
+        controlsHtml =
+          `<div class="grid grid-cols-2 gap-3">
+            ${sliderRow('frontT', '앞 체인링', 30, 54, 1, s.frontT, 'T')}
+            ${sliderRow('rearT', '뒤 스프라켓', 10, 36, 1, s.rearT, 'T')}
+          </div>` +
+          sliderRow('cadence', '케이던스', 50, 120, 1, s.cadence, ' rpm') +
+          `<div class="pt-2 border-t border-slate-800 grid grid-cols-3 gap-2">
+            ${sliderRow('cp', 'CP (W)', 150, 400, 5, s.cp, 'W')}
+            ${sliderRow('wprime', "W' (kJ)", 8, 35, 1, s.wprime, 'kJ')}
+            ${sliderRow('targetP', '목표 P', 200, 600, 10, s.targetP, 'W')}
+          </div>`;
+      } else if (pt.id === 16) {
+        controlsHtml = sliderRow('torque', '스루액슬 체결 토크', 6, 16, 0.5, s.torque, ' Nm') +
+          `<div><label class="text-[11px] text-slate-300 block mb-1">액슬 직경 규격</label>
+            <select id="inp_dia" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="12" ${s.dia == 12 ? 'selected' : ''}>12mm (로드·그래블 표준)</option>
+              <option value="15" ${s.dia == 15 ? 'selected' : ''}>15mm (MTB·부스트)</option>
+            </select></div>`;
+      } else if (pt.id === 17) {
+        controlsHtml = sliderRow('poe', '래칫 노치 수 (POE)', 18, 120, 2, s.poe, ' T') +
+          `<div><label class="text-[11px] text-slate-300 block mb-1">프리허브 바디 규격</label>
+            <select id="inp_body" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="HG" ${s.body === 'HG' ? 'selected' : ''}>Shimano HG (11/12단 로드)</option>
+              <option value="XDR" ${s.body === 'XDR' ? 'selected' : ''}>SRAM XDR (12/13단 로드)</option>
+              <option value="MS" ${s.body === 'MS' ? 'selected' : ''}>Shimano Micro Spline (MTB 12단)</option>
+              <option value="N3W" ${s.body === 'N3W' ? 'selected' : ''}>Campagnolo N3W</option>
+            </select></div>`;
+      } else if (pt.id === 18) {
+        controlsHtml = sliderRow('ds', '드라이브 사이드(DS) 장력', 90, 140, 1, s.ds, ' kgf') +
+                       sliderRow('nds', '논드라이브 사이드(NDS) 장력', 40, 110, 1, s.nds, ' kgf');
+      } else if (pt.id === 19) {
+        controlsHtml = sliderRow('rimExt', '림 외폭 (External Width)', 22, 40, 0.5, s.rimExt, ' mm') +
+                       sliderRow('tireReal', '타이어 실측폭', 23, 38, 0.5, s.tireReal, ' mm');
+      } else if (pt.id === 20) {
+        controlsHtml = sliderRow('weight', '라이더+자전거 총중량', 55, 120, 1, s.weight, ' kg') +
+                       sliderRow('labelW', '타이어 표기폭', 23, 45, 1, s.labelW, ' mm') +
+                       sliderRow('rimIn', '림 내폭', 15, 27, 1, s.rimIn, ' mm') +
+          `<div><label class="text-[11px] text-slate-300 block mb-1">튜브 / 림 방식</label>
+            <select id="inp_type" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="tube" ${s.type === 'tube' ? 'selected' : ''}>클린처 (부틸 튜브)</option>
+              <option value="tl" ${s.type === 'tl' ? 'selected' : ''}>튜블리스 (훅드 림)</option>
+              <option value="hookless" ${s.type === 'hookless' ? 'selected' : ''}>훅리스 튜블리스 (≤72.5psi)</option>
+            </select></div>`;
+      } else if (pt.id === 21) {
+        controlsHtml = sliderRow('headAng', '헤드튜브 각도 (α)', 66, 75, 0.5, s.headAng, '°') +
+                       sliderRow('wheelR', '휠 반지름 (R)', 325, 360, 1, s.wheelR, ' mm') +
+                       sliderRow('rake', '포크 오프셋 (Rake)', 35, 55, 1, s.rake, ' mm');
+      } else if (pt.id === 22) {
+        controlsHtml =
+          `<div><label class="text-[11px] text-slate-300 block mb-1">로터 직경 (mm)</label>
+            <select id="inp_rotor" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="140" ${s.rotor == 140 ? 'selected' : ''}>140mm (경량 리어)</option>
+              <option value="160" ${s.rotor == 160 ? 'selected' : ''}>160mm (로드 표준)</option>
+              <option value="180" ${s.rotor == 180 ? 'selected' : ''}>180mm (그래블/고중량)</option>
+              <option value="203" ${s.rotor == 203 ? 'selected' : ''}>203mm (다운힐 MTB)</option>
+            </select></div>` +
+          `<div><label class="text-[11px] text-slate-300 block mb-1">브레이크 오일 규격</label>
+            <select id="inp_oil" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="mineral" ${s.oil === 'mineral' ? 'selected' : ''}>미네랄 오일 (Shimano 등)</option>
+              <option value="dot" ${s.oil === 'dot' ? 'selected' : ''}>DOT 4 / 5.1 (SRAM 등)</option>
+            </select></div>` +
+          sliderRow('speed', '제동 진입 속도', 20, 75, 1, s.speed, ' km/h');
+      }
+
+      tabContentCalc.innerHTML = `
+        <div class="border-b border-slate-800 pb-3 flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="px-2 py-0.5 rounded font-mono-tech text-[10px] font-bold bg-sky-500 text-slate-950">#${padId}</span>
+              <span class="text-[10px] font-mono-tech text-emerald-300">SYNCED LIVE CALCULATOR</span>
+            </div>
+            <h2 class="text-sm sm:text-base font-extrabold text-white">${pt.calcTitle}</h2>
+          </div>
+          <button id="backToSpecBtn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 hover:text-white border border-slate-700 transition">
+            해설 보기
+          </button>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3.5" id="calcControlsBox">
+          ${controlsHtml}
+        </div>
+
+        <div id="calcOutputBox" class="space-y-2.5"></div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="text-[10px] font-mono-tech text-slate-500 mb-1">LINKED FORMULA</div>
+          <pre class="text-[11px] font-mono-tech text-emerald-300/90 whitespace-pre-wrap leading-relaxed">${pt.formula}</pre>
+        </div>
+      `;
+
+      document.getElementById('backToSpecBtn').addEventListener('click', () => setTab('spec'));
+
+      // 모든 입력 요소 바인딩
+      tabContentCalc.querySelectorAll('input, select').forEach((el) => {
+        el.addEventListener('input', () => {
+          const key = el.id.replace('inp_', '');
+          s[key] = el.tagName === 'SELECT' ? el.value : parseFloat(el.value);
+          // 슬라이더 라벨 실시간 업데이트
+          const lbl = document.getElementById(`lbl_${key}`);
+          if (lbl) {
+            const unit = lbl.textContent.replace(/[-0-9.]/g, '');
+            lbl.textContent = `${s[key]}${unit}`;
+          }
+          computeDedicatedOutput(pt.id);
+        });
+      });
+
+      computeDedicatedOutput(pt.id);
+    }
+
+    // 22개 전용 계산식 연산 & 판정 배지 출력
+    function computeDedicatedOutput(id) {
+      const s = calcState[id];
+      const out = document.getElementById('calcOutputBox');
+      if (!out) return;
+
+      if (id === 1) {
+        const rec = Math.round(s.acromion - 1);
+        const deltaCm = s.acromion - s.bar;
+        const deltaCda = (deltaCm * -0.0045).toFixed(4);
+        const deltaW = (0.5 * 1.225 * (deltaCm * -0.0045) * Math.pow(40 / 3.6, 3)).toFixed(1);
+        out.innerHTML = `<div class="grid grid-cols-3 gap-2">
+          ${resultCard('권장 로드 너비', `${rec} cm`, 'text-sky-300')}
+          ${resultCard('ΔCdA 변화', `${deltaCda} m²`, 'text-cyan-300')}
+          ${resultCard('40km/h ΔW', `${deltaW} W`, 'text-emerald-300')}
+        </div>` + verdictBadge(Math.abs(s.bar - rec) <= 2 ? '견봉 너비 최적 정렬 구간' : '너비 조정 권장 (피로/에어로 확인)', Math.abs(s.bar - rec) <= 2 ? 'good' : 'warn');
+      } else if (id === 2) {
+        const hRad = (s.headAng * Math.PI) / 180;
+        const sRad = ((s.headAng + s.stemAng - 90) * Math.PI) / 180;
+        const effReach = s.fReach - s.spacer * Math.cos(hRad) + s.stemLen * Math.cos(sRad);
+        const effStack = s.fStack + s.spacer * Math.sin(hRad) + s.stemLen * Math.sin(sRad);
+        const effStr = (effStack / effReach).toFixed(2);
+        out.innerHTML = `<div class="grid grid-cols-3 gap-2">
+          ${resultCard('유효 Reach', `${effReach.toFixed(0)} mm`, 'text-sky-300')}
+          ${resultCard('유효 Stack', `${effStack.toFixed(0)} mm`, 'text-indigo-300')}
+          ${resultCard('유효 STR', effStr, 'text-emerald-300')}
+        </div>` + verdictBadge(s.spacer <= 30 ? '스페이서 안전 허용 범위 내' : '과도한 스페이서(30mm↑) 주의', s.spacer <= 30 ? 'good' : 'warn');
+      } else if (id === 3) {
+        const rec = Math.round(s.handLen * 4.2);
+        const diff = Math.abs(s.leverAdj - rec);
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('권장 레버 거리', `${rec} mm`, 'text-sky-300')}
+          ${resultCard('현재 오차', `${diff} mm`, diff <= 4 ? 'text-emerald-300' : 'text-amber-300')}
+        </div>` + verdictBadge(diff <= 4 ? '안전 제동 리치 적합' : '리치 어저스트 볼트 미세 조정 권장', diff <= 4 ? 'good' : 'warn');
+      } else if (id === 4) {
+        const lifeMult = s.seal === 'slt' ? 3.0 : s.seal === 'stainless' ? 1.8 : 1.0;
+        const penalty = s.torque > 4 ? 0.55 : 1.0;
+        const estKm = Math.round(8000 * lifeMult * penalty);
+        const status = s.torque < 2 ? ['예압 부족(유격 위험)', 'bad'] : s.torque > 4.5 ? ['과예압(베어링 손상 위험)', 'warn'] : ['최적 예압 구간', 'good'];
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('예상 수명', `${estKm.toLocaleString()} km`, 'text-emerald-300')}
+          ${resultCard('회전 저항', s.torque > 4.5 ? '증가' : '최소', s.torque > 4.5 ? 'text-amber-300' : 'text-sky-300')}
+        </div>` + verdictBadge(status[0], status[1]);
+      } else if (id === 5) {
+        const str = s.stack / s.reach;
+        const type = str <= 1.45 ? ['레이스 / 에어로 (공격적)', 'warn'] : str <= 1.55 ? ['올라운드 (균형형)', 'good'] : ['엔듀런스 / 그래블 (편안함)', 'good'];
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('STR 비율', str.toFixed(2), 'text-sky-300')}
+          ${resultCard('지오메트리 성향', type[0].split(' ')[0], 'text-emerald-300')}
+        </div>` + verdictBadge(type[0], type[1]);
+      } else if (id === 6) {
+        const v = s.speed / 3.6;
+        const vRel = v + s.wind;
+        const pAero = 0.5 * s.rho * s.cda * vRel * Math.abs(vRel) * v;
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('공기 저항 파워', `${pAero.toFixed(1)} W`, 'text-sky-300')}
+          ${resultCard('상대 풍속', `${vRel.toFixed(2)} m/s`, 'text-cyan-300')}
+        </div>` + verdictBadge(pAero < 0 ? '강한 뒷바람 추진 발생!' : `속도³ 비례 항력 (${s.speed}km/h)`, pAero < 0 ? 'good' : 'warn');
+      } else if (id === 7) {
+        const rec = Number(s.sitbone) + Number(s.posture);
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('권장 안장 너비', `${rec} mm`, 'text-sky-300')}
+          ${resultCard('허용 범위', `${rec - 5} ~ ${rec + 5} mm`, 'text-emerald-300')}
+        </div>` + verdictBadge('좌골 결절 지지 및 회음부 압력 분산 기준', 'good');
+      } else if (id === 8) {
+        const saddleH = (s.inseam * 0.883).toFixed(1);
+        const ok = s.torque >= 4 && s.torque <= 6;
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('권장 안장 높이', `${saddleH} cm`, 'text-sky-300')}
+          ${resultCard('체결 토크', `${s.torque.toFixed(1)} Nm`, ok ? 'text-emerald-300' : 'text-amber-300')}
+        </div>` + verdictBadge(ok ? '카본 싯포스트 안전 토크(4~6Nm)' : s.torque > 6 ? '과토크 크랙 위험!' : '미끄러짐 주의 (카본 페이스트 필수)', ok ? 'good' : 'bad');
+      } else if (id === 9) {
+        const stw = s.bbStiff / s.weight;
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('강성 대 중량비', `${stw.toFixed(1)} N/mm·kg`, 'text-sky-300')}
+          ${resultCard('등급 분류', stw >= 120 ? '플래그십 프로' : stw >= 95 ? '상급 퍼포먼스' : '엔듀런스 컴포트', 'text-emerald-300')}
+        </div>` + verdictBadge('수직 순응성과 측면 강성의 밸런스 확인', 'good');
+      } else if (id === 10) {
+        const baseLoss = s.bbType === 'pf' ? 0.6 : 0.4;
+        const lossW = (baseLoss + s.misalign * 8).toFixed(2);
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('예상 BB 손실', `${lossW} W`, s.misalign > 0.1 ? 'text-amber-300' : 'text-emerald-300')}
+          ${resultCard('소음 위험도', s.misalign > 0.1 ? '높음' : '낮음', s.misalign > 0.1 ? 'text-rose-300' : 'text-sky-300')}
+        </div>` + verdictBadge(s.misalign <= 0.08 ? '양호한 동심도 정렬' : '리밍/페이싱 또는 Thread-together BB 권장', s.misalign <= 0.08 ? 'good' : 'warn');
+      } else if (id === 11) {
+        const rec = s.inseam <= 74 ? 165 : s.inseam <= 80 ? 167.5 : 172.5;
+        const hipDelta = ((172.5 - s.crank) * 0.45).toFixed(1);
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('권장 크랭크', `${rec} mm`, 'text-emerald-300')}
+          ${resultCard('고관절 개방 변화', `+${hipDelta}°`, 'text-sky-300')}
+        </div>` + verdictBadge(Math.abs(s.crank - rec) <= 2.5 ? '인심 기준 최적 길이 범위' : '에어로/무릎 부담 시 숏크랭크 고려', Math.abs(s.crank - rec) <= 2.5 ? 'good' : 'warn');
+      } else if (id === 12) {
+        const ratio = s.frontT / s.rearT;
+        const dev = ratio * 2.136;
+        const speed = dev * s.cadence * 0.06;
+        out.innerHTML = `<div class="grid grid-cols-3 gap-2">
+          ${resultCard('기어비', ratio.toFixed(2), 'text-emerald-300')}
+          ${resultCard('디벨롭먼트', `${dev.toFixed(2)} m`, 'text-sky-300')}
+          ${resultCard('속도', `${speed.toFixed(1)} km/h`, 'text-white')}
+        </div>` + verdictBadge('700×28c (둘레 2.136m) 기준 계산', 'good');
+      } else if (id === 13) {
+        const angle = (Math.atan(s.offset / s.stay) * 180) / Math.PI;
+        const lossW = (0.3 + angle * 0.9).toFixed(1);
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('체인 꺾임각', `${angle.toFixed(2)}°`, angle > 2.2 ? 'text-amber-300' : 'text-emerald-300')}
+          ${resultCard('추가 마찰 손실', `+${lossW} W`, 'text-rose-300')}
+        </div>` + verdictBadge(angle <= 2.2 ? '이상적인 체인라인 유지' : '크로스체인! 앞/뒤 변속으로 정렬 권장', angle <= 2.2 ? 'good' : 'warn');
+      } else if (id === 14) {
+        const baseW = s.lube === 'wax' ? 3.0 : s.lube === 'dry' ? 5.2 : 7.5;
+        const totalLoss = (baseW + s.wear * 2.5).toFixed(1);
+        const wearBadge = s.wear >= 0.75 ? ['0.75% 초과: 스프라켓까지 교체 위험!', 'bad'] : s.wear >= 0.5 ? ['0.5% 도달: 체인 즉시 교체 권장', 'warn'] : ['체인 수명 양호', 'good'];
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('마찰 손실', `${totalLoss} W`, s.lube === 'wax' ? 'text-emerald-300' : 'text-amber-300')}
+          ${resultCard('마모 상태', `${s.wear.toFixed(2)}%`, s.wear >= 0.5 ? 'text-rose-300' : 'text-sky-300')}
+        </div>` + verdictBadge(wearBadge[0], wearBadge[1]);
+      } else if (id === 15) {
+        const ratio = s.frontT / s.rearT;
+        const gi = ratio * 27;
+        const speed = ratio * 2.136 * s.cadence * 0.06;
+        const diff = s.targetP - s.cp;
+        const tte = diff > 0 ? Math.round((s.wprime * 1000) / diff) : Infinity;
+        out.innerHTML = `<div class="grid grid-cols-3 gap-2">
+          ${resultCard('기어인치', gi.toFixed(1), 'text-emerald-300')}
+          ${resultCard('예상 속도', `${speed.toFixed(1)} km/h`, 'text-sky-300')}
+          ${resultCard("W' 소진 시간", tte === Infinity ? '유산소 유지' : `${tte}초`, 'text-amber-300')}
+        </div>` + verdictBadge(tte === Infinity ? 'CP 이하 유산소 안정 구간' : `목표 ${s.targetP}W로 약 ${tte}초 지속 가능`, tte === Infinity ? 'good' : 'warn');
+      } else if (id === 16) {
+        const k = 0.2;
+        const force = s.torque / (k * (Number(s.dia) / 1000));
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('클램핑력', `${(force / 1000).toFixed(2)} kN`, 'text-amber-300')}
+          ${resultCard('액슬 규격', `${s.dia}mm`, 'text-sky-300')}
+        </div>` + verdictBadge(s.torque >= 10 && s.torque <= 12 ? '표준 권장 체결 토크(10~12Nm)' : '과토크/저토크 주의', s.torque >= 10 && s.torque <= 12 ? 'good' : 'warn');
+      } else if (id === 17) {
+        const eng = (360 / s.poe).toFixed(1);
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('맞물림 각도', `${eng}°`, 'text-amber-300')}
+          ${resultCard('호환 바디', s.body, 'text-sky-300')}
+        </div>` + verdictBadge(s.poe >= 54 ? '초고속 즉답 반응 (어택/오프로드 유리)' : '표준 부드러운 구름성', 'good');
+      } else if (id === 18) {
+        const ratio = (s.nds / s.ds) * 100;
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('NDS / DS 장력비', `${ratio.toFixed(1)}%`, ratio >= 55 ? 'text-emerald-300' : 'text-amber-300')}
+          ${resultCard('장력 차이', `${(s.ds - s.nds).toFixed(0)} kgf`, 'text-sky-300')}
+        </div>` + verdictBadge(ratio >= 55 ? '피로 내구성 우수한 밸런스' : 'NDS 장력 부족(스포크 풀림 주의)', ratio >= 55 ? 'good' : 'warn');
+      } else if (id === 19) {
+        const ratio = (s.rimExt / s.tireReal) * 100;
+        const ok = ratio >= 105;
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('외폭/실측폭 비율', `${ratio.toFixed(1)}%`, ok ? 'text-emerald-300' : 'text-amber-300')}
+          ${resultCard('105% 필요 외폭', `${(s.tireReal * 1.05).toFixed(1)} mm`, 'text-sky-300')}
+        </div>` + verdictBadge(ok ? '에어로 105% 법칙 충족! (층류 유지)' : '타이어가 림보다 돌출 (난류 발생)', ok ? 'good' : 'warn');
+      } else if (id === 20) {
+        const actualW = s.labelW + (s.rimIn - 19) * 0.45;
+        let rear = Math.round(78 * (s.weight / 83) * Math.pow(28 / actualW, 1.45) + (s.type === 'tube' ? 0 : -6));
+        let front = Math.max(22, rear - 4);
+        let limited = false;
+        if (s.type === 'hookless' && (rear > 72.5 || front > 72.5)) {
+          rear = Math.min(rear, 72.5); front = Math.min(front, 72.5); limited = true;
+        }
+        out.innerHTML = `<div class="grid grid-cols-3 gap-2">
+          ${resultCard('예상 실측폭', `${actualW.toFixed(1)} mm`, 'text-sky-300')}
+          ${resultCard('앞 공기압', `${front} psi`, 'text-emerald-300')}
+          ${resultCard('뒤 공기압', `${rear} psi`, 'text-amber-300')}
+        </div>` + verdictBadge(limited ? '훅리스 최대 제한 72.5psi 자동 적용!' : '전후 하중(42:58) 기준 권장 공기압', limited ? 'warn' : 'good');
+      } else if (id === 21) {
+        const rad = (s.headAng * Math.PI) / 180;
+        const trail = (s.wheelR * Math.cos(rad) - s.rake) / Math.sin(rad);
+        const type = trail < 55 ? '민첩한 조향 (크리테리움/레이스)' : trail <= 62 ? '이상적인 밸런스 (올라운드 로드)' : '직진 안정성 우선 (그래블/투어링)';
+        out.innerHTML = `<div class="grid grid-cols-2 gap-2">
+          ${resultCard('트레일 (Trail)', `${trail.toFixed(1)} mm`, 'text-amber-300')}
+          ${resultCard('포크 오프셋', `${s.rake} mm`, 'text-sky-300')}
+        </div>` + verdictBadge(type, 'good');
+      } else if (id === 22) {
+        const mult = s.rotor / 140;
+        const pct = Math.round((mult - 1) * 100);
+        const energy = Math.round(0.5 * 83 * Math.pow(s.speed / 3.6, 2));
+        out.innerHTML = `<div class="grid grid-cols-3 gap-2">
+          ${resultCard('제동 토크 배율', `×${mult.toFixed(2)}`, 'text-amber-300')}
+          ${resultCard('140mm 대비', `+${pct}%`, 'text-emerald-300')}
+          ${resultCard('정지 열에너지', `${(energy / 1000).toFixed(1)} kJ`, 'text-rose-300')}
+        </div>` + verdictBadge(s.oil === 'mineral' ? '미네랄 오일 전용 (DOT 절대 혼용 금지!)' : 'DOT 오일 전용 (미네랄 절대 혼용 금지!)', 'warn');
+      }
+    }
+
+    // 탭 3: [정비 로그] 렌더링
+    function renderLogTab() {
+      logListContainer.innerHTML = '';
+      POINTS.forEach((pt) => {
+        const prog = getPointCheckProgress(pt);
+        const pct = Math.round((prog.done / prog.total) * 100);
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-xl border cursor-pointer transition ${
+          prog.done === prog.total ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-slate-950/70 border-slate-800 hover:border-sky-500/40'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-white"><span class="font-mono-tech text-sky-400 mr-1.5">#${String(pt.id).padStart(2, '0')}</span>${pt.nameKo}</span>
+            <span class="font-mono-tech text-[11px] ${prog.done === prog.total ? 'text-emerald-300 font-bold' : 'text-slate-400'}">${prog.done}/${prog.total}</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full ${prog.done === prog.total ? 'bg-emerald-400' : 'bg-sky-400'} transition-all" style="width:${pct}%"></div>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          setTab('spec');
+          selectPoint(pt.id, false);
+        });
+        logListContainer.appendChild(card);
+      });
+    }
+
+    // 하단 22개 전체 인덱스 테이블 렌더링 (가격 + 빠른 '계산기' 버튼)
+    function renderTable() {
+      indexTableBody.innerHTML = '';
+      const filtered = POINTS.filter(matchesFilter);
+      tableCountText.textContent = `SHOWING ${filtered.length} / 22`;
+
+      filtered.forEach((pt) => {
+        const isActive = pt.id === selectedId;
+        const prog = getPointCheckProgress(pt);
+        const tr = document.createElement('tr');
+        tr.className = `cursor-pointer transition ${isActive ? 'bg-sky-500/15 text-white' : 'hover:bg-slate-800/60 text-slate-300'}`;
+        tr.innerHTML = `
+          <td class="py-2.5 px-4 font-mono-tech font-bold ${isActive ? 'text-sky-300' : 'text-slate-400'}">${String(pt.id).padStart(2, '0')}</td>
+          <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 border border-slate-700 text-slate-300">${pt.catLabel}</span></td>
+          <td class="py-2.5 px-3">
+            <div class="font-semibold ${isActive ? 'text-sky-200' : 'text-white'}">${pt.nameKo}</div>
+            <div class="text-[10px] font-mono-tech text-slate-500">${pt.nameEn}</div>
+          </td>
+          <td class="py-2.5 px-3 hidden md:table-cell font-mono-tech text-[11px] text-amber-300/90">${pt.price.entry} ~ ${pt.price.high}</td>
+          <td class="py-2.5 px-3 hidden lg:table-cell text-[11px] text-sky-300/90">${pt.calcTitle}</td>
+          <td class="py-2.5 px-3 text-center font-mono-tech text-[11px]">
+            <span class="px-2 py-0.5 rounded-full ${prog.done === prog.total ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${prog.done}/${prog.total}</span>
+          </td>
+          <td class="py-2.5 px-4 text-right">
+            <button data-quick-calc="${pt.id}" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500 hover:text-slate-950 transition">
+              계산기
+            </button>
+          </td>
+        `;
+        tr.addEventListener('click', (e) => {
+          const calcBtn = e.target.closest('button[data-quick-calc]');
+          if (calcBtn) {
+            e.stopPropagation();
+            selectPoint(pt.id, true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+          }
+          setTab('spec');
+          selectPoint(pt.id, false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        indexTableBody.appendChild(tr);
+      });
+    }
+
+    function selectPoint(id, openCalcTab = false) {
+      selectedId = id;
+      if (openCalcTab) setTab('calc');
+      renderHotspots();
+      renderSpecTab();
+      renderDedicatedCalc();
+      renderTable();
+    }
+
+    function setTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.panel-tab').forEach((btn) => {
+        const isCurrent = btn.getAttribute('data-tab') === tab;
+        btn.className = isCurrent
+          ? 'panel-tab px-3.5 py-2 text-xs font-bold rounded-t-lg border-b-2 border-sky-400 text-sky-300 bg-slate-900/90 transition flex items-center gap-1.5'
+          : 'panel-tab px-3.5 py-2 text-xs font-bold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5';
+      });
+      tabContentSpec.classList.toggle('hidden', tab !== 'spec');
+      tabContentCalc.classList.toggle('hidden', tab !== 'calc');
+      tabContentLog.classList.toggle('hidden', tab !== 'log');
+    }
+
+    document.querySelectorAll('.panel-tab').forEach((btn) => btn.addEventListener('click', () => setTab(btn.getAttribute('data-tab'))));
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.getAttribute('data-filter');
+        document.querySelectorAll('.filter-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'filter-btn px-3 py-1 rounded-md text-xs font-semibold bg-sky-500 text-slate-950 shadow shadow-sky-500/30 transition'
+            : 'filter-btn px-3 py-1 rounded-md text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-sky-500/50 transition';
+        });
+        renderHotspots();
+        renderTable();
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim();
+      renderHotspots();
+      renderTable();
+    });
+
+    document.getElementById('toggleLabelsBtn').addEventListener('click', () => {
+      showLabels = !showLabels;
+      bikeStage.classList.toggle('show-labels', showLabels);
+      document.getElementById('labelDot').className = showLabels ? 'w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]' : 'w-2 h-2 rounded-full bg-slate-500';
+    });
+
+    function stepPoint(delta) {
+      const next = ((selectedId - 1 + delta + POINTS.length) % POINTS.length) + 1;
+      selectPoint(next, false);
+    }
+    document.getElementById('prevPtBtn').addEventListener('click', () => stepPoint(-1));
+    document.getElementById('nextPtBtn').addEventListener('click', () => stepPoint(1));
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'ArrowLeft') stepPoint(-1);
+      if (e.key === 'ArrowRight') stepPoint(1);
+    });
+
+    document.getElementById('clearLogsBtn').addEventListener('click', () => {
+      checkedState = {};
+      saveChecks();
+      updateGlobalProgress();
+      renderSpecTab();
+      renderHotspots();
+      renderLogTab();
+      renderTable();
+    });
+
+    // 내 자전거 사진 업로드
+    const bgUploadInput = document.getElementById('bgUploadInput');
+    const customBikeImg = document.getElementById('customBikeImg');
+    const defaultBikeSvg = document.getElementById('defaultBikeSvg');
+    const resetBgBtn = document.getElementById('resetBgBtn');
+
+    bgUploadInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        customBikeImg.src = ev.target.result;
+        customBikeImg.classList.remove('hidden');
+        defaultBikeSvg.classList.add('hidden');
+        resetBgBtn.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    resetBgBtn.addEventListener('click', () => {
+      customBikeImg.src = '';
+      customBikeImg.classList.add('hidden');
+      defaultBikeSvg.classList.remove('hidden');
+      resetBgBtn.classList.add('hidden');
+      bgUploadInput.value = '';
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateGlobalProgress();
+      renderHotspots();
+      renderSpecTab();
+      renderDedicatedCalc();
+      renderLogTab();
+      renderTable();
+    });
+  </script>
+</body>
+</html>
