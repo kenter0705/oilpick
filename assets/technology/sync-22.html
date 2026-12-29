@@ -150,6 +150,7 @@
     .tech-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 9999px; }
     .tech-scroll::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.65); }
   </style>
+  <link rel="stylesheet" href="./bike-motion.css">
 </head>
 <body class="text-slate-100 min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
   <!-- 상단 텔레메트리 내비게이션 바 -->
@@ -401,6 +402,7 @@
 
       <!-- 우측: 3중 탭 모니터 패널 ([기술 해설] / [라이브 계산기] / [정비 로그]) -->
       <aside class="xl:col-span-5 bg-slate-900/95 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+        <section id="gil-motion-lab" hidden></section>
         <div class="px-3 pt-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-2">
           <div class="flex items-center gap-1">
             <button data-tab="spec" class="panel-tab px-3.5 py-2 text-xs font-bold rounded-t-lg border-b-2 border-sky-400 text-sky-300 bg-slate-900/90 transition">
@@ -491,6 +493,7 @@
     CYCLING ANATOMY TELEMETRY SYNC-22 :: 22 ENGINEERING NODES × 22 DEDICATED LIVE CALCULATORS
   </footer>
 
+  <script src="./bike-motion-engine.js"></script>
   <script>
     // 22개 전체 엔지니어링 포인트 데이터 (입문/중급/하이엔드 KRW 가격 + 전용 계산기 메타 포함)
     const POINTS = [
@@ -1490,6 +1493,7 @@
       renderSpecTab();
       renderDedicatedCalc();
       renderTable();
+      window.GilMotion?.select(id);
     }
 
     function setTab(tab) {
@@ -1552,6 +1556,7 @@
       renderHotspots();
       renderLogTab();
       renderTable();
+      window.GilMotion?.select(selectedId);
     });
 
     // 내 자전거 사진 업로드
