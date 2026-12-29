@@ -70,8 +70,8 @@ s+='''
 <style id="gil-page-scope-layout">
 #dashboard[hidden],#gFooter[hidden],#workspace[hidden],#mapbox[hidden],#gCoursePhotos[hidden]{display:none!important}
 #dashboard .g-overviewmap,#dashboard .g-detailmap,#gilCsvMap{position:relative}
-.gil-map-fallback{width:100%;height:100%;position:relative;overflow:hidden;display:flex;flex-direction:column}
-.gil-map-fallback .gil-schematic{flex:1;min-height:0;width:100%;height:100%;object-fit:contain}
+.gil-map-fallback{width:100%;height:100%;position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column}
+.gil-map-fallback .gil-schematic{flex:1 1 auto;min-height:0;width:100%;height:calc(100% - 32px)!important;object-fit:contain;display:block}
 .gil-naver-map.gil-map-pending{position:absolute!important;inset:0!important;opacity:0!important;pointer-events:none!important;width:100%!important;height:100%!important}
 #dashboard .gil-detail-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:7px;flex:0 0 auto}
 #dashboard .gil-detail-actions button{flex:0 1 auto}
