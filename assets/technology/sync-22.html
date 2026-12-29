@@ -149,6 +149,27 @@
     .tech-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
     .tech-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 9999px; }
     .tech-scroll::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.65); }
+    /* 좌측 해부도는 고유 비율로 높이 계산; 우측 콘텐츠는 독립 스크롤. */
+    .sync-dual{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:20px}
+    .sync-left,.sync-right-slot,.sync-right{min-width:0;min-height:0}
+    .sync-left{align-self:start}
+    .sync-stage-wrap{flex:none;min-height:0;width:100%;box-sizing:border-box}
+    .sync-stage-wrap #bikeStage{flex:none;width:100%;max-width:920px;aspect-ratio:16/10}
+    .sync-right-slot{position:relative}
+    .sync-right{height:clamp(440px,78vh,760px);display:flex;flex-direction:column;box-sizing:border-box}
+    .sync-right-tabs,.sync-blind-bar,.sync-right>div:last-child{flex:0 0 auto}
+    .sync-right-tabs{flex-wrap:wrap}
+    .sync-right-tabs>div{min-width:0;flex-wrap:wrap}
+    .sync-right-scroll{flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#6485a4 #111827}
+    .sync-right-scroll::-webkit-scrollbar{width:10px}
+    .sync-right-scroll::-webkit-scrollbar-track{background:#111827}
+    .sync-right-scroll::-webkit-scrollbar-thumb{background:#6485a4;border:2px solid #111827;border-radius:8px}
+    .sync-right-scroll:focus-visible{outline:2px solid #7dd3fc;outline-offset:-2px}
+    .sync-blind-bar{display:flex;justify-content:flex-end;padding:7px 12px;border-bottom:1px solid #283449;background:#111827}
+    #syncBlindBtn{border:1px solid #52677d;border-radius:6px;padding:5px 10px;color:#b7def7;font-size:12px;font-weight:700;background:#172334;cursor:pointer}
+    #syncBlindBtn:hover{background:#263a50}
+    #syncLessonBlind[hidden],.sync-blind-bar[hidden]{display:none!important}
+    @media(min-width:1280px){.sync-dual{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:stretch}.sync-right{position:absolute;inset:0;height:auto}}
   </style>
   <link rel="stylesheet" href="./bike-motion.css?v=visual-20261230">
 </head>
@@ -241,9 +262,9 @@
 
   <!-- 메인 듀얼 모니터 레이아웃 -->
   <main class="max-w-[1560px] mx-auto px-4 sm:px-6 py-5 space-y-6">
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+    <div class="sync-dual">
       <!-- 좌측: 22개 전체 번호 마커 SVG 모니터 -->
-      <section class="xl:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+      <section class="sync-left bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
         <div class="px-4 py-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between text-[11px]">
           <div class="flex items-center gap-2">
             <span class="flex gap-1.5">
@@ -258,7 +279,7 @@
           </span>
         </div>
 
-        <div class="relative flex-1 min-h-[360px] sm:min-h-[470px] lg:min-h-[540px] bg-slate-950 telemetry-grid flex items-center justify-center p-3 sm:p-5 overflow-hidden select-none">
+        <div class="sync-stage-wrap relative bg-slate-950 telemetry-grid flex items-center justify-center p-3 sm:p-5 overflow-hidden select-none">
           <div class="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-sky-500/45 pointer-events-none"></div>
           <div class="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-sky-500/45 pointer-events-none"></div>
           <div class="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-sky-500/45 pointer-events-none"></div>
@@ -401,9 +422,8 @@
       </section>
 
       <!-- 우측: 3중 탭 모니터 패널 ([기술 해설] / [라이브 계산기] / [정비 로그]) -->
-      <aside class="xl:col-span-5 bg-slate-900/95 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
-        <section id="gil-motion-lab" hidden></section>
-        <div class="px-3 pt-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-2">
+      <div class="sync-right-slot"><aside class="sync-right bg-slate-900/95 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+        <div class="sync-right-tabs px-3 pt-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-2">
           <div class="flex items-center gap-1">
             <button data-tab="spec" class="panel-tab px-3.5 py-2 text-xs font-bold rounded-t-lg border-b-2 border-sky-400 text-sky-300 bg-slate-900/90 transition">
               기술 해설
@@ -419,14 +439,17 @@
           <span id="rightHeaderPt" class="hidden sm:inline font-mono-tech text-[11px] text-slate-500 pr-1">NODE #01</span>
         </div>
 
+        <div class="sync-blind-bar"><button type="button" id="syncBlindBtn" aria-controls="syncLessonBlind" aria-expanded="true">2.5D 학습 자료 접기 ▴</button></div>
+        <div id="syncRightScroll" class="sync-right-scroll tech-scroll" tabindex="0" aria-label="선택 부품 기술 자료 스크롤 영역">
+          <div id="syncLessonBlind"><section id="gil-motion-lab" hidden></section></div>
         <!-- 탭 1: 기술 해설 -->
-        <div id="tabContentSpec" class="p-4 sm:p-5 space-y-4 overflow-y-auto tech-scroll flex-1 max-h-[610px]"></div>
+        <div id="tabContentSpec" class="p-4 sm:p-5 space-y-4"></div>
 
         <!-- 탭 2: 선택 부위 전용 동기화 라이브 계산기 -->
-        <div id="tabContentCalc" class="hidden p-4 sm:p-5 space-y-4 overflow-y-auto tech-scroll flex-1 max-h-[610px]"></div>
+        <div id="tabContentCalc" class="hidden p-4 sm:p-5 space-y-4"></div>
 
         <!-- 탭 3: 정비 로그 -->
-        <div id="tabContentLog" class="hidden p-4 sm:p-5 space-y-4 overflow-y-auto tech-scroll flex-1 max-h-[610px]">
+        <div id="tabContentLog" class="hidden p-4 sm:p-5 space-y-4">
           <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between">
               <div>
@@ -444,6 +467,7 @@
           <div id="logListContainer" class="space-y-2"></div>
         </div>
 
+        </div>
         <!-- 이전 / 다음 포인트 내비게이션 -->
         <div class="px-4 py-2.5 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between">
           <button id="prevPtBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
@@ -454,7 +478,7 @@
             다음 (1–22) →
           </button>
         </div>
-      </aside>
+      </aside></div>
     </div>
 
     <!-- 하단: 전체 22개 포인트 데이터 인덱스 테이블 (가격대 + 빠른 '계산기' 버튼) -->
@@ -494,7 +518,7 @@
   </footer>
 
   <script src="./bike-motion-photos.js?v=visual-20261230"></script>
-  <script src="./bike-motion-engine.js?v=visual-20261230"></script>
+  <script src="./bike-motion-engine.js?v=layout-20261230"></script>
   <script>
     // 22개 전체 엔지니어링 포인트 데이터 (입문/중급/하이엔드 KRW 가격 + 전용 계산기 메타 포함)
     const POINTS = [
@@ -774,6 +798,23 @@
     let searchQuery = '';
     let showLabels = false;
     let activeTab = 'spec';
+    let lessonCollapsed = false;
+    const syncRightScroll = document.getElementById('syncRightScroll');
+    const syncBlindBtn = document.getElementById('syncBlindBtn');
+    const syncLessonBlind = document.getElementById('syncLessonBlind');
+    function updateSyncBlind() {
+      const isSpec = activeTab === 'spec';
+      syncLessonBlind.hidden = !isSpec || lessonCollapsed;
+      syncBlindBtn.parentElement.hidden = !isSpec;
+      syncBlindBtn.setAttribute('aria-expanded', String(isSpec && !lessonCollapsed));
+      syncBlindBtn.textContent = lessonCollapsed ? '2.5D 학습 자료 펼치기 ▾' : '2.5D 학습 자료 접기 ▴';
+      if (syncLessonBlind.hidden) window.GilMotion?.pause?.();
+    }
+    syncBlindBtn.addEventListener('click', () => {
+      lessonCollapsed = !lessonCollapsed;
+      updateSyncBlind();
+      syncRightScroll.scrollTop = 0;
+    });
 
     // 체크리스트 localStorage
     const STORAGE_KEY = 'cycling_sync22_checks_v1';
@@ -1495,6 +1536,8 @@
       renderDedicatedCalc();
       renderTable();
       window.GilMotion?.select(id, POINTS.find(p=>p.id===id)?.nameKo);
+      updateSyncBlind();
+      syncRightScroll.scrollTop = 0;
     }
 
     function setTab(tab) {
@@ -1508,6 +1551,8 @@
       tabContentSpec.classList.toggle('hidden', tab !== 'spec');
       tabContentCalc.classList.toggle('hidden', tab !== 'calc');
       tabContentLog.classList.toggle('hidden', tab !== 'log');
+      updateSyncBlind();
+      syncRightScroll.scrollTop = 0;
     }
 
     document.querySelectorAll('.panel-tab').forEach((btn) => btn.addEventListener('click', () => setTab(btn.getAttribute('data-tab'))));
