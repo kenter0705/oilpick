@@ -1,0 +1,27 @@
+name: Gilmaru information and board stage
+on:
+  push:
+    branches: [work/gilmaru-information-board-20261229]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python scripts/apply-gilmaru-information.py
+      - run: node --check scripts/gilmaru-information.js
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install chromium
+      - run: |
+          python -m http.server 8772 > /tmp/gil-http.log 2>&1 &
+          node tests/gilmaru-information.cjs
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oilpick-bicycle.html
+          git commit -m 'Restore world research tabs, safety art, and journal boards'
+          git push

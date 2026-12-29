@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch();try{for(const width of [1920,390]){
+ const p=await browser.newPage({viewport:{width,height:900}});
+ await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8772/')?r.continue():r.abort());
+ await p.addInitScript(()=>{window.__tileReady=[];class LatLng{constructor(lat,lng){this.lat=lat;this.lng=lng}}class Bounds{extend(){}}class MapMock{constructor(el){this.el=el;el.dataset.mockMap='true'}setCenter(){}setZoom(){}setSize(){}fitBounds(){}destroy(){}}class Overlay{constructor(o){this.o=o}setMap(){}}class Marker extends Overlay{}class Polyline extends Overlay{constructor(o){super(o);o.map.el.dataset.pathCount=String(o.path.length)}}window.naver={maps:{Map:MapMock,LatLng,LatLngBounds:Bounds,Marker,Polyline,Polygon:Overlay,Point:class{},Size:class{},Event:{addListener(_,e,fn){if(e==='tilesloaded')window.__tileReady.push(fn)}}}}});
+ await p.goto('http://127.0.0.1:8772/oilpick-bicycle.html',{waitUntil:'domcontentloaded'});
+
+ await p.evaluate(()=>openMenu(gMenuBase+5));await p.getByRole('tab',{name:'브랜드·모델',exact:true}).click();await p.locator('#gilWorldDetail').waitFor();assert((await p.locator('#gilWorldDetail').innerText()).includes('Endurace'));await p.locator('#gilWorldQ').fill('Bionicon');assert((await p.locator('#gilWorldDetail').innerText()).includes('CODY'));
+ await p.getByRole('tab',{name:'가격 동향',exact:true}).click();assert((await p.locator('#gilPriceDist').innerText()).includes('가격'));await p.getByRole('tab',{name:'기존 조사 기록',exact:true}).click();assert((await p.locator('#content').innerText()).includes('42개 브랜드'));await p.getByRole('tab',{name:'조사자료 현황',exact:true}).click();assert(!(await p.locator('#content').innerText()).includes('경로 품질 검사'));
+ await p.evaluate(()=>openMenu(8));assert.equal(await p.locator('.gil-safety-pic').count(),6);
+ await p.evaluate(()=>openMenu(10));assert((await p.locator('#content').innerText()).includes('공룡나라'));
+ await p.evaluate(()=>openMenu(11));await p.locator('.gil-my-bike-image').waitFor();assert(await p.locator('#bikeStatus').isVisible());assert(await p.locator('#log').isVisible());
+ await p.evaluate(()=>openMenu(12));assert(await p.locator('#visitForm').isHidden());await p.locator('#newTrip').click();assert(await p.locator('#visitForm').isVisible());assert(await p.locator('#gilTripList').isHidden());await p.locator('#tripCancel').click();assert(await p.locator('#gilTripList').isVisible());await p.getByRole('tab',{name:'내레이션 게시판',exact:true}).click();await p.locator('#gilNarrNew').click();await p.locator('#gilNarrForm [name=title]').fill('여행');await p.locator('#gilNarrForm [name=body]').fill('바닷길');await p.locator('#gilNarrForm button[type=submit],#gilNarrForm button:not([type])').click();assert((await p.locator('#gilNarrList').innerText()).includes('여행'));
+ console.log('PASS INFORMATION',width);await p.close();
+ }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
