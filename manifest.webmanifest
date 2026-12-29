@@ -1,9 +1,9 @@
 {
   "id": "/oilpick/",
-  "name": "오일픽 OILPICK · 주유소 가격 비교",
-  "short_name": "오일픽",
-  "description": "전국 주유소 가격, 내 주변 주유소, 고속도로 주유소 정보",
-  "start_url": "/oilpick/?screen=home",
+  "name": "길마루 GILMARU V2.0",
+  "short_name": "길마루",
+  "description": "전국 주유소·고속도로 교통정보·자전거길 통합 서비스",
+  "start_url": "/oilpick/index.html?screen=home",
   "scope": "/oilpick/",
   "display": "standalone",
   "background_color": "#eaf3eb",
