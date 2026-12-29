@@ -1,0 +1,25 @@
+name: Verify comparison and type details
+on:
+  push:
+    branches: [work/gilmaru-comparison-20261229]
+    paths: ['scripts/apply-gilmaru-comparison.py','tests/gilmaru-comparison.cjs']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python scripts/apply-gilmaru-comparison.py
+          npm install --no-save playwright
+          npx playwright install chromium
+      - run: |
+          python -m http.server 8772 >/tmp/http.log 2>&1 &
+          node tests/gilmaru-comparison.cjs
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add oilpick-bicycle.html
+          git commit -m 'Enable visible product comparisons and default bike type details'
+          git push origin HEAD:work/gilmaru-comparison-20261229
