@@ -1201,12 +1201,15 @@ function oilRoadplusMount(){
  input.addEventListener('input',paint);map.before(layout);
  const frame=map.querySelector('iframe'),stage=document.createElement('div');stage.className='oil-roadplus-frame-stage';
  if(frame){map.append(stage);stage.append(frame);}
- const mobileNav=document.createElement('div');mobileNav.className='oil-roadplus-mobile-nav';mobileNav.setAttribute('role','group');mobileNav.setAttribute('aria-label','공식 교통 화면 이동');
- mobileNav.innerHTML='<button type="button" data-pane="list" aria-pressed="true">속보·노선 목록</button><button type="button" data-pane="map" aria-pressed="false">교통지도</button><button type="button" data-pane="tools" aria-pressed="false">지도 도구</button><small>좌측 목록이 접혀 있으면 공식 화면의 화살표를 누르세요. 버튼 또는 아래 가로 스크롤로 이동합니다.</small>';
+ const mobileNav=document.createElement('div');mobileNav.className='oil-roadplus-mobile-nav';mobileNav.setAttribute('aria-label','모바일 교통정보 선택');
+ mobileNav.innerHTML='<section class="oil-rp-mobile-section" aria-label="CCTV 선택"><h3>CCTV 선택</h3><div class="oil-rp-button-row"><button type="button" data-pane="list" aria-pressed="false">CCTV 검색</button><button type="button" data-pane="tools" aria-pressed="false">CCTV·시설 선택</button></div></section><section class="oil-rp-mobile-section" aria-label="고속도로 경로 선택"><h3>도로 경로 선택</h3><div class="oil-rp-route-select"><select aria-label="고속도로 노선 선택"><option value="">고속도로 노선 선택</option></select><button type="button" class="oil-rp-search-route" data-pane="list" aria-pressed="false">경로·노선 검색</button></div><small class="oil-rp-route-feedback" role="status" hidden></small></section><section class="oil-rp-mobile-section" aria-label="지도 선택"><h3>지도 선택</h3><div class="oil-rp-button-row"><button type="button" data-pane="map" aria-pressed="false">교통지도</button><button type="button" data-pane="tools" aria-pressed="false">지도·지역 선택</button></div></section><small class="oil-rp-help">버튼은 공식 화면의 해당 조작 영역으로 이동합니다. CCTV·경로·지도 옵션은 이동 후 공식 화면에서 선택하세요.</small>';
+ const routeSelect=mobileNav.querySelector('select'),routeFeedback=mobileNav.querySelector('.oil-rp-route-feedback');
+ for(const [n,name] of oilRoadplusRoutes){const option=document.createElement('option');option.value=name;option.textContent=n+' · '+name;routeSelect.append(option);}
  map.setAttribute('role','region');map.setAttribute('aria-label','ROADPLUS 공식 화면');map.tabIndex=0;
  function syncSize(){const scale=Math.min(1,Math.max(.65,(map.clientWidth-2)/395));map.style.setProperty('--rp-scale',String(scale));}
- function movePane(pane){syncSize();const scale=Number(map.style.getPropertyValue('--rp-scale'))||1;const max=Math.max(0,map.scrollWidth-map.clientWidth);map.scrollTo({left:pane==='list'?0:pane==='map'?Math.min(max,360*scale):max,behavior:'smooth'});for(const b of mobileNav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.pane===pane));}
- mobileNav.addEventListener('click',e=>{const b=e.target.closest('button[data-pane]');if(b)movePane(b.dataset.pane);});
+ function movePane(pane,button,focusMap=true){syncSize();const scale=Number(map.style.getPropertyValue('--rp-scale'))||1;const max=Math.max(0,map.scrollWidth-map.clientWidth);map.scrollTo({left:pane==='list'?0:pane==='map'?Math.min(max,360*scale):max,behavior:'smooth'});for(const b of mobileNav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));if(focusMap)map.scrollIntoView({behavior:'smooth',block:'start'});}
+ mobileNav.addEventListener('click',e=>{const b=e.target.closest('button[data-pane]');if(b)movePane(b.dataset.pane,b);});
+ routeSelect.addEventListener('change',async()=>{const name=routeSelect.value;if(!name){routeFeedback.hidden=true;return;}routeFeedback.hidden=false;try{await navigator.clipboard.writeText(name);routeFeedback.textContent=name+' 복사 완료 · 경로·노선 검색 버튼을 눌러 공식 검색창에 붙여넣으세요.';}catch{routeFeedback.textContent=name+' 선택됨 · 공식 검색창에서 해당 노선명을 입력하세요.';}});
  layout.append(panel,mobileNav,map);paint();syncSize();
  window.oilRoadplusResizeObserver?.disconnect();if(typeof ResizeObserver!=='undefined'){window.oilRoadplusResizeObserver=new ResizeObserver(syncSize);window.oilRoadplusResizeObserver.observe(map);}
 
@@ -1608,7 +1611,18 @@ window.openOilMapDialog=show;
 .oil-roadplus-frame-stage{display:contents}
 @media(max-width:1000px){
  .oil-roadplus-layout{grid-template-columns:minmax(0,1fr);--rp-height: max(650px, 85vh);max-width:100%}
- .oil-roadplus-mobile-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;grid-row:1;min-width:0}
+ .roadplus-page{display:flex;flex-direction:column;min-width:0}
+ .roadplus-page>.roadplus-actions{order:2;margin:10px 0 0}
+ .roadplus-page>#roadplusStatus{order:3}
+ .roadplus-page>.roadplus-source,.roadplus-page>.roadplus-capture{order:4}
+ .oil-roadplus-mobile-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;grid-row:1;min-width:0}
+ .oil-rp-mobile-section{min-width:0;display:grid;gap:5px;background:#f7f9f5;border:1px solid #dce5da;border-radius:8px;padding:8px}
+ .oil-rp-mobile-section h3{font-size:13px;color:#294d35;margin:0;line-height:1.4}
+ .oil-rp-button-row,.oil-rp-route-select{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+ .oil-rp-route-select{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+ .oil-rp-route-select select{width:100%;min-width:0;min-height:42px;border:1px solid #d1ddd0;border-radius:7px;padding:5px 6px;font-size:13px;background:#fff;color:#294d35}
+ .oil-rp-route-feedback[hidden]{display:none}
+ .oil-roadplus-layout>.roadplus-live-box{scroll-margin-top:120px}
  .oil-roadplus-mobile-nav button{width:100%;min-width:0;min-height:42px;padding:6px 2px;border:1px solid #d1ddd0;border-radius:7px;background:#f4f7f2;color:#294d35;font-size:12px;line-height:1.2;white-space:normal;font-weight:700}
  .oil-roadplus-mobile-nav button[aria-pressed="true"]{background:#365d3e;color:white;border-color:#365d3e}
  .oil-roadplus-mobile-nav small{grid-column:1/-1;color:#536457;font-size:11px;line-height:1.35}
