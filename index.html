@@ -1639,7 +1639,7 @@ window.openOilMapDialog=show;
  .oil-roadplus-layout>.roadplus-live-box{grid-row:2;box-sizing:border-box;max-width:100%;height:auto;min-height:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:auto;-webkit-overflow-scrolling:touch;--rp-scale:1}
  .oil-roadplus-frame-stage{display:block;position:relative;width:calc(1281px * var(--rp-scale));height:calc(1100px * var(--rp-scale));overflow:hidden}
  .roadplus-live-box .oil-roadplus-frame-stage iframe{position:absolute;inset:0;display:block;width:1281px;min-width:1281px;max-width:none;height:1100px;transform:scale(var(--rp-scale));transform-origin:top left;border:0}
- .oil-roadplus-routes{grid-row:3;height:280px}
+ .oil-roadplus-layout>.oil-roadplus-routes{display:none!important} /* mobile uses the single upper route selector */
 }
 
 .roadplus-page{padding:16px!important}
