@@ -43,5 +43,54 @@ jobs:
               print("WORKER_SECRET_" + name + "=" + str(name in names).lower())
           candidates = sorted(n for n in names if isinstance(n, str) and re.search(r"(^|_)(ITS|CCTV|UTIC|TRAFFIC)(_|$)", n, re.I))
           print("WORKER_TRAFFIC_SECRET_NAMES=" + ",".join(candidates))
-          print("CHECK_COMPLETE: no secret values read or printed; no Worker deployment or upstream requests")
+          print("CHECK_COMPLETE: no secret values read or printed; no Worker deployment or secret values retrieved")
+          PY
+      - name: Verify approved CCTV API response and one media address
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, time, urllib.request, urllib.error
+          from collections import Counter
+          base = "https://oilpick-api.kenter6746060.workers.dev"
+          for attempt in range(10):
+              try:
+                  req = urllib.request.Request(base + "/api/health?check=" + str(time.time_ns()), headers={"Cache-Control":"no-cache"})
+                  with urllib.request.urlopen(req, timeout=15) as res:
+                      health = json.load(res)
+                  if health.get("itsCctvConfigured") is True:
+                      break
+              except Exception:
+                  pass
+              time.sleep(5)
+          else:
+              raise SystemExit("ITS worker health not ready")
+          try:
+              with urllib.request.urlopen(base + "/api/traffic/cctv", timeout=45) as res:
+                  data = json.load(res)
+          except urllib.error.HTTPError as e:
+              try:
+                  err = json.load(e)
+                  print("CCTV_API_STATUS", e.code, "ERROR", err.get("error"), "UPSTREAM", err.get("upstreamStatus"), "QUOTA", err.get("quota"))
+              except Exception:
+                  print("CCTV_API_STATUS", e.code)
+              raise SystemExit("CCTV API verification failed")
+          rows = data.get("items", [])
+          print("CCTV_API_COUNT", len(rows), "HTTPS_COUNT", data.get("httpsCount"), "QUOTA", data.get("quota"))
+          print("CCTV_ROUTE_SAMPLE", json.dumps(Counter(r.get("route") for r in rows).most_common(12), ensure_ascii=False))
+          print("CCTV_FORMATS", json.dumps(Counter(r.get("format") for r in rows).most_common(), ensure_ascii=False))
+          if not rows:
+              raise SystemExit("No video addresses returned")
+          candidate = next((r for r in rows if r.get("url", "").startswith("https://") and r.get("route") == "경부선"), None) or next((r for r in rows if r.get("url", "").startswith("https://")), None)
+          if not candidate:
+              print("MEDIA_CHECK: no HTTPS address provided; embedded HTTPS playback unverified")
+          else:
+              try:
+                  req = urllib.request.Request(candidate["url"], headers={"Origin":"https://kenter0705.github.io", "Range":"bytes=0-4095", "User-Agent":"Mozilla/5.0"})
+                  with urllib.request.urlopen(req,timeout=15) as res:
+                      body=res.read(4096)
+                      print("MEDIA_CHECK", "status", res.status, "mime", res.headers.get("Content-Type"), "cors", res.headers.get("Access-Control-Allow-Origin"), "hls_manifest", body.lstrip().startswith(b"#EXTM3U"), "mp4_signature", b"ftyp" in body[:64])
+              except urllib.error.HTTPError as e:
+                  print("MEDIA_CHECK_HTTP", e.code)
+              except Exception as e:
+                  print("MEDIA_CHECK_ERROR",type(e).__name__)
           PY
