@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const API='https://oilpick-api.kenter6746060.workers.dev/api/cctv/';
 let state=null,statusPromise=null;
-const apiStatus=()=>statusPromise||(statusPromise=fetch(API+'status',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null));
+const apiStatus=()=>statusPromise||(statusPromise=fetch(API+'status',{cache:'no-store',signal:AbortSignal.timeout(5000)}).then(r=>r.ok?r.json():null).catch(()=>null));
 function mount(){
  const page=document.querySelector('.roadplus-page');
  if(state?.page===page)return;
@@ -10,7 +10,8 @@ function mount(){
  if(!page||!window.L)return;
  const current=state={page};
  apiStatus().then(info=>{
-  if(state!==current||!page.isConnected||!info?.configured)return;
+  if(state!==current||!page.isConnected)return;
+  const configured=info?.configured===true;
   const section=document.createElement('section');section.className='oil-cctv-native';
   section.innerHTML='<div class="oil-cctv-head"><h3>고속도로 CCTV 지도</h3><button type="button" data-cctv-query>현재 지도 CCTV 불러오기</button></div><div class="oil-cctv-map" aria-label="고속도로 CCTV 위치 지도"></div><p class="oil-cctv-status" role="status" aria-live="polite">지도에서 CCTV를 선택하세요.</p><section class="oil-cctv-player"><div class="oil-cctv-head"><h3 data-cctv-name>CCTV 영상</h3><button type="button" data-cctv-replay disabled>영상 다시 불러오기</button></div><video controls playsinline webkit-playsinline muted preload="none" hidden></video><p data-cctv-media-status role="status" aria-live="polite">위 지도에서 카메라 아이콘을 누르면 해당 CCTV 영상이 이곳에 표시됩니다.</p><a data-cctv-external target="_blank" rel="noopener noreferrer" hidden>제공 영상 원본 열기</a><small>출처: 국토교통부 국가교통정보센터(ITS) · 원본 동영상의 재생 시간은 제공기관 기준</small></section>';
   page.prepend(section);
@@ -89,11 +90,16 @@ function mount(){
    }catch(err){if(requestId===lookupId&&selected?.id===camera.id&&err.name!=='AbortError')mediaMessage('선택한 CCTV 영상 주소를 갱신하지 못했습니다. 기존 영상 또는 원본 보기를 이용하세요.')}
    finally{if(requestId===lookupId){replay.disabled=false;query.disabled=false;}}
   });
-  query.addEventListener('click',loadMarkers);
-  map.on('moveend',()=>{if(!query.disabled)status.textContent='이동한 지도 범위는 CCTV 불러오기 버튼으로 조회할 수 있습니다.';});
+  query.addEventListener('click',()=>{if(configured)loadMarkers();});
+  map.on('moveend',()=>{if(configured&&!query.disabled)status.textContent='이동한 지도 범위는 CCTV 불러오기 버튼으로 조회할 수 있습니다.';});
   const observer=new ResizeObserver(()=>map.invalidateSize({pan:false}));observer.observe(host);
   current.destroy=()=>{lookupId++;requestController?.abort();video.pause();video.removeAttribute('src');video.load();observer.disconnect();map.remove();};
-  requestAnimationFrame(()=>{if(section.isConnected){map.invalidateSize();if(mapBounds().maxX-mapBounds().minX>2)map.setZoom(11);loadMarkers();}});
+  if(!configured){
+   query.disabled=true;query.textContent='영상 연결 대기';
+   status.textContent=info?'ITS 영상 인증키가 미등록 상태입니다. 지도와 하단 재생창을 확인할 수 있습니다.':'영상 연동 서버에 연결하지 못했습니다. 아래 공식 교통지도는 계속 이용할 수 있습니다.';
+   mediaMessage('영상 연결 확인 대기 중 · 현재 실시간 영상은 아래 ROADPLUS 공식 지도에서 확인하세요.');
+  }
+  requestAnimationFrame(()=>{if(section.isConnected){map.invalidateSize();if(mapBounds().maxX-mapBounds().minX>2)map.setZoom(11);if(configured)loadMarkers();}});
  });
 }
 window.oilCctvMount=mount;
