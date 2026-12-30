@@ -42,6 +42,7 @@ export class OpinetDailyBudget {
  async fetch(request){
   const operation=new URL(request.url).pathname;
   if(operation==='/nearby'&&request.method==='POST')return this.nearby(await request.json());
+  if(operation==='/its-cctv')return this.cctv();
   const date=koreanDay();
   return this.state.storage.transaction(async tx=>{
    const prior=await tx.get('quota');
@@ -53,6 +54,56 @@ export class OpinetDailyBudget {
    return Response.json({ok:true,date,used:count+1,remaining:DAILY_WORKER_BUDGET-count-1});
   });
  }
+
+ // Separate Durable Object ID for ITS; never touches the Opinet quota or data.
+ async cctv(){
+  if(!this.cctvRequest)this.cctvRequest=this.loadCctv().finally(()=>{this.cctvRequest=null});
+  const result=await this.cctvRequest;
+  return Response.json(result.data,{status:result.status});
+ }
+ async loadCctv(){
+  const key=this.env.ITS_OPENAPI_KEY||this.env.ITS_API_KEY;
+  if(!key)return {status:503,data:{error:'ITS_CCTV_NOT_CONFIGURED'}};
+  const now=Date.now(),month=koreanDay(now).slice(0,7),limit=1000;
+  const prior=await this.state.storage.get('itsCctvSnapshot');
+  if(prior&&now-Date.parse(prior.fetchedAt)<300000)return {status:200,data:{...prior,cached:true}};
+  const reservation=await this.state.storage.transaction(async tx=>{
+   const old=await tx.get('itsCctvQuota');
+   const used=old?.month===month?old.used:0;
+   if(used>=limit)return {error:'ITS_MONTHLY_LIMIT',month,used,limit};
+   if(old&&now-old.lastAttempt<300000)return {error:'ITS_RETRY_COOLDOWN',month,used,limit};
+   await tx.put('itsCctvQuota',{month,used:used+1,lastAttempt:now});
+   return {month,used:used+1,limit};
+  });
+  if(reservation.error)return {status:429,data:reservation};
+  try{
+   const endpoint=new URL('https://openapi.its.go.kr:9443/cctvInfo');
+   for(const [k,v] of Object.entries({apiKey:key,type:'ex',cctvType:'1',minX:'124',maxX:'132',minY:'33',maxY:'39',getType:'json'}))endpoint.searchParams.set(k,v);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+   let res;
+   try{res=await fetch(endpoint.toString(),{headers:{Accept:'application/json'},signal:controller.signal,redirect:'manual'});}finally{clearTimeout(timer);}
+   if(!res.ok)return {status:502,data:{error:'ITS_UPSTREAM_HTTP',upstreamStatus:res.status,quota:reservation}};
+   const body=await res.text();
+   let json;
+   try{json=JSON.parse(body)}catch{return {status:502,data:{error:'ITS_INVALID_JSON',quota:reservation}}}
+   const source=json?.response?.data;
+   if(!Array.isArray(source))return {status:502,data:{error:'ITS_UNEXPECTED_RESPONSE',quota:reservation}};
+   const rows=[];
+   for(const row of source){
+    const name=String(row?.cctvname??'').trim(),lat=Number(row?.coordy),lon=Number(row?.coordx),raw=String(row?.cctvurl??'').trim();
+    if(!name||!Number.isFinite(lat)||!Number.isFinite(lon)||lat<33||lat>39||lon<124||lon>132||!raw||raw.includes(key))continue;
+    let url;try{url=new URL(raw)}catch{continue}
+    if(!['https:','http:'].includes(url.protocol)||url.username||url.password||[...url.searchParams.keys()].some(k=>/^(apiKey|serviceKey)$/i.test(k)))continue;
+    const route=/^\[([^\]]+)\]/.exec(name)?.[1]||'';
+    rows.push({name,route,lat,lon,url:url.href,format:String(row?.cctvformat??''),type:String(row?.cctvtype??'1'),generatedAt:String(row?.filecreatetime??'')});
+   }
+   if(!rows.length)return {status:502,data:{error:'ITS_NO_VIDEO_ADDRESSES',received:source.length,quota:reservation}};
+   const data={ok:true,source:'국가교통정보센터 ITS',fetchedAt:new Date().toISOString(),quota:reservation,count:rows.length,httpsCount:rows.filter(r=>r.url.startsWith('https:')).length,items:rows};
+   await this.state.storage.put('itsCctvSnapshot',data);
+   return {status:200,data};
+  }catch{return {status:502,data:{error:'ITS_CCTV_CONNECTION_FAILED',quota:reservation}}}
+ }
+
  async nearby(query){
   // One lookup per grid tile is in flight, even when several visitors search together.
   if(!this.nearbyRequest){
@@ -173,7 +224,17 @@ async function srtBooks(request,env,u){
  }catch{return out({error:'YES24_CONNECTION_FAILED'},502)}
 }
 export default {async fetch(request,env){const naver=await handleGilmaruNaver(request,env);if(naver)return naver;const kakao=await handleGilmaruKakao(request,env);if(kakao)return kakao;const bookUrl=new URL(request.url);if(bookUrl.pathname.startsWith('/api/books/'))return srtBooks(request,env,bookUrl);const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
-const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),liveSmsAlertsEnabled:false,naverConfigured:Boolean(env.NAVER_MAP_CLIENT_ID&&env.NAVER_MAP_CLIENT_SECRET),kakaoConfigured:Boolean(env.KAKAO_REST_API_KEY),kakaoDirectionsKeyConfigured:Boolean(env.KAKAO_MOBILITY_REST_API_KEY||env.KAKAO_REST_API_KEY),kakaoRateLimitConfigured:Boolean(env.GILMARU_KAKAO_RATE_LIMITER),version:'2.6'},200,headersOrigin);
+const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),itsCctvConfigured:Boolean(env.ITS_OPENAPI_KEY||env.ITS_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),liveSmsAlertsEnabled:false,naverConfigured:Boolean(env.NAVER_MAP_CLIENT_ID&&env.NAVER_MAP_CLIENT_SECRET),kakaoConfigured:Boolean(env.KAKAO_REST_API_KEY),kakaoDirectionsKeyConfigured:Boolean(env.KAKAO_MOBILITY_REST_API_KEY||env.KAKAO_REST_API_KEY),kakaoRateLimitConfigured:Boolean(env.GILMARU_KAKAO_RATE_LIMITER),version:'2.6'},200,headersOrigin);
+if(u.pathname==='/api/traffic/cctv'){
+ if(!env.ITS_OPENAPI_KEY&&!env.ITS_API_KEY)return reply({error:'ITS_CCTV_NOT_CONFIGURED'},503,headersOrigin);
+ if(!env.OPINET_BUDGET)return reply({error:'ITS_CCTV_QUOTA_UNAVAILABLE'},503,headersOrigin);
+ try{
+  const id=env.OPINET_BUDGET.idFromName('independent-its-cctv-v1');
+  const res=await env.OPINET_BUDGET.get(id).fetch('https://quota.internal/its-cctv');
+  const data=await res.json();
+  return new Response(JSON.stringify(data),{status:res.status,headers:{...cors(headersOrigin),'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}});
+ }catch{return reply({error:'ITS_CCTV_QUOTA_UNAVAILABLE'},503,headersOrigin)}
+}
 if(u.pathname==='/api/opinet/budget'){
  try{return reply({...(await budgetRequest(env,'status')),source:'Worker Durable Object',note:'다른 앱에서 직접 사용한 호출은 포함하지 않습니다.'},200,headersOrigin)}
  catch(e){return reply({error:String(e.message||e)},503,headersOrigin)}
