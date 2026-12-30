@@ -43,6 +43,8 @@ export class OpinetDailyBudget {
   const operation=new URL(request.url).pathname;
   if(operation==='/nearby'&&request.method==='POST')return this.nearby(await request.json());
   if(operation==='/its-cctv')return this.cctv();
+  if(operation==='/its-events')return this.itsEvents();
+  if(operation==='/its-media-check')return this.itsMediaCheck(new URL(request.url).searchParams.get('name'));
   const date=koreanDay();
   return this.state.storage.transaction(async tx=>{
    const prior=await tx.get('quota');
@@ -71,8 +73,8 @@ export class OpinetDailyBudget {
    const old=await tx.get('itsCctvQuota');
    const used=old?.month===month?old.used:0;
    if(used>=limit)return {error:'ITS_MONTHLY_LIMIT',month,used,limit};
-   if(old&&now-old.lastAttempt<300000)return {error:'ITS_RETRY_COOLDOWN',month,used,limit};
-   await tx.put('itsCctvQuota',{month,used:used+1,lastAttempt:now});
+   if(old?.lastAttempt&&now-old.lastAttempt<300000)return {error:'ITS_RETRY_COOLDOWN',month,used,limit};
+   await tx.put('itsCctvQuota',{...old,month,used:used+1,lastAttempt:now});
    return {month,used:used+1,limit};
   });
   if(reservation.error)return {status:429,data:reservation};
@@ -102,6 +104,60 @@ export class OpinetDailyBudget {
    await this.state.storage.put('itsCctvSnapshot',data);
    return {status:200,data};
   }catch{return {status:502,data:{error:'ITS_CCTV_CONNECTION_FAILED',quota:reservation}}}
+ }
+
+ async itsEvents(){
+  if(!this.itsEventRequest)this.itsEventRequest=this.loadItsEvents().finally(()=>{this.itsEventRequest=null});
+  const result=await this.itsEventRequest;
+  return Response.json(result.data,{status:result.status});
+ }
+ async loadItsEvents(){
+  const key=this.env.ITS_OPENAPI_KEY||this.env.ITS_API_KEY;
+  if(!key)return {status:503,data:{error:'ITS_EVENTS_NOT_CONFIGURED'}};
+  const now=Date.now(),month=koreanDay(now).slice(0,7),limit=1000;
+  const prior=await this.state.storage.get('itsEventsSnapshot');
+  if(prior&&now-Date.parse(prior.fetchedAt)<300000)return {status:200,data:{...prior,cached:true}};
+  const reservation=await this.state.storage.transaction(async tx=>{
+   const old=await tx.get('itsCctvQuota'),used=old?.month===month?old.used:0;
+   if(used>=limit)return {error:'ITS_MONTHLY_LIMIT',month,used,limit};
+   if(old?.lastEventAttempt&&now-old.lastEventAttempt<300000)return {error:'ITS_RETRY_COOLDOWN',month,used,limit};
+   await tx.put('itsCctvQuota',{...old,month,used:used+1,lastEventAttempt:now});
+   return {month,used:used+1,limit};
+  });
+  if(reservation.error)return {status:429,data:reservation};
+  try{
+   const endpoint=new URL('https://openapi.its.go.kr:9443/eventInfo');
+   for(const [k,v] of Object.entries({apiKey:key,type:'ex',eventType:'all',minX:'124',maxX:'132',minY:'33',maxY:'39',getType:'json'}))endpoint.searchParams.set(k,v);
+   const c=new AbortController(),t=setTimeout(()=>c.abort(),24000);let res;
+   try{res=await fetch(endpoint,{headers:{Accept:'application/json'},signal:c.signal,redirect:'manual'});if(!res.ok)return {status:502,data:{error:'ITS_EVENTS_UPSTREAM_HTTP',upstreamStatus:res.status,quota:reservation}};
+    const j=await res.json(),a=j?.response?.data??j?.response?.body?.items??j?.body?.items??j?.body?.item;
+    const source=Array.isArray(a)?a:Array.isArray(a?.item)?a.item:null;
+    if(!source)return {status:502,data:{error:'ITS_EVENTS_UNEXPECTED_RESPONSE',quota:reservation}};
+    const items=source.flatMap(x=>{let lat=Number(x.coordY??x.coordy),lon=Number(x.coordX??x.coordx),road=String(x.roadName??x.roadname??'').trim(),message=String(x.message??'').trim();return lat>=33&&lat<=39&&lon>=124&&lon<=132&&road&&message?[{id:String(x.incidentId??''),road,roadNo:String(x.roadNo??''),lat,lon,message,kind:String(x.eventType??''),start:String(x.startDate??''),direction:String(x.roadDrcType??'')}]:[]});
+    const data={ok:true,source:'국가교통정보센터 ITS',fetchedAt:new Date().toISOString(),quota:reservation,count:items.length,items};
+    await this.state.storage.put('itsEventsSnapshot',data);return {status:200,data};
+   }finally{clearTimeout(t)}
+  }catch{return {status:502,data:{error:'ITS_EVENTS_CONNECTION_FAILED',quota:reservation}}}
+ }
+ async itsMediaCheck(name){
+  const snapshot=await this.state.storage.get('itsCctvSnapshot');
+  if(!snapshot?.items)return Response.json({error:'ITS_CCTV_SNAPSHOT_REQUIRED'},{status:409});
+  const row=snapshot.items.find(x=>x.name===name);
+  if(!row)return Response.json({error:'ITS_CCTV_NOT_FOUND'},{status:404});
+  const url=new URL(row.url);
+  if(url.hostname!=='cctvsec.ktict.co.kr'||url.username||url.password)return Response.json({error:'ITS_MEDIA_HOST_NOT_VERIFIED'},{status:422});
+  const testKey='itsMediaProbe:'+row.name;
+  const old=await this.state.storage.get(testKey);
+  if(old&&old.fetchedAt===snapshot.fetchedAt)return Response.json(old);
+  url.protocol='https:';
+  let result={ok:false,https:false,manifest:false,cors:false,fetchedAt:snapshot.fetchedAt};
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+  try{
+   const res=await fetch(url,{headers:{Origin:'https://kenter0705.github.io',Accept:'application/vnd.apple.mpegurl,application/x-mpegURL,*/*'},redirect:'manual',signal:c.signal});
+   result.status=res.status;
+   if(res.ok){const reader=res.body?.getReader();if(reader){try{const b=await reader.read();const head=new TextDecoder().decode(b.value||new Uint8Array());result.manifest=head.trimStart().startsWith('#EXTM3U');}finally{await reader.cancel().catch(()=>{})}}result.https=true;const h=res.headers.get('Access-Control-Allow-Origin');result.cors=h==='*'||h==='https://kenter0705.github.io';result.ok=result.https&&result.manifest&&result.cors;}
+  }catch{result.error='ITS_MEDIA_HTTPS_UNREACHABLE'}finally{clearTimeout(t)}
+  await this.state.storage.put(testKey,result);return Response.json(result);
  }
 
  async nearby(query){
@@ -225,12 +281,14 @@ async function srtBooks(request,env,u){
 }
 export default {async fetch(request,env){const naver=await handleGilmaruNaver(request,env);if(naver)return naver;const kakao=await handleGilmaruKakao(request,env);if(kakao)return kakao;const bookUrl=new URL(request.url);if(bookUrl.pathname.startsWith('/api/books/'))return srtBooks(request,env,bookUrl);const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
 const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),itsCctvConfigured:Boolean(env.ITS_OPENAPI_KEY||env.ITS_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),liveSmsAlertsEnabled:false,naverConfigured:Boolean(env.NAVER_MAP_CLIENT_ID&&env.NAVER_MAP_CLIENT_SECRET),kakaoConfigured:Boolean(env.KAKAO_REST_API_KEY),kakaoDirectionsKeyConfigured:Boolean(env.KAKAO_MOBILITY_REST_API_KEY||env.KAKAO_REST_API_KEY),kakaoRateLimitConfigured:Boolean(env.GILMARU_KAKAO_RATE_LIMITER),version:'2.6'},200,headersOrigin);
-if(u.pathname==='/api/traffic/cctv'){
+if(['/api/traffic/cctv','/api/traffic/events','/api/traffic/media-check'].includes(u.pathname)){
  if(!env.ITS_OPENAPI_KEY&&!env.ITS_API_KEY)return reply({error:'ITS_CCTV_NOT_CONFIGURED'},503,headersOrigin);
  if(!env.OPINET_BUDGET)return reply({error:'ITS_CCTV_QUOTA_UNAVAILABLE'},503,headersOrigin);
  try{
   const id=env.OPINET_BUDGET.idFromName('independent-its-cctv-v1');
-  const res=await env.OPINET_BUDGET.get(id).fetch('https://quota.internal/its-cctv');
+  const endpoint=u.pathname==='/api/traffic/events'?'its-events':u.pathname==='/api/traffic/media-check'?'its-media-check':'its-cctv';
+  const request=new URL('https://quota.internal/'+endpoint);if(endpoint==='its-media-check')request.searchParams.set('name',(u.searchParams.get('name')||'').slice(0,150));
+  const res=await env.OPINET_BUDGET.get(id).fetch(request.toString());
   const data=await res.json();
   return new Response(JSON.stringify(data),{status:res.status,headers:{...cors(headersOrigin),'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}});
  }catch{return reply({error:'ITS_CCTV_QUOTA_UNAVAILABLE'},503,headersOrigin)}
