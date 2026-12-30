@@ -1,0 +1,47 @@
+name: Verify ITS CCTV credential registration
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-its-cctv.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 3
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ITS_OPENAPI_KEY: ${{ secrets.ITS_OPENAPI_KEY }}
+      ITS_API_KEY: ${{ secrets.ITS_API_KEY }}
+      CCTV_API_KEY: ${{ secrets.CCTV_API_KEY }}
+    steps:
+      - name: Read credential registration status only
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          aliases = ("ITS_OPENAPI_KEY", "ITS_API_KEY", "CCTV_API_KEY")
+          for name in aliases:
+              print("GITHUB_SECRET_" + name + "=" + str(bool(os.environ.get(name))).lower())
+          token, account = os.environ.get("CF_TOKEN"), os.environ.get("CF_ACCOUNT")
+          if not token or not account:
+              raise SystemExit("Cloudflare deployment credential missing; registration unknown")
+          url = "https://api.cloudflare.com/client/v4/accounts/" + account + "/workers/scripts/oilpick-api/secrets"
+          req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
+          try:
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  data = json.load(res)
+          except urllib.error.HTTPError as e:
+              raise SystemExit("Cloudflare secret-list HTTP " + str(e.code))
+          if not data.get("success") or not isinstance(data.get("result"), list):
+              raise SystemExit("Cloudflare secret-list unavailable; registration unknown")
+          names = {x.get("name") for x in data["result"] if isinstance(x, dict)}
+          for name in aliases + ("EX_API_KEY",):
+              print("WORKER_SECRET_" + name + "=" + str(name in names).lower())
+          candidates = sorted(n for n in names if isinstance(n, str) and re.search(r"(^|_)(ITS|CCTV|UTIC|TRAFFIC)(_|$)", n, re.I))
+          print("WORKER_TRAFFIC_SECRET_NAMES=" + ",".join(candidates))
+          print("CHECK_COMPLETE: no secret values read or printed; no Worker deployment or upstream requests")
+          PY
