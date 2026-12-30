@@ -1198,7 +1198,18 @@ function oilRoadplusMount(){
  panel.innerHTML='<div class="oil-roadplus-routehead"><h3>노선별 교통상황</h3><input type="search" placeholder="노선명·번호 검색" aria-label="노선명·번호 검색"><small class="oil-roadplus-count"></small><p>노선명 목록 · 실시간 교통상황은 공식 지도에서 확인</p></div><ul class="oil-roadplus-routelist"></ul><div class="oil-roadplus-routefoot"><small role="status">노선명 클릭 시 복사됩니다. 공식 화면의 노선별 검색에 붙여넣으세요.</small></div>';
  const input=panel.querySelector('input'),list=panel.querySelector('ul'),count=panel.querySelector('.oil-roadplus-count'),status=panel.querySelector('[role=status]');
  function paint(){const q=input.value.trim().replace(/\s/g,'').toLowerCase();const rows=oilRoadplusRoutes.filter(([n,name])=>(n+' '+name).replace(/\s/g,'').toLowerCase().includes(q));count.textContent=rows.length+' / '+oilRoadplusRoutes.length+'개 노선';list.replaceChildren();for(const [n,name] of rows){const li=document.createElement('li'),button=document.createElement('button'),num=document.createElement('span'),label=document.createElement('span');button.type='button';button.title=name+' 노선명 복사';num.className='oil-roadplus-number';num.textContent=n;label.textContent=name;button.append(num,label);button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(name);status.textContent=name+' 복사 완료 · 공식 노선별 검색에 붙여넣으세요.'}catch{input.value=name;input.select();status.textContent='복사 제한 · 선택된 노선명을 직접 복사하세요.';}});li.append(button);list.append(li)}if(!rows.length){const li=document.createElement('li');li.textContent='검색 결과 없음';li.className='oil-roadplus-empty';list.append(li)}}
- input.addEventListener('input',paint);map.before(layout);layout.append(panel,map);paint();
+ input.addEventListener('input',paint);map.before(layout);
+ const frame=map.querySelector('iframe'),stage=document.createElement('div');stage.className='oil-roadplus-frame-stage';
+ if(frame){map.append(stage);stage.append(frame);}
+ const mobileNav=document.createElement('div');mobileNav.className='oil-roadplus-mobile-nav';mobileNav.setAttribute('role','group');mobileNav.setAttribute('aria-label','공식 교통 화면 이동');
+ mobileNav.innerHTML='<button type="button" data-pane="list" aria-pressed="true">속보·노선 목록</button><button type="button" data-pane="map" aria-pressed="false">교통지도</button><button type="button" data-pane="tools" aria-pressed="false">지도 도구</button><small>좌측 목록이 접혀 있으면 공식 화면의 화살표를 누르세요. 버튼 또는 아래 가로 스크롤로 이동합니다.</small>';
+ map.setAttribute('role','region');map.setAttribute('aria-label','ROADPLUS 공식 화면');map.tabIndex=0;
+ function syncSize(){const scale=Math.min(1,Math.max(.65,(map.clientWidth-2)/395));map.style.setProperty('--rp-scale',String(scale));}
+ function movePane(pane){syncSize();const scale=Number(map.style.getPropertyValue('--rp-scale'))||1;const max=Math.max(0,map.scrollWidth-map.clientWidth);map.scrollTo({left:pane==='list'?0:pane==='map'?Math.min(max,360*scale):max,behavior:'smooth'});for(const b of mobileNav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.pane===pane));}
+ mobileNav.addEventListener('click',e=>{const b=e.target.closest('button[data-pane]');if(b)movePane(b.dataset.pane);});
+ layout.append(panel,mobileNav,map);paint();syncSize();
+ window.oilRoadplusResizeObserver?.disconnect();if(typeof ResizeObserver!=='undefined'){window.oilRoadplusResizeObserver=new ResizeObserver(syncSize);window.oilRoadplusResizeObserver.observe(map);}
+
 }
 function render(){document.body.dataset.oilTab=String(tab);const carControls=document.querySelector('.oil-car-controls');if(carControls)carControls.hidden=tab!==4;const averageStrip=document.getElementById('oilMobileFuelAverages');if(averageStrip)averageStrip.hidden=tab!==1;menu();if(tab===1)window.oilMobileAverageMount?.();$('#savedCount').textContent='—';$('#heroSaving').textContent='—';let v='';
 if(tab===0){v='<section id="oilDesktopDashboard" class="oil-desktop-dashboard"><div class="oil-desktop-loading">저장 유가 자료를 불러오는 중입니다…</div></section><div class="approved-shortcuts" aria-label="주유정보 바로가기"><button type="button" class="shortcut-selected" data-tab="1"><b>⛽</b>내 주변 주유소</button><button type="button" data-tab="2"><b>▱</b>지역별 최저가</button><button type="button" data-tab="3"><b>▰</b>고속도로 EX-OIL</button><button type="button" data-tab="4"><b>⇢</b>경로별 주유소</button><button type="button" data-tab="5"><b>▥</b>가격동향 (그래프)</button><button type="button" data-tab="6"><b>▤</b>공급사별 비교</button><button type="button" data-tab="8"><b>▦</b>주유비 계산기</button><button type="button" data-approved-urea><b>◈</b>요소수 (지역별)</button><button type="button" data-tab="7"><b>☆</b>즐겨찾기 관리</button><button type="button" data-approved-all aria-expanded="false"><b>▦</b>전체 메뉴 더보기</button></div><section id="approvedAllMenu" class="approved-more" hidden><button type="button" id="approvedInstall">앱 설치 안내</button><a href="https://www.opinet.co.kr/" target="_blank" rel="noopener noreferrer">오피넷 공식 정보</a></section>'}
@@ -1591,6 +1602,21 @@ window.openOilMapDialog=show;
 .oil-roadplus-routefoot{padding:9px 12px;border-top:1px solid #e1e8df;flex:none;background:#f4f7f2}
 @media(max-width:800px){.oil-roadplus-layout{grid-template-columns:minmax(0,1fr)}.oil-roadplus-routes{height:280px}.oil-roadplus-layout>.roadplus-live-box{height:var(--rp-height)}}
 @media(max-width:560px){.oil-roadplus-layout{--rp-height:max(722.5px,93.5vh)}}
+ 
+/* Preserve the official desktop layout within narrow devices; the app never modifies the external document. */
+.oil-roadplus-mobile-nav{display:none}
+.oil-roadplus-frame-stage{display:contents}
+@media(max-width:1000px){
+ .oil-roadplus-layout{grid-template-columns:minmax(0,1fr);--rp-height: max(650px, 85vh);max-width:100%}
+ .oil-roadplus-mobile-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;grid-row:1;min-width:0}
+ .oil-roadplus-mobile-nav button{width:100%;min-width:0;min-height:42px;padding:6px 2px;border:1px solid #d1ddd0;border-radius:7px;background:#f4f7f2;color:#294d35;font-size:12px;line-height:1.2;white-space:normal;font-weight:700}
+ .oil-roadplus-mobile-nav button[aria-pressed="true"]{background:#365d3e;color:white;border-color:#365d3e}
+ .oil-roadplus-mobile-nav small{grid-column:1/-1;color:#536457;font-size:11px;line-height:1.35}
+ .oil-roadplus-layout>.roadplus-live-box{grid-row:2;box-sizing:border-box;max-width:100%;height:auto;min-height:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:auto;-webkit-overflow-scrolling:touch;--rp-scale:1}
+ .oil-roadplus-frame-stage{display:block;position:relative;width:calc(1120px * var(--rp-scale));height:calc(950px * var(--rp-scale));overflow:hidden}
+ .roadplus-live-box .oil-roadplus-frame-stage iframe{position:absolute;inset:0;display:block;width:1120px;min-width:1120px;max-width:none;height:950px;transform:scale(var(--rp-scale));transform-origin:top left;border:0}
+ .oil-roadplus-routes{grid-row:3;height:280px}
+}
 
 .roadplus-page{padding:16px!important}
 .roadplus-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
