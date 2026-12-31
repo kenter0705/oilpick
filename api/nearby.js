@@ -90,7 +90,7 @@ const LEGACY_TILES='oilpick-around-tile-cache-v1';
 function getDistanceMeter(lat1,lng1,lat2,lng2){
  const dLat=(lat2-lat1)*Math.PI/180,dLng=(lng2-lng1)*Math.PI/180;
  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
- return Math.round(6371000*2*Math.atan2(Math.sqrt(Math.min(1,Math.max(0,a))),Math.sqrt(Math.max(0,1-a))));
+ return 6371000*2*Math.atan2(Math.sqrt(Math.min(1,Math.max(0,a))),Math.sqrt(Math.max(0,1-a)));
 }
 function tileRows(body,fuel){
  const time=Date.parse(body?.fetchedAt);
@@ -231,7 +231,7 @@ function combineNearbyRows(rows,position,radius,fuel){
  }
  const priced=[...unique.values()].filter(validStation);
  const fresh=priced.filter(row=>['lovable','opinet'].includes(row.source)&&row.observedDate===today());
- return {stationCount:nearby.size,rows:fresh.length?fresh:priced,fresh:fresh.length>0};
+ return {stationCount:nearby.size,rows:priced,fresh:fresh.length>0,mixed:fresh.length>0&&fresh.length<priced.length};
 }
 function showSavedRows(rows,fuel,position,label){
  const order=q('#oilNearbySort')?.value;
@@ -338,25 +338,22 @@ const newPosition={lat:position.coords.latitude,lng:position.coords.longitude};
 const wantedRadius=Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS;
 saveSearchSettings();
 status('반경 '+wantedRadius/1000+'km 서버 저장 주유소 가격 검색 중…');
-const [archive]=await Promise.allSettled([stationArchive()]);
+const [archive,worker]=await Promise.allSettled([
+ stationArchive(),
+ fetch('https://oilpick-api.kenter6746060.workers.dev/api/stations/snapshot',{cache:'no-store',signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw Error('저장 가격 HTTP '+r.status);return r.json()}).then(snapshot=>normalizeBooklove(snapshot,'opinet').rows)
+]);
 if(token!==state.token)return;
 const stored=archive.status==='fulfilled'?archiveNearbyRows(archive.value):[];
 const cached=browserSavedTiles(fuel).map(row=>({...row,fuel,source:row.source||'cache'}));
-let result=combineNearbyRows([...stored,...cached],newPosition,wantedRadius,fuel);
-// The Oilpick Worker endpoint ONLY reads previously collected server data.
-if(!result.fresh){
- try{
-  const response=await fetch('https://oilpick-api.kenter6746060.workers.dev/api/stations/snapshot',{cache:'no-store',signal:AbortSignal.timeout(8000)});
-  if(response.ok){const snapshot=await response.json();const extra=normalizeBooklove(snapshot,'opinet').rows;result=combineNearbyRows([...stored,...cached,...extra],newPosition,wantedRadius,fuel);}
- }catch{}
-}
+const extra=worker.status==='fulfilled'?worker.value:[];
+const result=combineNearbyRows([...stored,...cached,...extra],newPosition,wantedRadius,fuel);
 if(token!==state.token)return;
 const label='GPS 반경 '+wantedRadius/1000+'km';
 if(result.rows.length){
- const note=result.fresh?(result.rows.some(row=>row.source==='opinet')?'오늘 오피넷 서버 저장 가격':'오늘 러브블 수집 가격'):(archive.status==='rejected'?'서버 저장 자료 조회 실패 · 이전 가격':'기존 서버 저장 가격');
+ const note=result.mixed?'최근 및 이전 저장 가격 혼합 · 각 기준일 확인':result.fresh?'오늘 서버 수집 가격':(archive.status==='rejected'&&worker.status==='rejected'?'서버 저장 자료 조회 실패 · 이전 가격':'기존 서버 저장 가격');
  showSavedRows(result.rows,fuel,newPosition,label+' · '+note);
 }else{
- const failed=archive.status==='rejected';
+ const failed=archive.status==='rejected'&&worker.status==='rejected';
  state.failed=failed;
  if(failed&&state.items.length&&state.fuel===fuel){
   status(label+' · 가격 자료 미수신 · 이전 검색 결과 유지 (이전 검색 위치 기준)');
