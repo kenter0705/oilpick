@@ -147,14 +147,14 @@ function areaKey(row){
  return areas.find(([name])=>address.startsWith(name))?.[1]||'';
 }
 function normalizeBooklove(raw){
- if(raw?.ok===false||raw?.error||(raw?.ok!==true&&!Array.isArray(raw?.stations)))throw Error('러브블 저장 자료 조회 오류');
- const rows=raw.payload?.stations??raw.stations;
+ if(raw?.ok===false||raw?.error||(raw?.ok!==true&&!Array.isArray(raw?.stations)&&!Array.isArray(raw?.items)))throw Error('러브블 저장 자료 조회 오류');
+ const rows=raw.payload?.stations??raw.payload?.items??raw.stations??raw.items;
  if(!Array.isArray(rows))return {available:false,rows:[]};
  const result=[],meta=new Map();
  for(const row of rows){
   if(!row||typeof row!=='object')continue;
-  const id=String(row.id??row.uniId??row.UNI_ID??'').trim();if(!id)continue;
-  const brandCode=String(row.brandCode??row.POLL_DIV_CD??row.POLL_DIV_CO??'').trim();
+  const id=String(row.id??row.uniId??row.UNI_ID??row.station_id??'').trim();if(!id)continue;
+  const brandCode=String(row.brandCode??row.brand_code??row.POLL_DIV_CD??row.POLL_DIV_CO??'').trim();
   const current={id,name:String(row.name??row.OS_NM??'').trim(),brand:String(row.brand??BRAND_META[brandCode]?.name??brandCode).trim(),brandCode,
    address:String(row.address||row.NEW_ADR||row.VAN_ADR||'').trim(),phone:String(row.phone??row.tel??row.TEL??'').trim(),
    carWash:facilityFlag(row.carWash??row.CAR_WASH_YN),maint:facilityFlag(row.maint??row.MAINT_YN),cvs:facilityFlag(row.cvs??row.CVS_YN),
@@ -173,7 +173,7 @@ function normalizeBooklove(raw){
   for(const p of prices){
    const fuel=fuelKey(p.prodcd??p.PRODCD??p.fuelCode??p.fuel),price=Number(p.price??p.PRICE);
    if(!fuel||!Number.isFinite(price)||price<=0)continue;
-   const collectedAt=p.collectedAt??row.collectedAt??p.fetchedAt??row.fetchedAt??null;
+   const collectedAt=p.collectedAt??p.collected_at??row.collectedAt??row.collected_at??p.fetchedAt??row.fetchedAt??null;
    const observedDate=actualDate(collectedAt);
    const tradeDt=p.tradeDt??p.TRADE_DT??p.tradeDate??null,tradeTm=p.tradeTm??p.TRADE_TM??null;
    const tradeDate=actualDate(tradeDt),basisDate=tradeDate||actualDate(p.basisDate??row.basisDate)||observedDate;
