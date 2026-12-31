@@ -18,7 +18,7 @@ function avgFor(key){
  ||state.averages.find(r=>{const name=String(r.fuelName||'');return key==='gasoline'?name.includes('보통휘발유')||name==='휘발유':key==='diesel'?name.includes('경유'):key==='premium'?name.includes('고급휘발유'):key==='kerosene'?name.includes('등유'):key==='lpg'?name.includes('LPG'):false})||null;
 }
 function averageValue(key){return avgFor(key)?.price??null}
-function dateLabel(){return state.averageSource==='booklove'?'북러브 공개 API · '+state.averageDate:state.averageSource==='api'?'오피넷 API · '+(state.averageDate||'조회 시점'):state.averageSource==='csv'?'업로드 CSV · '+(state.averageDate||'기준일 미확인')+' (과거 자료)':state.averageSource==='loading'?'조회 중':'조회 실패'}
+function dateLabel(){return state.averageSource==='booklove'?'오피넷 · '+state.averageDate:state.averageSource==='api'?'오피넷 API · '+(state.averageDate||'조회 시점'):state.averageSource==='csv'?'업로드 CSV · '+(state.averageDate||'기준일 미확인')+' (과거 자료)':state.averageSource==='loading'?'조회 중':'조회 실패'}
 function button(label,data,cls=''){return '<button type="button" data-desktop="'+data+'" class="'+cls+'">'+label+'</button>'}
 function metric(label,value,meta){return '<div class="oil-dash-card"><div class="kicker">'+escape(label)+'</div><div class="metric">'+value+'</div><div class="meta">'+escape(meta)+'</div></div>'}
 function changeFor(key){const v=avgFor(key);return v?.difference==null?'전일 대비 정보 없음':'전일 대비 '+(Number(v.difference)>0?'+':'')+fmt(v.difference)+'원'}
