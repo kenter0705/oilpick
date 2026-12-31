@@ -209,15 +209,21 @@ def main():
     # When absent, leave the previous station archive intact.
     try:
         raw = fetch(BASE + "fuel-stations")
-        rows = (raw.get("payload") or {}).get("stations", raw.get("stations"))
+        payload = raw.get("payload") or {}
+        rows = payload.get("stations", payload.get("items", raw.get("stations", raw.get("items"))))
         if raw.get("ok") is False or not isinstance(rows, list) or not rows:
             raise ValueError("No saved station export")
-        keys = {"id","uniId","UNI_ID","name","OS_NM","brand","brandCode","POLL_DIV_CD","POLL_DIV_CO","address","NEW_ADR","VAN_ADR","phone","tel","TEL","lat","lng","x","y","GIS_X_COOR","GIS_Y_COOR","coordinateSystem","areaCode","area","prodcd","PRODCD","fuelCode","fuel","price","PRICE","collectedAt","fetchedAt","basisDate","tradeDt","tradeTm","TRADE_DT","TRADE_TM","carWash","maint","cvs","CAR_WASH_YN","MAINT_YN","CVS_YN"}
+        keys = {"id","uniId","UNI_ID","station_id","brand_code","collected_at","prodName","name","OS_NM","brand","brandCode","POLL_DIV_CD","POLL_DIV_CO","address","NEW_ADR","VAN_ADR","phone","tel","TEL","lat","lng","x","y","GIS_X_COOR","GIS_Y_COOR","coordinateSystem","areaCode","area","prodcd","PRODCD","fuelCode","fuel","price","PRICE","collectedAt","fetchedAt","basisDate","tradeDt","tradeTm","TRADE_DT","TRADE_TM","carWash","maint","cvs","CAR_WASH_YN","MAINT_YN","CVS_YN"}
         clean = []
         for row in rows:
-            if not isinstance(row, dict) or not (row.get("id") or row.get("uniId") or row.get("UNI_ID")):
+            if not isinstance(row, dict) or not (row.get("id") or row.get("uniId") or row.get("UNI_ID") or row.get("station_id")):
                 continue
             item = {k: row[k] for k in keys if k in row and isinstance(row[k], (str, int, float, bool, type(None)))}
+            item["id"] = str(row.get("id") or row.get("uniId") or row.get("UNI_ID") or row.get("station_id"))
+            if row.get("brand_code") and not item.get("brandCode"):
+                item["brandCode"] = row["brand_code"]
+            if row.get("collected_at") and not item.get("collectedAt"):
+                item["collectedAt"] = row["collected_at"]
             nested = row.get("prices", row.get("OIL_PRICE", []))
             if isinstance(nested, dict):
                 nested = [nested]
@@ -226,6 +232,9 @@ def main():
             clean.append(item)
         if not clean:
             raise ValueError("No verified station rows")
+        total = raw.get("total", payload.get("total"))
+        if isinstance(total, int) and total > len(rows):
+            print("Partial station export:", len(rows), "of", total, "; retaining other saved stations")
         old_rows = (snap.get("bookloveStations") or {}).get("payload", {}).get("stations", [])
         # Keep the most recent observed value for each station/fuel. Preserve
         # other stored locations rather than clearing the archive on a partial export.
