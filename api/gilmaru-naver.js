@@ -11,7 +11,7 @@ const coord=v=>{
 const nonnegative=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
 export async function handleGilmaruNaver(request,env,fetcher=(...args)=>globalThis.fetch(...args)){
   const url=new URL(request.url);
-  const operation=url.pathname==='/api/gilmaru/naver/config'?'config':url.pathname==='/api/gilmaru/naver/geocode'?'geocode':url.pathname==='/api/gilmaru/naver/directions'?'directions':null;
+  const operation=url.pathname==='/api/gilmaru/naver/config'?'config':url.pathname==='/api/gilmaru/naver/geocode'?'geocode':url.pathname==='/api/gilmaru/naver/reverse-geocode'?'reverse-geocode':url.pathname==='/api/gilmaru/naver/directions'?'directions':null;
   if(!operation)return null;
   const origin=request.headers.get('Origin');
   const allowed=env.GILMARU_ALLOWED_ORIGIN||'https://kenter0705.github.io';
@@ -32,6 +32,10 @@ export async function handleGilmaruNaver(request,env,fetcher=(...args)=>globalTh
     const query=(url.searchParams.get('query')||'').trim();
     if(query.length<2||query.length>100||/[\x00-\x1f<>]/.test(query))return fail('INVALID_QUERY',400);
     endpoint='/map-geocode/v2/geocode';params=new URLSearchParams({query,count:'10'});api='Geocoding';
+  }else if(operation==='reverse-geocode'){
+    const p=coord(url.searchParams.get('coords'));
+    if(!p)return fail('INVALID_COORDINATES',400);
+    endpoint='/map-reversegeocode/v2/gc';params=new URLSearchParams({coords:p.join(','),sourcecrs:'epsg:4326',orders:'roadaddr,addr',output:'json'});api='Reverse Geocoding';
   }else{
     const from=coord(url.searchParams.get('origin')),to=coord(url.searchParams.get('destination'));
     if(!from||!to)return fail('INVALID_COORDINATES',400);
@@ -77,6 +81,13 @@ export async function handleGilmaruNaver(request,env,fetcher=(...args)=>globalTh
         return p&&address?[{id:'naver-address:'+p.join(','),name:address,address,lon:p[0],lat:p[1],category:'주소'}]:[];
       });
       return json({ok:true,source:'Naver Geocoding',documents,meta:{is_end:true,total_count:documents.length},scope:'address-only'});
+    }
+    if(operation==='reverse-geocode'){
+      if(body.status?.code!==0||!Array.isArray(body.results))return fail('NAVER_REVERSE_GEOCODE_INVALID',502);
+      const row=body.results.find(x=>x.name==='roadaddr')||body.results.find(x=>x.name==='addr');
+      const area=row?.region||{},land=row?.land||{};
+      const parts=[area.area1?.name,area.area2?.name,area.area3?.name,area.area4?.name,land.name,[land.number1,land.number2].filter(v=>v&&v!=='0').join('-')];
+      return json({ok:true,source:'Naver Reverse Geocoding',address:parts.filter(Boolean).join(' ')});
     }
     if(body.code!==0)return fail('NO_ROUTE',422);
     const route=body.route?.[option]?.[0],summary=route?.summary;
