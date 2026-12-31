@@ -61,8 +61,9 @@ async function collectStationPrices(env,storage){
   for(const [fuel,prodcd] of fuels){
    try{
     attempts++;
-    const json=await opinet('lowTop10.do',{area,prodcd,cnt:'10'},env.OPINET_API_KEY,{...env,__scheduledCollection:true},false);
+    const json=await opinet('lowTop10.do',{area,prodcd,cnt:'20'},env.OPINET_API_KEY,{...env,__scheduledCollection:true},false);
     const collectedAt=new Date().toISOString();
+    let accepted=0;
     for(const o of items(json)){
      const id=String(o.UNI_ID||'').trim(),name=String(o.OS_NM||'').trim(),value=price(o.PRICE);
      const x=Number(o.GIS_X_COOR),y=Number(o.GIS_Y_COOR);
@@ -71,8 +72,13 @@ async function collectStationPrices(env,storage){
      if(x>=10000&&x<=1000000&&y>=10000&&y<=1000000)Object.assign(row,{x,y});
      if(o.TRADE_DT)row.tradeDt=String(o.TRADE_DT);
      if(o.TRADE_TM)row.tradeTm=String(o.TRADE_TM);
-     results.set(id+':'+prodcd,row);
+     const prior=results.get(id+':'+prodcd);
+     if(prior){
+      for(const field of ['x','y','address','brandCode'])if((row[field]==null||row[field]==='')&&prior[field]!=null)row[field]=prior[field];
+     }
+     results.set(id+':'+prodcd,row);accepted++;
     }
+    if(!accepted)throw new Error('OPINET_EMPTY');
     successes++;
    }catch(e){
     lastError=String(e?.message||'unknown').replace(/[A-Za-z0-9]{24,}/g,'[redacted]').slice(0,120);
@@ -82,6 +88,8 @@ async function collectStationPrices(env,storage){
   }
   if(!successes)break;
  }
+ // Failed collection must not relabel or overwrite the last good snapshot.
+ if(!successes)return;
  const snapshot={ok:true,source:'opinet',coverage:'partial',date:today,areas,attempts,successes,lastError,items:[...results.values()]};
  await storage.put('stationPriceSnapshot',snapshot);
  if(successes)await storage.put('stationAreaCursor',(selection+2)%provinces.length);
@@ -265,7 +273,7 @@ function cors(origin){return {'Access-Control-Allow-Origin':origin,'Access-Contr
 function reply(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json;charset=utf-8',...cors(origin)}})}
 function items(json){const a=json?.RESULT?.OIL??json?.RESPONSE?.OIL??json?.OIL??[];return Array.isArray(a)?a:(a?[a]:[])}
 async function opinet(path,params,key,env,useCache=true){
- // 2026-10 official API guide: required key parameter is 'code'. 300 calls/day.
+ // Opinet public API documents certkey; the shared Worker quota remains enforced.
  // Successful responses are shared across requests for 15 minutes to conserve quota.
  const query=new URLSearchParams(Object.entries(params).map(([k,v])=>[k,String(v)]));
  const cache=useCache&&typeof caches!=='undefined'&&caches.default?caches.default:null;
@@ -276,7 +284,7 @@ async function opinet(path,params,key,env,useCache=true){
  if(!env.__scheduledCollection)throw new Error('SAVED_PRICE_UNAVAILABLE');
  const u=new URL('https://www.opinet.co.kr/api/'+path);
  u.searchParams.set('out','json');
- u.searchParams.set(path==='lowTop10.do'?'code':'certkey',key);
+ u.searchParams.set('certkey',key);
  u.searchParams.set('_t',String(Date.now()));
  for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
  await budgetRequest(env,'reserve');
