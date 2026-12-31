@@ -203,6 +203,7 @@ async function bookloveStations(){
 function archiveNearbyRows(archive){
  const rows=[];
  for(const data of (Array.isArray(archive)?archive:[archive])){
+  if(data?.bookloveStations){try{rows.push(...normalizeBooklove(data.bookloveStations).rows)}catch{}}
   for(const region of [data?.lowest,...Object.values(data?.regions||{})]){
    for(const fuel of Object.keys(FUEL_CODES)){
     const entry=region?.[fuel],date=actualDate(entry?.collectedAt);
@@ -412,7 +413,8 @@ async function searchArea(){
  try{
   const [lovable,archive]=await Promise.allSettled([bookloveStations(),stationArchive()]);
   const live=lovable.status==='fulfilled'?lovable.value:{available:false,rows:[]};
-  const fromLovable=live.rows.filter(row=>row.areaCode===code&&row.fuel===fuel&&validStation(row)&&validDate(row.basisDate));
+  const serverSaved=archive.status==='fulfilled'?archiveNearbyRows(archive.value).filter(row=>row.source==='lovable'):[];
+  const fromLovable=[...live.rows,...serverSaved].filter(row=>row.areaCode===code&&row.fuel===fuel&&validStation(row)&&validDate(row.basisDate));
   const current=fromLovable.filter(row=>row.observedDate===today());
   const archived=archive.status==='fulfilled'?savedStations(archive.value,fuel,{area:code}):[];
   const candidates=current.length?current:[...fromLovable,...archived],byId=new Map();
