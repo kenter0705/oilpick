@@ -287,6 +287,47 @@ function inverseKatec(x,y){
  for(let i=0;i<8;i++){const v=w/Math.sqrt(1-ew*Math.sin(lat)**2);lat=Math.atan2(C+ew*v*Math.sin(lat),h);}
  return {lat:lat/rad,lng:Math.atan2(B,A)/rad};
 }
+// Forward TM from the supplied Lovable mathematics. Refine its initial
+// datum approximation using the same seven-parameter inverse as the archive
+// to avoid mixing two different KATEC/WGS84 definitions.
+function wgs84ToKtm(lat,lng){
+ if(lat==null||lng==null||lat===''||lng==='')return null;
+ lat=Number(lat);lng=Number(lng);
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<32||lat>40||lng<123||lng>133)return null;
+ const rad=Math.PI/180,a=6377397.155,f=1/299.1528128,e=2*f-f*f,ep=e/(1-e);
+ const p=lat*rad,l=lng*rad,dx=115.8,dy=-474.99,dz=-674.11,da=a-6378137,df=f-1/298.257223563;
+ const sn=Math.sin(p),cs=Math.cos(p),rn=a/Math.sqrt(1-e*sn*sn),rm=a*(1-e)/(1-e*sn*sn)**1.5;
+ const phi=p+(-dx*sn*Math.cos(l)-dy*sn*Math.sin(l)+dz*cs+da*rn*e*sn*cs/a+df*(rm/(1-f)+rn*(1-f))*sn*cs)/rm;
+ const lam=l+(-dx*Math.sin(l)+dy*Math.cos(l))/(rn*cs);
+ const mer=q=>a*((1-e/4-3*e**2/64-5*e**3/256)*q-(3*e/8+3*e**2/32+45*e**3/1024)*Math.sin(2*q)+(15*e**2/256+45*e**3/1024)*Math.sin(4*q)-35*e**3/3072*Math.sin(6*q));
+ const N=a/Math.sqrt(1-e*Math.sin(phi)**2),t=Math.tan(phi)**2,c=ep*Math.cos(phi)**2,al=Math.cos(phi)*(lam-128*rad);
+ let x=400000+0.9999*N*(al+(1-t+c)*al**3/6+(5-18*t+t*t+72*c-58*ep)*al**5/120);
+ let y=600000+0.9999*(mer(phi)-mer(38*rad)+N*Math.tan(phi)*(al**2/2+(5-t+9*c+4*c*c)*al**4/24+(61-58*t+t*t+600*c-330*ep)*al**6/720));
+ // Finite-difference Jacobian: solve the inverse projection for this exact
+ // WGS84 point, without a network request or external library.
+ for(let i=0;i<5;i++){
+  const q=inverseKatec(x,y),qx=inverseKatec(x+1,y),qy=inverseKatec(x,y+1);
+  const u=lat-q.lat,v=lng-q.lng,A=qx.lat-q.lat,B=qy.lat-q.lat,C=qx.lng-q.lng,D=qy.lng-q.lng,det=A*D-B*C;
+  if(!Number.isFinite(det)||Math.abs(det)<1e-15)return null;
+  const sx=(u*D-B*v)/det,sy=(A*v-u*C)/det;
+  x+=sx;y+=sy;
+  if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(sx,sy)>10000)return null;
+  if(Math.hypot(sx,sy)<0.0001)break;
+ }
+ const check=inverseKatec(x,y);
+ if(Math.abs(check.lat-lat)>1e-7||Math.abs(check.lng-lng)>1e-7)return null;
+ return {x:Number(x.toFixed(2)),y:Number(y.toFixed(2))};
+}
+function ktmToWgs84(x,y){
+ if(x==null||y==null||x===''||y==='')return null;
+ x=Number(x);y=Number(y);
+ if(!Number.isFinite(x)||!Number.isFinite(y)||x<=0||y<=0)return null;
+ const p=inverseKatec(x,y);
+ return Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=32&&p.lat<=40&&p.lng>=123&&p.lng<=133?p:null;
+}
+// Reusable local conversion interface; exports no credentials and makes no
+// calls to Opinet, Kakao, Naver or other APIs.
+window.oilNearbyCoordinates=Object.freeze({wgs84ToKtm,ktmToWgs84});
 function stationWgs84(station){
  const valid=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lng>=123&&p.lng<=133&&p.lat>=32&&p.lat<=40;
  if(station.lat!=null&&station.lng!=null){
@@ -298,7 +339,7 @@ function stationWgs84(station){
  if(typeof proj4==='function'){
   try{const [lng,lat]=proj4(KATEC,'EPSG:4326',[x,y]);if(valid({lat,lng}))return {lat,lng}}catch{}
  }
- const p=inverseKatec(x,y);return valid(p)?p:null;
+ return ktmToWgs84(x,y);
 }
 function naverMapLink(station){return 'https://map.naver.com/p/search/'+encodeURIComponent([station.name,station.address].filter(Boolean).join(' '))}
 function naverRouteLink(station){
