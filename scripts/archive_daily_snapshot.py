@@ -179,10 +179,10 @@ def fetch_station_export():
     from urllib.error import HTTPError
     all_rows, coverage = [], {}
     for code in sorted(CODES):
-        seen, expected, source_stamp = set(), None, None
+        seen, expected = set(), None
         complete, error, pages = False, None, 0
         for page in range(1, 101):
-            url = BASE + "fuel-stations?" + urlencode({"prodcd": code, "page": page, "limit": 200})
+            url = BASE + "fuel-stations?" + urlencode({"prodcd": code, "page": page, "limit": 100})
             try:
                 raw = fetch(url)
             except HTTPError as exc:
@@ -205,10 +205,8 @@ def fetch_station_export():
                 expected = reported
             if meta.get("page") not in (None, page):
                 error = "unexpected page"; break
-            observed = raw.get("synced_at")
-            if source_stamp and observed and source_stamp != observed:
-                error = "source snapshot changed during pagination"; break
-            if observed: source_stamp = observed
+            # synced_at is the HTTP response time, not a stable snapshot ID.
+            # Actual collectedAt belongs to each row; validate identity/count instead.
             pages += 1
             added = 0
             for r in items:
@@ -237,6 +235,9 @@ def fetch_station_export():
             error = "page safety limit reached"
         coverage[code] = {"received": len(seen), "reportedTotal": expected, "pages": pages, "complete": complete, "error": error}
         print("Station export", code, coverage[code])
+        if not complete:
+            # Do not publish a partial page sequence as a complete export.
+            all_rows = [r for r in all_rows if r.get("prodcd") != code]
     return all_rows, coverage
 
 def main():
