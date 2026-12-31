@@ -9,7 +9,7 @@ function restoreResults(){
  try{
   const saved=JSON.parse(localStorage.getItem(RESULTS_KEY)||'null');
   if(saved&&Array.isArray(saved.items)&&saved.items.length&&saved.items.length<=10000&&Object.values(FUELS).includes(saved.fuel)){
-   if(!saved.items.every(row=>validDate(row.basisDate)&&validStation(row)))return;
+   if(!saved.items.every(row=>validDate(row.basisDate)&&validStation(row)&&(!saved.position||row.basisDate===today())))return;
    state.items=saved.items;state.fuel=saved.fuel;state.position=saved.position||null;
    state.summary=String(saved.summary||'저장된 주변 주유소 검색 결과');
    state.savedAt=saved.savedAt||null;
@@ -83,6 +83,93 @@ function savedStations(archive,fuel,{x,y,radius,area}={}){
  }
  return [...found.values()].filter(row=>area||Number.isFinite(row.distanceMeters)&&row.distanceMeters<=radius);
 }
+// Original Lovable-style 5 km divided cache lookup: combine existing priced stations,
+// never call the upstream Opinet service from the GPS button.
+const AROUND_READ='https://oilpick-api.kenter6746060.workers.dev/api/stations/around';
+const LEGACY_TILES='oilpick-around-tile-cache-v1';
+const savedTileMemo=new Map();
+function getDistanceMeter(lat1,lng1,lat2,lng2){
+ const dLat=(lat2-lat1)*Math.PI/180,dLng=(lng2-lng1)*Math.PI/180;
+ const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+ return Math.round(6371000*2*Math.atan2(Math.sqrt(Math.min(1,Math.max(0,a))),Math.sqrt(Math.max(0,1-a))));
+}
+function buildNearbyLayout(x,y,radius){
+ const points=new Map(),add=(dx,dy)=>{
+  const tx=Math.round((x+dx)/250)*250,ty=Math.round((y+dy)/250)*250;
+  if(tx<10000||tx>1000000||ty<10000||ty>1000000)return;
+  points.set(tx+','+ty,[tx,ty]);
+ };
+ add(0,0);
+ // The supplied ring method leaves geometric gaps. A triangular 8 km
+ // lattice covers the requested circle with 5 km tiles (including rounding).
+ if(radius>5000){
+  const step=8000,h=step*Math.sqrt(3)/2,limit=radius+5000,n=Math.ceil(limit/h);
+  for(let q=-n;q<=n;q++)for(let p=-n;p<=n;p++){
+   const dx=step*(p+q/2),dy=h*q;
+   if(Math.hypot(dx,dy)<=limit+200)add(dx,dy);
+  }
+ }
+ return [...points.values()].sort((a,b)=>Math.hypot(a[0]-x,a[1]-y)-Math.hypot(b[0]-x,b[1]-y));
+}
+function tileRows(body,fuel){
+ const time=Date.parse(body?.fetchedAt);
+ if(!Number.isFinite(time)||time>Date.now()||!Array.isArray(body?.items))return [];
+ return body.items.flatMap(row=>{
+  const date=validDate(row.basisDate)?row.basisDate:kstDay(time);
+  if(date!==today()||!validStation(row)||(row.fuel&&row.fuel!==fuel))return [];
+  return [{...row,coordinateSystem:row.coordinateSystem||'KATEC',basisDate:date,collectedTime:Number.isFinite(row.collectedTime)?row.collectedTime:time}];
+ });
+}
+function browserSavedTiles(fuel){
+ let rows=[];
+ try{
+  const entries=JSON.parse(localStorage.getItem(LEGACY_TILES)||'{}');
+  for(const [key,value] of Object.entries(entries)){if(new URLSearchParams(key).get('fuel')===fuel)rows.push(...tileRows(value.data,fuel))}
+ }catch{}
+ for(const key of ['oilpick-nearby-results-v1',RESULTS_KEY]){
+  try{const saved=JSON.parse(localStorage.getItem(key)||'null');
+   if(saved?.fuel===fuel&&Array.isArray(saved.items))for(const row of saved.items){
+    if(row.basisDate!==today()||!validStation(row))continue;
+    rows.push({...row,coordinateSystem:row.coordinateSystem||'KATEC'});
+   }
+  }catch{}
+ }
+ return rows;
+}
+function combineNearbyRows(rows,position,radius,fuel){
+ const unique=new Map();
+ for(const row of rows){
+  if(!validStation(row)||row.basisDate!==today()||row.coordinateSystem!=='KATEC'||(row.fuel&&row.fuel!==fuel))continue;
+  const sx=Number(row.x),sy=Number(row.y);
+  if(!(sx>=10000&&sx<=1000000&&sy>=10000&&sy<=1000000))continue;
+  const point=stationWgs84(row);if(!point)continue;
+  const distanceMeters=getDistanceMeter(position.lat,position.lng,point.lat,point.lng);
+  if(distanceMeters>radius)continue;
+  const prior=unique.get(row.id),time=Number.isFinite(row.collectedTime)?row.collectedTime:Date.parse(row.basisDate+'T00:00:00+09:00');
+  if(!prior||time>prior.collectedTime)unique.set(row.id,{...row,price:Number(row.price),distanceMeters,collectedTime:time});
+ }
+ return [...unique.values()];
+}
+async function readSavedTileBatch(centers,fuel){
+ const params=new URLSearchParams({centers:centers.map(p=>p.join(',')).join(';'),radius:'5000',fuel,cacheOnly:'1'});
+ const key=params.toString(),cached=savedTileMemo.get(key);
+ if(cached?.day===today()&&Date.now()-cached.time<180000)return cached.rows;
+ try{
+  const res=await fetch(AROUND_READ+'/cache-grid?'+key,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!res.ok)return [];
+  const body=await res.json();
+  if(body.saved!==true)return [];
+  const rows=tileRows(body,fuel);
+  savedTileMemo.set(key,{day:today(),time:Date.now(),rows});
+  return rows;
+ }catch{return []}
+}
+async function readSavedLayout(x,y,radius,fuel,token){
+ const centers=buildNearbyLayout(x,y,radius),batches=[];
+ for(let i=0;i<centers.length;i+=20)batches.push(centers.slice(i,i+20));
+ const batchesRows=await Promise.all(batches.map(batch=>token===state.token?readSavedTileBatch(batch,fuel):[]));
+ return batchesRows.flat();
+}
 function showSavedRows(rows,fuel,position,label){
  const order=q('#oilNearbySort')?.value;
  rows.sort((a,b)=>order==='price'||!position?a.price-b.price||((a.distanceMeters??Infinity)-(b.distanceMeters??Infinity)):a.distanceMeters-b.distanceMeters||a.price-b.price);
@@ -143,6 +230,10 @@ saveSearchSettings();
 status('저장된 전국·지역 주유소 가격 검색 중…');
 let rows=[],reason='';
 try{rows=savedStations(await stationArchive(),fuel,{x,y,radius:wantedRadius})}catch(e){reason=e.message}
+rows.push(...browserSavedTiles(fuel));
+if(token!==state.token)return;
+rows.push(...await readSavedLayout(x,y,wantedRadius,fuel,token));
+rows=combineNearbyRows(rows,newPosition,wantedRadius,fuel);
 const address=await naverAddress;
 if(token!==state.token)return;
 if(address)newPosition.address=address;
