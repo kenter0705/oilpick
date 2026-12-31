@@ -117,13 +117,11 @@ function browserSavedTiles(fuel){
  }
  return rows;
 }
-// Lovable's public snapshot is a read-only source: no upstream fuel API calls.
-const BOOKLOVE_URL='https://booklovestudio.lovable.app/api/public/fuel-stations';
+// Only read station prices archived on the Oilpick server; no external fuel API calls.
 const FUEL_CODES={gasoline:'B027',diesel:'D047',premium:'B034',kerosene:'C004',lpg:'K015'};
 const BRAND_META={SKE:{name:'SK에너지',short:'SK',color:'#e11d48'},GSC:{name:'GS칼텍스',short:'GS',color:'#0284c7'},SOL:{name:'S-OIL',short:'S-OIL',color:'#eab308'},HDO:{name:'HD현대오일뱅크',short:'HD현대',color:'#1d4ed8'},RTO:{name:'자영알뜰',short:'알뜰',color:'#16a34a'},RTX:{name:'고속도로알뜰(EX-OIL)',short:'EX-OIL',color:'#146747'},NHO:{name:'농협알뜰',short:'농협',color:'#65a30d'},E1G:{name:'E1',short:'E1',color:'#ea580c'},SKG:{name:'SK가스',short:'SK가스',color:'#dc2626'},ETC:{name:'자가상표',short:'자가',color:'#64748b'}};
 function displayBrand(row){const code=String(row.brandCode||row.brand||'').trim();return BRAND_META[code]?.name||row.brand||code||'상표 미상'}
 function facilityFlag(value){return value===true||value==='Y'?true:value===false||value==='N'?false:undefined}
-let booklovePending=null,bookloveCached=null,bookloveChecked=0;
 function actualDate(value){
  if(typeof value!=='string')return '';
  if(/^\d{8}$/.test(value))value=value.slice(0,4)+'-'+value.slice(4,6)+'-'+value.slice(6,8);
@@ -190,16 +188,6 @@ function normalizeBooklove(raw){
  // Location-only rows can still be used to join prices from another snapshot.
  return {available:true,rows:[...meta.values()].map(m=>({...m,source:'lovable'})).concat(enriched)};
 }
-async function bookloveStations(){
- if(bookloveCached&&Date.now()-bookloveChecked<300000)return bookloveCached;
- if(!booklovePending)booklovePending=(async()=>{
-  const res=await fetch(BOOKLOVE_URL,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(8000)});
-  if(res.status===404){bookloveCached={available:false,rows:[]};bookloveChecked=Date.now();return bookloveCached;}
-  if(!res.ok)throw Error('러브블 HTTP '+res.status);
-  bookloveCached=normalizeBooklove(await res.json());bookloveChecked=Date.now();return bookloveCached;
- })().finally(()=>{booklovePending=null});
- return booklovePending;
-}
 function archiveNearbyRows(archive){
  const rows=[];
  for(const data of (Array.isArray(archive)?archive:[archive])){
@@ -252,23 +240,7 @@ function showSavedRows(rows,fuel,position,label){
  saveResults();fillResults();status(state.summary);
 }
 function status(msg){const el=q('#oilNearbyStatus');if(el)el.textContent=msg}
-// GPS stays WGS84; use NAVER's existing gateway to resolve the displayed location.
-// Local projection remains independent of map-provider keys.
-const NAVER_GATEWAY='https://oilpick-api.kenter6746060.workers.dev/api/gilmaru/naver/';
-const naverAddressCache=new Map();
-async function naverPositionAddress(position){
- const coords=position.lng.toFixed(5)+','+position.lat.toFixed(5);
- const hit=naverAddressCache.get(coords);
- if(hit&&Date.now()-hit.time<180000)return hit.address;
- try{
-  const res=await fetch(NAVER_GATEWAY+'reverse-geocode?'+new URLSearchParams({coords}),{signal:AbortSignal.timeout(5000),cache:'no-store'});
-  if(!res.ok)return '';
-  const body=await res.json();
-  const address=body.ok&&typeof body.address==='string'?body.address:'';
-  if(address)naverAddressCache.set(coords,{address,time:Date.now()});
-  return address;
- }catch{return ''}
-}
+// GPS stays WGS84; local projection requires no map-provider calls.
 // The supplied inverse transverse-Mercator method, using the same seven
 // Bessel-to-WGS84 datum parameters as the existing project's proj4 definition.
 function inverseKatec(x,y){
@@ -362,25 +334,21 @@ async function lookup(){const fuel=requireFuel();if(!fuel)return;const token=++s
 const position=await (async()=>{if(!window.isSecureContext)throw Error('GPS 위치 검색은 HTTPS 사이트에서만 실행됩니다.');const options=[{enableHighAccuracy:true,timeout:12000,maximumAge:30000},{enableHighAccuracy:false,timeout:15000,maximumAge:60000}];let error;for(const option of options){try{return await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,option))}catch(e){error=e;if(e.code===1)break}}throw error})();
 if(token!==state.token)return;
 const newPosition={lat:position.coords.latitude,lng:position.coords.longitude};
-const naverAddress=naverPositionAddress(newPosition);
 const wantedRadius=Number(q('#oilNearbyRadius')?.value)||DEFAULT_RADIUS;
 saveSearchSettings();
-status('반경 '+wantedRadius/1000+'km 주유소 위치 및 러브블 저장 가격 검색 중…');
-const [lovable,archive]=await Promise.allSettled([bookloveStations(),stationArchive()]);
+status('반경 '+wantedRadius/1000+'km 서버 저장 주유소 가격 검색 중…');
+const [archive]=await Promise.allSettled([stationArchive()]);
 if(token!==state.token)return;
-const live=lovable.status==='fulfilled'?lovable.value:{available:false,rows:[]};
 const stored=archive.status==='fulfilled'?archiveNearbyRows(archive.value):[];
 const cached=browserSavedTiles(fuel).map(row=>({...row,fuel,source:row.source||'cache'}));
-const result=combineNearbyRows([...live.rows,...stored,...cached],newPosition,wantedRadius,fuel);
-const address=await naverAddress;
+const result=combineNearbyRows([...stored,...cached],newPosition,wantedRadius,fuel);
 if(token!==state.token)return;
-if(address)newPosition.address=address;
-const label='GPS 반경 '+wantedRadius/1000+'km'+(address?' · '+address:'');
+const label='GPS 반경 '+wantedRadius/1000+'km';
 if(result.rows.length){
- const note=result.fresh?'오늘 러브블 수집 가격':(lovable.status==='rejected'?'통신 장애 · 이전 저장 가격':'러브블 당일 가격 미수신 · 기존 저장 가격');
+ const note=result.fresh?'오늘 러브블 수집 가격':(archive.status==='rejected'?'서버 저장 자료 조회 실패 · 이전 가격':'기존 서버 저장 가격');
  showSavedRows(result.rows,fuel,newPosition,label+' · '+note);
 }else{
- const failed=lovable.status==='rejected'||archive.status==='rejected'||!live.available;
+ const failed=archive.status==='rejected';
  state.failed=failed;
  if(failed&&state.items.length&&state.fuel===fuel){
   status(label+' · 가격 자료 미수신 · 이전 검색 결과 유지 (이전 검색 위치 기준)');
@@ -411,17 +379,16 @@ async function searchArea(){
  const fuel=requireFuel();if(!fuel)return;
  const token=++state.token,btn=q('#oilMobileAreaSearch');btn.disabled=true;status('지역별 저장 실제 가격 검색 중…');
  try{
-  const [lovable,archive]=await Promise.allSettled([bookloveStations(),stationArchive()]);
-  const live=lovable.status==='fulfilled'?lovable.value:{available:false,rows:[]};
+  const [archive]=await Promise.allSettled([stationArchive()]);
   const serverSaved=archive.status==='fulfilled'?archiveNearbyRows(archive.value).filter(row=>row.source==='lovable'):[];
-  const fromLovable=[...live.rows,...serverSaved].filter(row=>row.areaCode===code&&row.fuel===fuel&&validStation(row)&&validDate(row.basisDate));
+  const fromLovable=serverSaved.filter(row=>row.areaCode===code&&row.fuel===fuel&&validStation(row)&&validDate(row.basisDate));
   const current=fromLovable.filter(row=>row.observedDate===today());
   const archived=archive.status==='fulfilled'?savedStations(archive.value,fuel,{area:code}):[];
   const candidates=current.length?current:[...fromLovable,...archived],byId=new Map();
   for(const row of candidates){const prior=byId.get(row.id);if(!prior||row.basisDate>prior.basisDate||(row.basisDate===prior.basisDate&&(row.tradeTime??row.collectedTime??0)>(prior.tradeTime??prior.collectedTime??0)))byId.set(row.id,{...row,distanceMeters:null});}
   const rows=[...byId.values()];
   if(token!==state.token)return;
-  if(!rows.length){if((lovable.status==='rejected'||archive.status==='rejected'||!live.available)&&state.items.length&&state.fuel===fuel){status('지역 가격 자료 미수신 · 이전 정상 검색 결과 유지');return;}state.items=[];state.summary='';state.savedAt=null;state.fuel=fuel;state.failed=false;fillResults();status('선택 지역의 저장 주유소 가격 없음.');return;}
+  if(!rows.length){if(archive.status==='rejected'&&state.items.length&&state.fuel===fuel){status('지역 가격 자료 미수신 · 이전 정상 검색 결과 유지');return;}state.items=[];state.summary='';state.savedAt=null;state.fuel=fuel;state.failed=false;fillResults();status('선택 지역의 저장 주유소 가격 없음.');return;}
   showSavedRows(rows,fuel,null,(MOBILE_AREAS.find(row=>row[0]===code)?.[1]||'선택 지역')+' 지역 최저가 · '+(current.length?'오늘 러브블 수집 가격':'기존 저장 가격'));
 
  }catch(e){if(token===state.token)status('지역 검색 실패: '+e.message)}
