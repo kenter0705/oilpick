@@ -6,7 +6,7 @@ on:
       - 'scripts/archive_daily_snapshot.py'
       - '.github/workflows/daily-price-snapshot.yml'
   schedule:
-    - cron: "15 1 * * *" # 10:15 KST daily
+    - cron: "45 21,5,13 * * *" # 06:45,14:45,22:45 KST, after source cache window
   workflow_dispatch:
 permissions:
   contents: write
@@ -23,33 +23,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Collect verified prices via API gateway
-        run: python scripts/archive_daily_snapshot.py
-      - name: Publish stored snapshot when it changed
+      - name: Read Lovable stored prices and publish observed history
         run: |
-          if git diff --quiet -- data/daily-prices.json data/daily-prices-history.csv && ! git ls-files --others --exclude-standard -- data/daily-prices.json data/daily-prices-history.csv | grep -q .; then
-            echo "No new verified price data"
-            exit 0
-          fi
           git config user.name "oilpick-snapshot[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp data/daily-prices.json /tmp/oilpick-daily-price.json
-          cp data/daily-prices-history.csv /tmp/oilpick-daily-price-history.csv
           for attempt in 1 2 3; do
             git fetch origin main
             git reset --hard origin/main
-            cp /tmp/oilpick-daily-price.json data/daily-prices.json
-            cp /tmp/oilpick-daily-price-history.csv data/daily-prices-history.csv
-            git add data/daily-prices.json data/daily-prices-history.csv
+            python scripts/archive_daily_snapshot.py
+            for file in data/daily-prices.json data/booklove-price-history.json; do
+              if [ -f "$file" ]; then git add "$file"; fi
+            done
             if git diff --cached --quiet; then
-              echo "No changed price snapshot to publish"
+              echo "No changed verified price records; saved data retained"
               exit 0
             fi
-            git commit -m "data: update verified daily fuel price snapshot"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            echo "Concurrent repo update; retrying publish ($attempt/3)"
+            git commit -m "data: archive actual Lovable stored fuel prices"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "Concurrent repository update; retrying from latest main"
           done
-          echo "::error::Could not publish daily price data"
+          echo "::error::Could not publish stored history"
           exit 1
