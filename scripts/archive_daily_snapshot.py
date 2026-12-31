@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read Lovable's stored public prices. No Opinet calls or secrets."""
+"""Archive server-stored Opinet individual prices and existing average feed. No live Opinet calls."""
 import calendar
 import datetime as dt
 import json
@@ -125,12 +125,43 @@ def update_history(history, raw, today):
     return True
 
 def prune(history, today):
+    """Daily observations: 3 calendar months; weekly: 1 year; monthly/yearly: permanent.
+    Never delete an observation if its aggregate has not been recorded.
+    """
     boundary = cutoff(today)
-    for key in list(history["daily"]):
-        if dt.date.fromisoformat(key) < boundary:
+    for key, raw in list(history["daily"].items()):
+        if dt.date.fromisoformat(key) >= boundary:
+            continue
+        values = snapshot_values(raw) if "payload" in raw else {
+            k: r["price"] for k, r in raw.items()
+            if isinstance(r, dict) and price(r.get("price")) is not None
+        }
+        if not values:
+            continue
+        if all(
+            history.get(kind, {}).get(period, {}).get(k, {}).get("count", 0) > 0
+            for kind, period in periods(key).items()
+            for k in values
+        ):
             del history["daily"][key]
-    for key in list(history["weekly"]):
-        if dt.date.fromisoformat(key) + dt.timedelta(days=6) < boundary:
+    try:
+        weekly_boundary = today.replace(year=today.year - 1)
+    except ValueError:  # February 29
+        weekly_boundary = today.replace(year=today.year - 1, day=28)
+    for key, bucket in list(history["weekly"].items()):
+        end = dt.date.fromisoformat(key) + dt.timedelta(days=6)
+        if end >= weekly_boundary:
+            continue
+        # A week can cross a month/year boundary. Require aggregate coverage
+        # in at least the affected periods before deleting the weekly rollup.
+        start = dt.date.fromisoformat(key)
+        months = {(start + dt.timedelta(days=i)).isoformat()[:7] for i in range(7)}
+        years = {m[:4] for m in months}
+        if all(
+            any(history.get("monthly", {}).get(m, {}).get(k, {}).get("count", 0) > 0 for m in months)
+            and any(history.get("yearly", {}).get(y, {}).get(k, {}).get("count", 0) > 0 for y in years)
+            for k in bucket
+        ):
             del history["weekly"][key]
 
 def station_records(rows, today):
@@ -173,73 +204,6 @@ def update_station_history(history, records, today):
             adjust(ledger, date, {key: row["price"]}, 1)
     prune(ledger, today)
 
-def fetch_station_export():
-    """Read every saved page of all five fuels using the provided page contract."""
-    from urllib.parse import urlencode
-    from urllib.error import HTTPError
-    all_rows, coverage = [], {}
-    for code in sorted(CODES):
-        seen, expected = set(), None
-        complete, error, pages = False, None, 0
-        for page in range(1, 101):
-            url = BASE + "fuel-stations?" + urlencode({"prodcd": code, "page": page, "limit": 100})
-            try:
-                raw = fetch(url)
-            except HTTPError as exc:
-                if exc.code in (404, 406) and not all_rows:
-                    raise
-                error = "HTTP " + str(exc.code); break
-            except (OSError, ValueError) as exc:
-                error = type(exc).__name__; break
-            if raw.get("ok") is not True or raw.get("source") not in (None, "opinet"):
-                error = "invalid response"; break
-            payload = raw.get("payload") or {}
-            meta = raw.get("pagination") or payload.get("pagination") or {}
-            items = payload.get("stations", payload.get("items", raw.get("stations", raw.get("items"))))
-            if not isinstance(items, list) or raw.get("prodcd") not in (None, code):
-                error = "invalid items or fuel"; break
-            reported = meta.get("total", raw.get("total", payload.get("total")))
-            if isinstance(reported, int) and reported >= 0:
-                if expected is not None and expected != reported:
-                    error = "source changed during pagination"; break
-                expected = reported
-            if meta.get("page") not in (None, page):
-                error = "unexpected page"; break
-            # synced_at is the HTTP response time, not a stable snapshot ID.
-            # Actual collectedAt belongs to each row; validate identity/count instead.
-            pages += 1
-            added = 0
-            for r in items:
-                if not isinstance(r, dict):
-                    continue
-                sid = str(r.get("id") or r.get("station_id") or r.get("uniId") or r.get("UNI_ID") or "")
-                fuel = r.get("prodcd") or r.get("PRODCD") or r.get("fuelCode") or raw.get("prodcd")
-                if not sid or fuel != code or sid in seen:
-                    continue
-                seen.add(sid)
-                all_rows.append({**r, "prodcd": fuel})
-                added += 1
-            if meta.get("hasNext") is False:
-                complete = expected is not None and len(seen) == expected
-                if not complete: error = "incomplete result count"
-                break
-            if expected is not None and len(seen) == expected and meta.get("hasNext") is not True:
-                complete = True; break
-            if not added:
-                error = "empty or repeated page"; break
-            if meta.get("hasNext") is not True:
-                error = "missing pagination metadata"; break
-            if isinstance(meta.get("totalPages"), int) and page >= meta["totalPages"]:
-                error = "inconsistent pagination metadata"; break
-        else:
-            error = "page safety limit reached"
-        coverage[code] = {"received": len(seen), "reportedTotal": expected, "pages": pages, "complete": complete, "error": error}
-        print("Station export", code, coverage[code])
-        if not complete:
-            # Do not publish a partial page sequence as a complete export.
-            all_rows = [r for r in all_rows if r.get("prodcd") != code]
-    return all_rows, coverage
-
 def fetch_worker_station_export():
     data = fetch("https://oilpick-api.kenter6746060.workers.dev/api/stations/snapshot")
     if data.get("ok") is not True or data.get("source") != "opinet" or not isinstance(data.get("items"), list):
@@ -281,17 +245,11 @@ def main():
     # This is a published saved-price export, never the protected live search.
     # When absent, leave the previous station archive intact.
     try:
-        try:
-            rows, coverage = fetch_station_export()
-        except Exception as exc:
-            print("Lovable station export unavailable:", type(exc).__name__)
-            rows, coverage = [], {}
-        if not any(day(r.get("collectedAt") or r.get("collected_at")) == now.date().isoformat() for r in rows):
-            rows = fetch_worker_station_export()
-            coverage = {"opinetWorker": {"received": len(rows), "complete": False, "source": "scheduled Opinet"}}
-            target = "opinetStations"
-        else:
-            target = "bookloveStations"
+        # Individual prices come only from the Oilpick server's stored Opinet data.
+        # Lovable is retained solely for the existing average-price feed.
+        rows = fetch_worker_station_export()
+        coverage = {"opinetWorker": {"received": len(rows), "complete": False, "source": "scheduled Opinet"}}
+        target = "opinetStations"
         if not rows:
             raise ValueError("No saved station export")
         keys = {"id","uniId","UNI_ID","station_id","brand_code","collected_at","prodName","name","OS_NM","brand","brandCode","POLL_DIV_CD","POLL_DIV_CO","address","NEW_ADR","VAN_ADR","phone","tel","TEL","lat","lng","x","y","GIS_X_COOR","GIS_Y_COOR","coordinateSystem","areaCode","area","prodcd","PRODCD","fuelCode","fuel","price","PRICE","collectedAt","fetchedAt","basisDate","tradeDt","tradeTm","TRADE_DT","TRADE_TM","carWash","maint","cvs","CAR_WASH_YN","MAINT_YN","CVS_YN"}
