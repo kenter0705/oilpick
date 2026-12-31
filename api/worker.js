@@ -37,10 +37,69 @@ async function fetchNearby({x,y,radius,sort,type},env){
  if(!rows.length)throw new Error('OPINET_EMPTY');
  return {source:'Opinet',fetchedAt:new Date().toISOString(),query:{radius,sort,fuel:type,coordinateSystem:'KATEC'},count:rows.length,items:rows};
 }
+
+// Scheduled station-only collection. Public GETs never trigger upstream calls.
+// The daily ceiling remains 10 actual Opinet requests, across all Worker endpoints.
+async function collectStationPrices(env,storage){
+ const today=koreanDay(), priorDay=await storage.get('stationCollectionDay');
+ if(priorDay===today)return;
+ const mark=await storage.transaction(async tx=>{
+  if(await tx.get('stationCollectionDay')===today)return false;
+  await tx.put('stationCollectionDay',today);return true;
+ });
+ if(!mark)return;
+ const archive=await storage.get('stationPriceSnapshot')||{items:[]};
+ const results=new Map((archive.items||[]).map(r=>[r.id+':'+r.prodcd,r]));
+ const provinces=['04','05','01','02','03','06','08','09','10','11','14','15','17','18','19','20'];
+ const fuels=Object.entries(FUELS);
+ const selection=await storage.get('stationAreaCursor')||0;
+ // Low-price list returns multiple individually identified stations per API call.
+ // Two regions per day, five fuel types each; rotate rather than calling for every user.
+ const areas=[provinces[selection%provinces.length],provinces[(selection+1)%provinces.length]];
+ let attempts=0,successes=0,lastError=null;
+ for(const area of areas){
+  for(const [fuel,prodcd] of fuels){
+   try{
+    attempts++;
+    const json=await opinet('lowTop10.do',{area,prodcd,cnt:'10'},env.OPINET_API_KEY,{...env,__scheduledCollection:true},false);
+    const collectedAt=new Date().toISOString();
+    for(const o of items(json)){
+     const id=String(o.UNI_ID||'').trim(),name=String(o.OS_NM||'').trim(),value=price(o.PRICE);
+     const x=Number(o.GIS_X_COOR),y=Number(o.GIS_Y_COOR);
+     if(!id||!name||value===null)continue;
+     const row={id,name,prodcd,price:value,brandCode:String(o.POLL_DIV_CD||o.POLL_DIV_CO||''),address:String(o.NEW_ADR||o.VAN_ADR||''),areaCode:area,collectedAt,source:'opinet',coordinateSystem:'KATEC'};
+     if(x>=10000&&x<=1000000&&y>=10000&&y<=1000000)Object.assign(row,{x,y});
+     if(o.TRADE_DT)row.tradeDt=String(o.TRADE_DT);
+     if(o.TRADE_TM)row.tradeTm=String(o.TRADE_TM);
+     results.set(id+':'+prodcd,row);
+    }
+    successes++;
+   }catch(e){
+    lastError=String(e?.message||'unknown').replace(/[A-Za-z0-9]{24,}/g,'[redacted]').slice(0,120);
+    // Do not burn the entire quota when authentication, upstream, or quota is unavailable.
+    if(!successes||String(e.message).includes('BUDGET'))break;
+   }
+  }
+  if(!successes)break;
+ }
+ const snapshot={ok:true,source:'opinet',coverage:'partial',date:today,areas,attempts,successes,lastError,items:[...results.values()]};
+ await storage.put('stationPriceSnapshot',snapshot);
+ if(successes)await storage.put('stationAreaCursor',(selection+2)%provinces.length);
+}
+
 export class OpinetDailyBudget {
  constructor(state,env){this.state=state;this.env=env}
  async fetch(request){
   const operation=new URL(request.url).pathname;
+  if(operation==='/station-collect'&&request.method==='POST'){
+   if(!this.env.OPINET_API_KEY)return Response.json({error:'OPINET_NOT_CONFIGURED'},{status:503});
+   if(!this.stationTask)this.stationTask=collectStationPrices(this.env,this.state.storage).finally(()=>{this.stationTask=null});
+   await this.stationTask;return Response.json({ok:true});
+  }
+  if(operation==='/station-snapshot'&&request.method==='GET'){
+   const saved=await this.state.storage.get('stationPriceSnapshot');
+   return Response.json(saved||{ok:true,source:'opinet',coverage:'partial',items:[]});
+  }
   if(operation==='/nearby'&&request.method==='POST')return this.nearby(await request.json());
   // Explicit read-only endpoint. Never fall back to Opinet or another live fetch.
   if(operation==='/nearby-cache'&&request.method==='GET'){
@@ -217,11 +276,11 @@ async function opinet(path,params,key,env,useCache=true){
  if(!env.__scheduledCollection)throw new Error('SAVED_PRICE_UNAVAILABLE');
  const u=new URL('https://www.opinet.co.kr/api/'+path);
  u.searchParams.set('out','json');
- u.searchParams.set('certkey',key);
+ u.searchParams.set(path==='lowTop10.do'?'code':'certkey',key);
  u.searchParams.set('_t',String(Date.now()));
  for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
  await budgetRequest(env,'reserve');
- const response=await fetch(u.toString(),{headers:{Accept:'application/json'}});
+ const response=await fetch(u.toString(),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw new Error('UPSTREAM_HTTP_'+response.status);
  const body=await response.text();let json;
  try{json=JSON.parse(body)}catch{throw new Error('UPSTREAM_BAD_JSON')}
@@ -286,7 +345,11 @@ async function srtBooks(request,env,u){
   return out(data);
  }catch{return out({error:'YES24_CONNECTION_FAILED'},502)}
 }
-export default {async fetch(request,env){const naver=await handleGilmaruNaver(request,env);if(naver)return naver;const kakao=await handleGilmaruKakao(request,env);if(kakao)return kakao;const bookUrl=new URL(request.url);if(bookUrl.pathname.startsWith('/api/books/'))return srtBooks(request,env,bookUrl);const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
+export default {async scheduled(event,env,ctx){
+ if(!env.OPINET_BUDGET||!env.OPINET_API_KEY)return;
+ const id=env.OPINET_BUDGET.idFromName('scheduled-station-prices-v1');
+ ctx.waitUntil(env.OPINET_BUDGET.get(id).fetch('https://quota.internal/station-collect',{method:'POST'}));
+},async fetch(request,env){const naver=await handleGilmaruNaver(request,env);if(naver)return naver;const kakao=await handleGilmaruKakao(request,env);if(kakao)return kakao;const bookUrl=new URL(request.url);if(bookUrl.pathname.startsWith('/api/books/'))return srtBooks(request,env,bookUrl);const origin=request.headers.get('Origin')||'';const allowed=env.ALLOWED_ORIGIN||ORIGIN;const headersOrigin=origin===allowed?allowed:allowed;if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(headersOrigin)});if(request.method!=='GET')return reply({error:'METHOD_NOT_ALLOWED'},405,headersOrigin);
 const u=new URL(request.url);if(u.pathname==='/api/health')return reply({ok:true,service:'oilpick-api',opinetConfigured:Boolean(env.OPINET_API_KEY),expresswayConfigured:Boolean(env.EX_API_KEY),itsCctvConfigured:Boolean(env.ITS_OPENAPI_KEY||env.ITS_API_KEY),opinetBudgetConfigured:Boolean(env.OPINET_BUDGET),liveSmsAlertsEnabled:false,naverConfigured:Boolean(env.NAVER_MAP_CLIENT_ID&&env.NAVER_MAP_CLIENT_SECRET),kakaoConfigured:Boolean(env.KAKAO_REST_API_KEY),kakaoDirectionsKeyConfigured:Boolean(env.KAKAO_MOBILITY_REST_API_KEY||env.KAKAO_REST_API_KEY),kakaoRateLimitConfigured:Boolean(env.GILMARU_KAKAO_RATE_LIMITER),version:'2.6'},200,headersOrigin);
 if(['/api/traffic/cctv','/api/traffic/events','/api/traffic/media-check'].includes(u.pathname)){
  if(!env.ITS_OPENAPI_KEY&&!env.ITS_API_KEY)return reply({error:'ITS_CCTV_NOT_CONFIGURED'},503,headersOrigin);
@@ -299,6 +362,12 @@ if(['/api/traffic/cctv','/api/traffic/events','/api/traffic/media-check'].includ
   const data=await res.json();
   return new Response(JSON.stringify(data),{status:res.status,headers:{...cors(headersOrigin),'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}});
  }catch{return reply({error:'ITS_CCTV_QUOTA_UNAVAILABLE'},503,headersOrigin)}
+}
+if(u.pathname==='/api/stations/snapshot'){
+ if(!env.OPINET_BUDGET)return reply({error:'SAVED_PRICE_UNAVAILABLE'},503,headersOrigin);
+ const id=env.OPINET_BUDGET.idFromName('scheduled-station-prices-v1');
+ const result=await env.OPINET_BUDGET.get(id).fetch('https://quota.internal/station-snapshot');
+ return reply(await result.json(),result.status,headersOrigin);
 }
 if(u.pathname==='/api/opinet/budget'){
  try{return reply({...(await budgetRequest(env,'status')),source:'Worker Durable Object',note:'다른 앱에서 직접 사용한 호출은 포함하지 않습니다.'},200,headersOrigin)}
