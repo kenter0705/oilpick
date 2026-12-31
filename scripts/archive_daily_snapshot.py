@@ -1,160 +1,259 @@
 #!/usr/bin/env python3
-"""Archive verified daily Opinet and expressway prices into GitHub Pages static data.
-
-Only the scheduled GitHub Action calls upstream services. Clients read this file.
-A failed source keeps its last valid payload and original observation timestamp.
-"""
+"""Read Lovable's stored public prices. No Opinet calls or secrets."""
+import calendar
 import datetime as dt
-import csv
 import json
+import math
 import pathlib
-import urllib.error
 import urllib.request
 
-BASE = "https://oilpick-api.kenter6746060.workers.dev"
+KST = dt.timezone(dt.timedelta(hours=9))
+BASE = "https://booklovestudio.lovable.app/api/public/"
 DEST = pathlib.Path("data/daily-prices.json")
-HISTORY = pathlib.Path("data/daily-prices-history.csv")
-CSV_FIELDS = ("date", "kind", "fuel", "station_id", "price")
-FUEL_CODES = ("gasoline", "diesel", "premium", "kerosene", "lpg")
-MAX_STATIONS = 20
-# Daily allocation: 1 national average + 5 nationwide fuel TOP20
-# + 17 provinces × 2 common fuels + 1 national urea listing = 41 attempts maximum.
-# The gateway's 50/day hard limit leaves nine calls for explicit live requests.
-MAX_OPINET_CALLS = 41
-PROVINCES = ('01','02','03','04','05','06','07','08','09','10','11','14','15','17','18','19','20')
-REGIONAL_FUELS = ('gasoline', 'diesel')
+HISTORY = pathlib.Path("data/booklove-price-history.json")
+CODES = {"B027", "D047", "B034", "C004", "K015"}
+NAMES = {"B027": "휘발유", "D047": "경유", "B034": "고급휘발유", "C004": "실내등유", "K015": "자동차LPG"}
 
-
-def fetch(path):
-    req = urllib.request.Request(BASE + path, headers={
-        "Accept": "application/json", "User-Agent": "Oilpick-Daily-Snapshot/1.0"
-    })
-    with urllib.request.urlopen(req, timeout=30) as res:
+def fetch(url):
+    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "Oilpick-ReadOnly/2.0"})
+    with urllib.request.urlopen(req, timeout=12) as res:
         return json.load(res)
 
-def valid_price(value):
+def load(path, default):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+    if path.exists() and path.read_text(encoding="utf-8") == content:
+        return
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(path)
+
+def price(value):
     try:
-        return 0 < float(value) < 10000
-    except (TypeError, ValueError):
+        p = float(value)
+        return p if math.isfinite(p) and 0 < p < 10000 else None
+    except (ValueError, TypeError):
+        return None
+
+def stamp(value):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        v = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=KST)
+        return v
+    except ValueError:
+        return None
+
+def day(value):
+    t = stamp(value)
+    return t.astimezone(KST).date().isoformat() if t else None
+
+def cutoff(today):
+    m = today.year * 12 + today.month - 1 - 3
+    y, mo = m // 12, m % 12 + 1
+    return dt.date(y, mo, min(today.day, calendar.monthrange(y, mo)[1]))
+
+def snapshot_values(raw):
+    payload = raw["payload"]
+    out = {}
+    for row in payload.get("national", []):
+        code = row.get("code")
+        p = price(row.get("price"))
+        if code in CODES and p is not None and row.get("date") == raw["snapshot_date"]:
+            out["national:" + code] = p
+    for row in payload.get("sidos", []):
+        region = str(row.get("sidoCode", ""))
+        if not region.isdigit() or len(region) != 2:
+            continue
+        for code, val in (row.get("prices") or {}).items():
+            p = price(val)
+            if code in CODES and p is not None:
+                out["region:" + region + ":" + code] = p
+    return out
+
+def validate(raw, now):
+    if raw.get("ok") is not True or raw.get("source") != "opinet":
+        raise ValueError("Invalid saved source")
+    date = dt.date.fromisoformat(raw["snapshot_date"])
+    t = stamp(raw.get("synced_at"))
+    if date > now.date() or not t or t > now + dt.timedelta(minutes=5) or day(raw["synced_at"]) != date.isoformat():
+        raise ValueError("Invalid actual observation date")
+    if not isinstance(raw.get("payload"), dict) or not snapshot_values(raw):
+        raise ValueError("No valid stored prices")
+    return date
+
+def periods(date):
+    d = dt.date.fromisoformat(date)
+    return {"weekly": (d - dt.timedelta(days=d.weekday())).isoformat(), "monthly": date[:7], "yearly": date[:4]}
+
+def adjust(history, date, values, sign):
+    for kind, period in periods(date).items():
+        bucket = history[kind].setdefault(period, {})
+        for key, val in values.items():
+            item = bucket.setdefault(key, {"sum": 0.0, "count": 0})
+            item["sum"] = round(item["sum"] + sign * val, 8)
+            item["count"] += sign
+            if item["count"] <= 0:
+                del bucket[key]
+            else:
+                item["average"] = round(item["sum"] / item["count"], 4)
+        if not bucket:
+            history[kind].pop(period, None)
+
+def update_history(history, raw, today):
+    date = dt.date.fromisoformat(raw["snapshot_date"])
+    if date < cutoff(today):
         return False
+    key = date.isoformat()
+    old = history["daily"].get(key)
+    if old and stamp(old["synced_at"]) >= stamp(raw["synced_at"]):
+        return False
+    new_values = snapshot_values(raw)
+    if old:
+        old_values = snapshot_values(old)
+        # Do not replace a complete saved day with a partial response.
+        if not old_values.keys() <= new_values.keys():
+            return False
+        adjust(history, key, old_values, -1)
+    history["daily"][key] = raw
+    adjust(history, key, new_values, 1)
+    return True
+
+def prune(history, today):
+    boundary = cutoff(today)
+    for key in list(history["daily"]):
+        if dt.date.fromisoformat(key) < boundary:
+            del history["daily"][key]
+    for key in list(history["weekly"]):
+        if dt.date.fromisoformat(key) + dt.timedelta(days=6) < boundary:
+            del history["weekly"][key]
+
+def station_records(rows, today):
+    records = {}
+    for row in rows:
+        sid = str(row.get("id") or row.get("uniId") or row.get("UNI_ID") or "")
+        if not sid:
+            continue
+        for p in [row, *(row.get("prices") or [])]:
+            code = p.get("prodcd") or p.get("PRODCD") or p.get("fuelCode")
+            val = price(p.get("price", p.get("PRICE")))
+            observed = p.get("collectedAt") or row.get("collectedAt") or p.get("fetchedAt") or row.get("fetchedAt")
+            date = day(observed)
+            if not date or code not in CODES or val is None:
+                continue
+            d = dt.date.fromisoformat(date)
+            if not cutoff(today) <= d <= today:
+                continue
+            key = sid + ":" + code
+            when = stamp(observed)
+            bucket = records.setdefault(date, {})
+            old = bucket.get(key)
+            if not old or when > stamp(old["collectedAt"]):
+                bucket[key] = {"price": val, "collectedAt": observed, "tradeDt": p.get("tradeDt") or p.get("TRADE_DT"), "tradeTm": p.get("tradeTm") or p.get("TRADE_TM")}
+    return records
+
+def update_station_history(history, records, today):
+    # Same date/station/fuel gets the newest real observation. Old station
+    # rows with no observed date are retained as last-known data, not counted.
+    ledger = history.setdefault("stations", {"daily": {}, "weekly": {}, "monthly": {}, "yearly": {}})
+    for date, rows in records.items():
+        bucket = ledger["daily"].setdefault(date, {})
+        for key, row in rows.items():
+            prior = bucket.get(key)
+            if prior and stamp(prior["collectedAt"]) >= stamp(row["collectedAt"]):
+                continue
+            if prior:
+                adjust(ledger, date, {key: prior["price"]}, -1)
+            bucket[key] = row
+            adjust(ledger, date, {key: row["price"]}, 1)
+    prune(ledger, today)
 
 def main():
-    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date().isoformat()
-    old = {}
-    if DEST.exists():
-        try:
-            old = json.loads(DEST.read_text(encoding="utf-8"))
-        except (ValueError, OSError):
-            old = {}
-    snap = {
-        "schema": 1,
-        "updatedFor": today,
-        "source": "Official Opinet and Korea Expressway Corporation APIs via Oilpick gateway",
-        "averages": old.get("averages"),
-        "lowest": old.get("lowest", {}),
-        "highway": old.get("highway"),
-        "urea": old.get("urea"),
-        "regions": old.get("regions", {}),
-    }
-    errors = []
-    succeeded = 0
-    collected = {}
-    jobs = [("averages", "/api/prices/average")]
-    jobs += [("lowest:" + fuel, "/api/prices/lowest?fuel=" + fuel + "&cnt=20") for fuel in FUEL_CODES]
-    # Collect all provinces on the same day, only once per province and fuel.
-    # No regional price request is needed when users change the UI filters.
-    jobs += [("region:" + code + ":" + fuel,
-              "/api/prices/lowest?fuel=" + fuel + "&area=" + code + "&cnt=20")
-             for code in PROVINCES for fuel in REGIONAL_FUELS]
-    jobs += [("urea", "/api/stations/urea")]  # One national Opinet urea listing per daily snapshot.
-    jobs += [("highway", "/api/highway/prices")]  # Expressway API, not Opinet.
-    op_calls = 0
-    for label, url in jobs:
-        if label != "highway":
-            if op_calls >= MAX_OPINET_CALLS:
-                errors.append(label + ": local collection cap reached")
+    now = dt.datetime.now(KST)
+    history = load(HISTORY, {"schema": 1, "source": BASE + "fuel-snapshot", "daily": {}, "weekly": {}, "monthly": {}, "yearly": {}})
+    snap = load(DEST, {"schema": 1, "lowest": {}, "regions": {}})
+    try:
+        raw = fetch(BASE + "fuel-snapshot")
+        date = validate(raw, now)
+        changed = update_history(history, raw, now.date())
+        prune(history, now.date())
+        write(HISTORY, history)
+        # Preserve station, highway and urea archives. Replace only complete,
+        # newer national average data, with actual source time.
+        vals = snapshot_values(raw)
+        national = {k: vals.get("national:" + k) for k in CODES}
+        old_time = stamp((snap.get("averages") or {}).get("collectedAt"))
+        new_time = stamp(raw["synced_at"])
+        if date >= cutoff(now.date()) and all(v is not None for v in national.values()) and (not old_time or new_time > old_time):
+            snap["averages"] = {"source": "Lovable stored Opinet snapshot", "collectedAt": raw["synced_at"], "items": [
+                {"tradeDate": date.isoformat().replace("-", ""), "fuelCode": c, "fuelName": NAMES[c], "price": national[c],
+                 "difference": next((p.get("diff") for p in raw["payload"]["national"] if p.get("code") == c), None)}
+                for c in sorted(CODES)]}
+            snap["bookloveAverageSnapshot"] = raw
+            snap["updatedFor"] = max(str(snap.get("updatedFor", "")), date.isoformat())
+            snap["scheduledOpinetCallAttempts"] = 0
+            snap["scheduledOpinetCallCap"] = 0
+            snap.pop("workerDailyOpinetCallCap", None)
+            snap["lastSuccessfulCollection"] = raw["synced_at"]
+            snap["source"] = "Lovable stored Opinet averages; retained original historical station/other data"
+            write(DEST, snap)
+        print("Lovable average snapshot", date, len(vals), "price fields; history updated:", changed, "Opinet requests: 0")
+    except Exception as exc:
+        print("Preserved previous prices:", type(exc).__name__, str(exc)[:150])
+    # This is a published saved-price export, never the protected live search.
+    # When absent, leave the previous station archive intact.
+    try:
+        raw = fetch(BASE + "fuel-stations")
+        rows = (raw.get("payload") or {}).get("stations", raw.get("stations"))
+        if raw.get("ok") is False or not isinstance(rows, list) or not rows:
+            raise ValueError("No saved station export")
+        keys = {"id","uniId","UNI_ID","name","OS_NM","brand","brandCode","POLL_DIV_CD","POLL_DIV_CO","address","NEW_ADR","VAN_ADR","phone","tel","TEL","lat","lng","x","y","GIS_X_COOR","GIS_Y_COOR","coordinateSystem","areaCode","area","prodcd","PRODCD","fuelCode","fuel","price","PRICE","collectedAt","fetchedAt","basisDate","tradeDt","tradeTm","TRADE_DT","TRADE_TM","carWash","maint","cvs","CAR_WASH_YN","MAINT_YN","CVS_YN"}
+        clean = []
+        for row in rows:
+            if not isinstance(row, dict) or not (row.get("id") or row.get("uniId") or row.get("UNI_ID")):
                 continue
-            op_calls += 1  # Count failures too, never retry upstream in a loop.
-        try:
-            payload = fetch(url)
-            rows = payload.get("items")
-            if not isinstance(rows, list) or not rows:
-                raise ValueError("empty/invalid items")
-            if label == "averages":
-                clean = [p for p in rows if p.get("fuelCode") and valid_price(p.get("price"))]
-                if len(clean) < 3:
-                    raise ValueError("too few valid average fuel prices")
-            elif label.startswith("lowest:") or label.startswith("region:"):
-                clean = [p for p in rows[:MAX_STATIONS] if p.get("name") and valid_price(p.get("price"))]
-                if not clean:
-                    raise ValueError("no valid station prices")
-            elif label == "urea":
-                clean = [p for p in rows if p.get("id") and p.get("name")]
-                if not clean:
-                    raise ValueError("no verified urea stations")
+            item = {k: row[k] for k in keys if k in row and isinstance(row[k], (str, int, float, bool, type(None)))}
+            nested = row.get("prices", row.get("OIL_PRICE", []))
+            if isinstance(nested, dict):
+                nested = [nested]
+            if isinstance(nested, list):
+                item["prices"] = [{k: p[k] for k in keys if k in p and isinstance(p[k], (str, int, float, bool, type(None)))} for p in nested if isinstance(p, dict)]
+            clean.append(item)
+        if not clean:
+            raise ValueError("No verified station rows")
+        old_rows = (snap.get("bookloveStations") or {}).get("payload", {}).get("stations", [])
+        # Keep the most recent observed value for each station/fuel. Preserve
+        # other stored locations rather than clearing the archive on a partial export.
+        merged = {}
+        for row in [*old_rows, *clean]:
+            sid = str(row.get("id") or row.get("uniId") or row.get("UNI_ID") or "")
+            code = row.get("prodcd") or row.get("PRODCD") or row.get("fuelCode") or ""
+            key = (sid, code, str(row.get("collectedAt") or row.get("fetchedAt") or row.get("basisDate") or ""))
+            if sid:
+                merged[key] = row
+        # Retain all current three-month rows and a last-known row per station/fuel.
+        latest = {}
+        recent = []
+        for key, row in merged.items():
+            date = day(row.get("collectedAt") or row.get("fetchedAt") or row.get("basisDate"))
+            if date and cutoff(now.date()).isoformat() <= date <= now.date().isoformat():
+                recent.append(row)
             else:
-                clean = [p for p in rows if p.get("serviceAreaName") and p.get("routeName")
-                         and isinstance(p.get("prices"), dict)
-                         and any(valid_price(v) for v in p["prices"].values())]
-                if not clean:
-                    raise ValueError("no verified expressway prices")
-            entry = {"collectedAt": dt.datetime.now(dt.timezone.utc).isoformat(), "items": clean}
-            collected[label] = entry
-            if label.startswith("lowest:"):
-                snap["lowest"][label.partition(":")[2]] = entry
-            elif label.startswith("region:"):
-                _, code, fuel = label.split(":", 2)
-                # Keep collectedAt separately for each province and fuel.
-                prior = snap["regions"].get(code)
-                region = dict(prior) if isinstance(prior, dict) else {}
-                region[fuel] = entry
-                snap["regions"][code] = region
-            else:
-                snap[label] = entry
-            succeeded += 1
-            print("Saved", label, len(clean))
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError) as e:
-            errors.append(label + ": " + str(e)[:90])
-            print("Preserved previous snapshot for", label, "-", type(e).__name__)
-    # Compact price-only history: one row per date/fuel/station, without repeating
-    # station names and addresses every day. Never reuse stale snapshots as new data.
-    observations = []
-    for label, entry in collected.items():
-        if label == "averages":
-            observations.extend((today, "average", str(row["fuelCode"]), "", str(row["price"]))
-                                for row in entry["items"] if valid_price(row.get("price")))
-        elif label.startswith("lowest:"):
-            fuel = label.partition(":")[2]
-            observations.extend((today, "lowest", fuel, str(row.get("id") or ""), str(row["price"]))
-                                for row in entry["items"] if row.get("id") and valid_price(row.get("price")))
-    if observations:
-        saved = {}
-        if HISTORY.exists():
-            with HISTORY.open(newline="", encoding="utf-8-sig") as handle:
-                for row in csv.DictReader(handle):
-                    if row.get("date") and row.get("kind") and row.get("fuel"):
-                        key = (row["date"], row["kind"], row["fuel"], row.get("station_id", ""))
-                        saved[key] = tuple(row.get(field, "") for field in CSV_FIELDS)
-        for observation in observations:
-            saved[observation[:4]] = observation
-        HISTORY.parent.mkdir(parents=True, exist_ok=True)
-        with HISTORY.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.writer(handle)
-            writer.writerow(CSV_FIELDS)
-            writer.writerows(saved[key] for key in sorted(saved))
-        print("Saved price CSV rows today", len(observations), "total", len(saved))
-
-    # Never replace valid saved information with blank responses or invented prices.
-    if not succeeded:
-        print("No usable source today; existing saved data preserved. Errors:", errors)
-        return
-    snap["lastSuccessfulCollection"] = dt.datetime.now(dt.timezone.utc).isoformat()
-    snap["scheduledOpinetCallAttempts"] = op_calls
-    snap["scheduledOpinetCallCap"] = MAX_OPINET_CALLS
-    snap["workerDailyOpinetCallCap"] = 50
-    DEST.parent.mkdir(parents=True, exist_ok=True)
-    DEST.write_text(json.dumps(snap, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    print("Daily snapshot: successful sources =", succeeded, "failed =", len(errors))
+                k = key[:2]
+                if k not in latest or key[2] > latest[k][0]:
+                    latest[k] = (key[2], row)
+        snap["bookloveStations"] = {"ok": True, "payload": {"stations": recent + [v[1] for v in latest.values()]}}
+        update_station_history(history, station_records(clean, now.date()), now.date())
+        write(HISTORY, history)
+        write(DEST, snap)
+        print("Saved public station rows:", len(clean))
+    except Exception as exc:
+        print("Station export not updated; previous archive retained:", type(exc).__name__, str(exc)[:150])
 
 if __name__ == "__main__":
     main()
