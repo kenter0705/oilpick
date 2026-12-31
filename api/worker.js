@@ -42,6 +42,13 @@ export class OpinetDailyBudget {
  async fetch(request){
   const operation=new URL(request.url).pathname;
   if(operation==='/nearby'&&request.method==='POST')return this.nearby(await request.json());
+  // Explicit read-only endpoint. Never fall back to Opinet or another live fetch.
+  if(operation==='/nearby-cache'&&request.method==='GET'){
+   const saved=await this.state.storage.get('nearby');
+   const stamp=Date.parse(saved?.fetchedAt);
+   if(!Number.isFinite(stamp)||stamp>Date.now()||koreanDay(stamp)!==koreanDay()||!Array.isArray(saved.items))return Response.json({saved:true,items:[]});
+   return Response.json({saved:true,fetchedAt:saved.fetchedAt,items:saved.items});
+  }
   if(operation==='/its-cctv')return this.cctv();
   if(operation==='/its-events')return this.itsEvents();
   if(operation==='/its-media-check')return this.itsMediaCheck(new URL(request.url).searchParams.get('name'));
@@ -489,6 +496,32 @@ try{
  const areas=items(j).map(o=>({code:String(o.AREA_CD??''),name:String(o.AREA_NM??'')})).filter(o=>o.code&&o.name);
  if(!areas.length)return reply({error:'OPINET_EMPTY',endpoint:'areaCode.do',message:'지역코드 데이터가 없습니다. API 응답 또는 호출 한도를 확인하세요.'},502,headersOrigin);
  return reply({source:'Opinet',level:code?'sigungu':'sido',parent:code||null,fetchedAt:new Date().toISOString(),count:areas.length,items:areas},200,headersOrigin);
+ }
+ if(u.pathname==='/api/stations/around/cache-grid'){
+  if(origin!==allowed)return reply({error:'ORIGIN_NOT_ALLOWED'},403,headersOrigin);
+  const type=String(u.searchParams.get('fuel')||'gasoline'),radius=Number(u.searchParams.get('radius'));
+  const raw=u.searchParams.get('centers')||'';
+  if(radius!==5000||u.searchParams.get('cacheOnly')!=='1'||!Object.hasOwn(FUELS,type)||raw.length>400)return reply({error:'INVALID_CACHE_GRID'},400,headersOrigin);
+  const points=raw.split(';').map(v=>v.split(',').map(Number));
+  if(!points.length||points.length>20||points.some(p=>p.length!==2||p.some(v=>!Number.isInteger(v)||v<10000||v>1000000)))return reply({error:'INVALID_CACHE_GRID'},400,headersOrigin);
+  if(!env.OPINET_BUDGET)return reply({error:'CACHE_UNAVAILABLE'},503,headersOrigin);
+  const rows=new Map();let newest=0;
+  async function read(p,sort){
+   const id=env.OPINET_BUDGET.idFromName('nearby-v1:'+p[0]+':'+p[1]+':5000:'+sort+':'+type);
+   try{const res=await env.OPINET_BUDGET.get(id).fetch('https://quota.internal/nearby-cache');
+    if(!res.ok)return;const b=await res.json(),time=Date.parse(b.fetchedAt);
+    if(b.saved!==true||!Array.isArray(b.items)||!Number.isFinite(time)||time>Date.now()||koreanDay(time)!==koreanDay())return;
+    newest=Math.max(newest,time);
+    for(const row of b.items){
+     if(!row.id||!row.name||!Number.isFinite(Number(row.price))||Number(row.price)<=0)continue;
+     const old=rows.get(row.id);
+     if(!old||time>old.collectedTime)rows.set(row.id,{...row,basisDate:koreanDay(time),collectedTime:time});
+    }
+   }catch{}
+  }
+  // Two old sort-specific tile caches, at most 40 Durable Object reads per batch.
+  await Promise.all(points.flatMap(p=>[read(p,'1'),read(p,'2')]));
+  return reply({saved:true,fetchedAt:newest?new Date(newest).toISOString():null,count:rows.size,items:[...rows.values()]},200,headersOrigin);
  }
  if(u.pathname==='/api/stations/around'){
  const x=Number(u.searchParams.get('x')),y=Number(u.searchParams.get('y'));
