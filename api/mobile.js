@@ -64,7 +64,7 @@ async function load(){
  }
  finally{
   const shared=await publicPromise;
-  if(shared&&(!cache.averages?.length||Date.parse(shared.collectedAt)>=Date.parse(cache.averageAt))){cache.averages=shared.items;cache.averageAt=shared.collectedAt;cache.stamp=new Date(shared.collectedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});cache.error='북러브 공개 API · 실제 수집 시각'+(shared.stale?' · 이전 정상 자료(갱신 지연)':'');}
+  if(shared&&(!cache.averages?.length||Date.parse(shared.collectedAt)>=Date.parse(cache.averageAt))){cache.averages=shared.items;cache.averageAt=shared.collectedAt;cache.stamp=new Date(shared.collectedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});cache.error='오피넷'+(shared.stale?' · 이전 정상 자료(갱신 지연)':'');}
   busy=false;paint()
  }
 }
