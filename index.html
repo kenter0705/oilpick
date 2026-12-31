@@ -1251,7 +1251,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 syncApprovedRadius();
 render();
 window.addEventListener('popstate',()=>{tab=screenFromUrl()??(0);mobileMoreOpen=false;render()});
-</script><script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js" defer></script><script src="./api/nearby.js?v=20261231-storage-policy-v2" defer></script><script src="./api/calculator.js?v=20261208-first1" defer></script><script src="./api/booklove-fuel-snapshot.js?v=20261221"></script><script src="./api/client.js?v=20261221-booklove"></script><script src="./api/urea-map.js?v=20261231-clean-list-v1"></script><script src="./api/trends.js"></script><script src="./api/desktop.js?v=20261221-booklove"></script><script src="./api/highway.js?v=20261208-snapshotweekly1"></script><script src="./api/mobile.js?v=20261221-booklove"></script><style>
+</script><script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js" defer></script><script src="./api/nearby.js?v=20261231-clean-labels-v2" defer></script><script src="./api/calculator.js?v=20261208-first1" defer></script><script src="./api/booklove-fuel-snapshot.js?v=20261221"></script><script src="./api/client.js?v=20261221-booklove"></script><script src="./api/urea-map.js?v=20261231-clean-list-v1"></script><script src="./api/trends.js"></script><script src="./api/desktop.js?v=20261231-clean-labels-v2"></script><script src="./api/highway.js?v=20261208-snapshotweekly1"></script><script src="./api/mobile.js?v=20261231-clean-labels-v2"></script><style>
 body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!important}\n.oil-install-home[hidden]{display:none!important}\n.oil-install-home{display:flex;align-items:center;gap:13px;margin:0 0 14px;padding:13px 16px;background:#eef7ef;border:1px solid #cce4d2;border-radius:13px;color:#194a34}
 .oil-install-home-icon{font-size:26px}.oil-install-home>div{flex:1;min-width:0}.oil-install-home strong{display:block;font-size:15px}.oil-install-home small{display:block;color:#5c7768;font-size:12px;margin-top:3px}
 .oil-install-home-button{font:inherit;cursor:pointer;background:#146747;color:#fff;border:0;border-radius:9px;padding:10px 14px;font-weight:750;white-space:nowrap}
@@ -1367,7 +1367,7 @@ body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!import
    if(ticket!==state.ticket||!$('oilRegionAverage'))return;
    const row=window.OilpickFuelSnapshots.regionalItems(data,state.sido,state.fuel)[0];if(!row)return;
    const el=$('oilRegionAverage');el.hidden=false;
-   el.textContent=name()+' 평균 유가 '+Number(row.price).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'원/L · 기준 '+time(data.collectedAt)+' · '+(data.stale?'마지막 저장 ':'')+'북러브 공개 API 오피넷 시·도 평균 (개별 주유소 가격 아님)';
+   el.textContent=name()+' 평균 유가 '+Number(row.price).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'원/L · 기준 '+time(data.collectedAt)+(data.stale?' · 이전 저장 자료':'');
   }catch{}
  }
  async function search(){
@@ -1379,7 +1379,7 @@ body[data-oil-tab]:not([data-oil-tab='0']) .oil-install-home{display:none!import
    const src=entry();const rows=(src?.items||[]).filter(valid).filter(x=>!state.district||districtNames(x).includes(state.district)).sort((a,b)=>Number(a.price)-Number(b.price));
    if(!rows.length){status(name()+' · 선택 유종/지역의 개별 주유소 저장 자료가 없습니다. 평균 유가는 별도로 표시하며, 미확인 가격은 제공하지 않습니다.');return}
    renderResults(rows,src.collectedAt);
-   status(name()+(state.district?' '+state.district:'')+' · '+rows.length+'곳 · 시·도 저장 최저가 최대 20곳 중 검색 결과 · 전수·실시간 목록 아님');
+   status(name()+(state.district?' '+state.district:'')+' · '+rows.length+'곳 · 저장 자료');
   }catch(e){if(ticket===state.ticket&&host.isConnected)status('저장 가격 자료를 가져오지 못했습니다. '+String(e.message||'다시 검색하세요.'))}
  }
  function mount(){
