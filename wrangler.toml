@@ -22,3 +22,7 @@ new_sqlite_classes = ["OpinetDailyBudget"]
 name = "GILMARU_KAKAO_RATE_LIMITER"
 namespace_id = "202612284"
 simple = { limit = 12, period = 60 }
+
+# Collection is independent of GPS and guarded to once per KST day.
+[triggers]
+crons = ["*/15 * * * *"]
