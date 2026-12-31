@@ -47,13 +47,13 @@ function show(){
  head.append(hr);table.append(head);const body=document.createElement('tbody');
  for(const x of rows.slice(0,300)){
   const tr=document.createElement('tr');
-  for(const value of [x.name,x.pricePerLiter==null?'미확인':Number(x.pricePerLiter).toLocaleString('ko-KR'),source==='csv'?'CSV · '+(x.saleStatus||'판매 여부 미확인')+' · 기준일 미확인':x.stockReported==='Y'?'재고 Y 신고':x.stockReported==='N'?'재고 N 신고':'신고 미확인']){
+  for(const value of [x.name,x.pricePerLiter==null?'미확인':Number(x.pricePerLiter).toLocaleString('ko-KR'),source==='csv'?(x.saleStatus||'—'):x.stockReported==='Y'?'재고 Y 신고':x.stockReported==='N'?'재고 N 신고':'신고 미확인']){
    const td=document.createElement('td');td.textContent=value||'—';tr.append(td)
   }
   const td=document.createElement('td'),a=document.createElement('a');a.href=searchLink(x);a.target='_blank';a.rel='noopener noreferrer';a.textContent=(x.address||'주소 미확인')+' · 지도 보기';td.append(a);tr.append(td);body.append(tr);
  }
  table.append(body);list.append(table);
- status.textContent=(source==='csv'?'이용자 제공 전국 CSV · 가격 기준일 미확인 · 판매/매진은 원본 표시이며 현재 재고로 간주하지 않음': '오피넷 저장 자료 · '+capture+' · 신고 정보는 수집 당시 기준')+' · '+rows.length+'곳 조회'+(rows.length>300?' · 표는 앞 300곳 표시':'');
+ status.textContent=(source==='csv'?'저장 자료(기준일 없음)': '오피넷 저장 자료 · '+capture+' · 신고 정보는 수집 당시 기준')+' · '+rows.length+'곳 조회'+(rows.length>300?' · 표는 앞 300곳 표시':'');
  drawMap(rows);
 }
 function parseCsv(csv){
