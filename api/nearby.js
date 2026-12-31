@@ -342,7 +342,14 @@ const [archive]=await Promise.allSettled([stationArchive()]);
 if(token!==state.token)return;
 const stored=archive.status==='fulfilled'?archiveNearbyRows(archive.value):[];
 const cached=browserSavedTiles(fuel).map(row=>({...row,fuel,source:row.source||'cache'}));
-const result=combineNearbyRows([...stored,...cached],newPosition,wantedRadius,fuel);
+let result=combineNearbyRows([...stored,...cached],newPosition,wantedRadius,fuel);
+// The Oilpick Worker endpoint ONLY reads previously collected server data.
+if(!result.fresh){
+ try{
+  const response=await fetch('https://oilpick-api.kenter6746060.workers.dev/api/stations/snapshot',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(response.ok){const snapshot=await response.json();const extra=normalizeBooklove(snapshot,'opinet').rows;result=combineNearbyRows([...stored,...cached,...extra],newPosition,wantedRadius,fuel);}
+ }catch{}
+}
 if(token!==state.token)return;
 const label='GPS 반경 '+wantedRadius/1000+'km';
 if(result.rows.length){
