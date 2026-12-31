@@ -240,6 +240,12 @@ def fetch_station_export():
             all_rows = [r for r in all_rows if r.get("prodcd") != code]
     return all_rows, coverage
 
+def fetch_worker_station_export():
+    data = fetch("https://oilpick-api.kenter6746060.workers.dev/api/stations/snapshot")
+    if data.get("ok") is not True or data.get("source") != "opinet" or not isinstance(data.get("items"), list):
+        raise ValueError("Invalid Worker saved station export")
+    return data["items"]
+
 def main():
     now = dt.datetime.now(KST)
     history = load(HISTORY, {"schema": 1, "source": BASE + "fuel-snapshot", "daily": {}, "weekly": {}, "monthly": {}, "yearly": {}})
@@ -275,7 +281,17 @@ def main():
     # This is a published saved-price export, never the protected live search.
     # When absent, leave the previous station archive intact.
     try:
-        rows, coverage = fetch_station_export()
+        try:
+            rows, coverage = fetch_station_export()
+        except Exception as exc:
+            print("Lovable station export unavailable:", type(exc).__name__)
+            rows, coverage = [], {}
+        if not any(day(r.get("collectedAt") or r.get("collected_at")) == now.date().isoformat() for r in rows):
+            rows = fetch_worker_station_export()
+            coverage = {"opinetWorker": {"received": len(rows), "complete": False, "source": "scheduled Opinet"}}
+            target = "opinetStations"
+        else:
+            target = "bookloveStations"
         if not rows:
             raise ValueError("No saved station export")
         keys = {"id","uniId","UNI_ID","station_id","brand_code","collected_at","prodName","name","OS_NM","brand","brandCode","POLL_DIV_CD","POLL_DIV_CO","address","NEW_ADR","VAN_ADR","phone","tel","TEL","lat","lng","x","y","GIS_X_COOR","GIS_Y_COOR","coordinateSystem","areaCode","area","prodcd","PRODCD","fuelCode","fuel","price","PRICE","collectedAt","fetchedAt","basisDate","tradeDt","tradeTm","TRADE_DT","TRADE_TM","carWash","maint","cvs","CAR_WASH_YN","MAINT_YN","CVS_YN"}
@@ -298,7 +314,7 @@ def main():
         if not clean:
             raise ValueError("No verified station rows")
         snap["bookloveStationExportCoverage"] = coverage
-        old_rows = (snap.get("bookloveStations") or {}).get("payload", {}).get("stations", [])
+        old_rows = (snap.get(target) or {}).get("payload", {}).get("stations", [])
         # Keep the most recent observed value for each station/fuel. Preserve
         # other stored locations rather than clearing the archive on a partial export.
         merged = {}
@@ -319,7 +335,7 @@ def main():
                 k = key[:2]
                 if k not in latest or key[2] > latest[k][0]:
                     latest[k] = (key[2], row)
-        snap["bookloveStations"] = {"ok": True, "payload": {"stations": recent + [v[1] for v in latest.values()]}}
+        snap[target] = {"ok": True, "payload": {"stations": recent + [v[1] for v in latest.values()]}}
         update_station_history(history, station_records(clean, now.date()), now.date())
         write(HISTORY, history)
         write(DEST, snap)
