@@ -146,7 +146,7 @@ function areaKey(row){
  const areas=[['서울','01'],['경기','02'],['강원','03'],['충북','04'],['충청북','04'],['충남','05'],['충청남','05'],['전북','06'],['전라북','06'],['전남','20'],['전라남','20'],['광주','20'],['경북','08'],['경상북','08'],['경남','09'],['경상남','09'],['부산','10'],['제주','11'],['대구','14'],['인천','15'],['대전','17'],['울산','18'],['세종','19']];
  return areas.find(([name])=>address.startsWith(name))?.[1]||'';
 }
-function normalizeBooklove(raw){
+function normalizeBooklove(raw,source='lovable'){
  if(raw?.ok===false||raw?.error||(raw?.ok!==true&&!Array.isArray(raw?.stations)&&!Array.isArray(raw?.items)))throw Error('러브블 저장 자료 조회 오류');
  const rows=raw.payload?.stations??raw.payload?.items??raw.stations??raw.items;
  if(!Array.isArray(rows))return {available:false,rows:[]};
@@ -181,17 +181,18 @@ function normalizeBooklove(raw){
    const tradeTime=priceTradeStamp(tradeDt,tradeTm);
    const observedTime=typeof collectedAt==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(collectedAt)?Date.parse(collectedAt+'T00:00:00+09:00'):Date.parse(collectedAt);
    const collectedTime=Number.isFinite(observedTime)&&observedDate?observedTime:Date.parse((observedDate||basisDate)+'T00:00:00+09:00');
-   result.push({id,fuel,price,basisDate,observedDate,collectedAt,tradeDt,tradeTm,tradeTime,collectedTime,source:'lovable'});
+   result.push({id,fuel,price,basisDate,observedDate,collectedAt,tradeDt,tradeTm,tradeTime,collectedTime,source});
   }
  }
  const enriched=result.map(p=>({...meta.get(p.id),...p}));
  // Location-only rows can still be used to join prices from another snapshot.
- return {available:true,rows:[...meta.values()].map(m=>({...m,source:'lovable'})).concat(enriched)};
+ return {available:true,rows:[...meta.values()].map(m=>({...m,source})).concat(enriched)};
 }
 function archiveNearbyRows(archive){
  const rows=[];
  for(const data of (Array.isArray(archive)?archive:[archive])){
   if(data?.bookloveStations){try{rows.push(...normalizeBooklove(data.bookloveStations).rows)}catch{}}
+  if(data?.opinetStations){try{rows.push(...normalizeBooklove(data.opinetStations,'opinet').rows)}catch{}}
   for(const region of [data?.lowest,...Object.values(data?.regions||{})]){
    for(const fuel of Object.keys(FUEL_CODES)){
     const entry=region?.[fuel],date=actualDate(entry?.collectedAt);
@@ -220,7 +221,7 @@ function combineNearbyRows(rows,position,radius,fuel){
   const id=String(row?.id??'').trim(),station=nearby.get(id);
   if(!station||row.fuel!==fuel||!validDate(row.basisDate)||!Number.isFinite(Number(row.price))||Number(row.price)<=0)continue;
   const prior=unique.get(id),time=Number.isFinite(row.collectedTime)?row.collectedTime:Date.parse(row.basisDate+'T00:00:00+09:00');
-  const freshPrice=p=>p?.source==='lovable'&&p.observedDate===today();
+  const freshPrice=p=>['lovable','opinet'].includes(p?.source)&&p.observedDate===today();
   const isTodayLovable=freshPrice(row),priorTodayLovable=freshPrice(prior);
   const basisOrder=Date.parse(row.basisDate)-Date.parse(prior?.basisDate||'');
   const newerTrade=basisOrder>0||(basisOrder===0&&((row.tradeTime??-Infinity)>(prior?.tradeTime??-Infinity)||(row.tradeTime??-Infinity)===(prior?.tradeTime??-Infinity)&&time>prior.collectedTime));
@@ -229,7 +230,7 @@ function combineNearbyRows(rows,position,radius,fuel){
   }
  }
  const priced=[...unique.values()].filter(validStation);
- const fresh=priced.filter(row=>row.source==='lovable'&&row.observedDate===today());
+ const fresh=priced.filter(row=>['lovable','opinet'].includes(row.source)&&row.observedDate===today());
  return {stationCount:nearby.size,rows:fresh.length?fresh:priced,fresh:fresh.length>0};
 }
 function showSavedRows(rows,fuel,position,label){
@@ -345,7 +346,7 @@ const result=combineNearbyRows([...stored,...cached],newPosition,wantedRadius,fu
 if(token!==state.token)return;
 const label='GPS 반경 '+wantedRadius/1000+'km';
 if(result.rows.length){
- const note=result.fresh?'오늘 러브블 수집 가격':(archive.status==='rejected'?'서버 저장 자료 조회 실패 · 이전 가격':'기존 서버 저장 가격');
+ const note=result.fresh?(result.rows.some(row=>row.source==='opinet')?'오늘 오피넷 서버 저장 가격':'오늘 러브블 수집 가격'):(archive.status==='rejected'?'서버 저장 자료 조회 실패 · 이전 가격':'기존 서버 저장 가격');
  showSavedRows(result.rows,fuel,newPosition,label+' · '+note);
 }else{
  const failed=archive.status==='rejected';
