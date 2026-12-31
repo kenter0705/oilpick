@@ -15,7 +15,7 @@ CODES = {"B027", "D047", "B034", "C004", "K015"}
 NAMES = {"B027": "휘발유", "D047": "경유", "B034": "고급휘발유", "C004": "실내등유", "K015": "자동차LPG"}
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "Oilpick-ReadOnly/2.0"})
+    req = urllib.request.Request(url, headers={"Accept": "application/json, */*", "User-Agent": "Oilpick-ReadOnly/2.0"})
     with urllib.request.urlopen(req, timeout=12) as res:
         return json.load(res)
 
@@ -173,6 +173,72 @@ def update_station_history(history, records, today):
             adjust(ledger, date, {key: row["price"]}, 1)
     prune(ledger, today)
 
+def fetch_station_export():
+    """Read every saved page of all five fuels using the provided page contract."""
+    from urllib.parse import urlencode
+    from urllib.error import HTTPError
+    all_rows, coverage = [], {}
+    for code in sorted(CODES):
+        seen, expected, source_stamp = set(), None, None
+        complete, error, pages = False, None, 0
+        for page in range(1, 101):
+            url = BASE + "fuel-stations?" + urlencode({"prodcd": code, "page": page, "limit": 200})
+            try:
+                raw = fetch(url)
+            except HTTPError as exc:
+                if exc.code in (404, 406) and not all_rows:
+                    raise
+                error = "HTTP " + str(exc.code); break
+            except (OSError, ValueError) as exc:
+                error = type(exc).__name__; break
+            if raw.get("ok") is not True or raw.get("source") not in (None, "opinet"):
+                error = "invalid response"; break
+            payload = raw.get("payload") or {}
+            meta = raw.get("pagination") or payload.get("pagination") or {}
+            items = payload.get("stations", payload.get("items", raw.get("stations", raw.get("items"))))
+            if not isinstance(items, list) or raw.get("prodcd") not in (None, code):
+                error = "invalid items or fuel"; break
+            reported = meta.get("total", raw.get("total", payload.get("total")))
+            if isinstance(reported, int) and reported >= 0:
+                if expected is not None and expected != reported:
+                    error = "source changed during pagination"; break
+                expected = reported
+            if meta.get("page") not in (None, page):
+                error = "unexpected page"; break
+            observed = raw.get("synced_at")
+            if source_stamp and observed and source_stamp != observed:
+                error = "source snapshot changed during pagination"; break
+            if observed: source_stamp = observed
+            pages += 1
+            added = 0
+            for r in items:
+                if not isinstance(r, dict):
+                    continue
+                sid = str(r.get("id") or r.get("station_id") or r.get("uniId") or r.get("UNI_ID") or "")
+                fuel = r.get("prodcd") or r.get("PRODCD") or r.get("fuelCode") or raw.get("prodcd")
+                if not sid or fuel != code or sid in seen:
+                    continue
+                seen.add(sid)
+                all_rows.append({**r, "prodcd": fuel})
+                added += 1
+            if meta.get("hasNext") is False:
+                complete = expected is not None and len(seen) == expected
+                if not complete: error = "incomplete result count"
+                break
+            if expected is not None and len(seen) == expected and meta.get("hasNext") is not True:
+                complete = True; break
+            if not added:
+                error = "empty or repeated page"; break
+            if meta.get("hasNext") is not True:
+                error = "missing pagination metadata"; break
+            if isinstance(meta.get("totalPages"), int) and page >= meta["totalPages"]:
+                error = "inconsistent pagination metadata"; break
+        else:
+            error = "page safety limit reached"
+        coverage[code] = {"received": len(seen), "reportedTotal": expected, "pages": pages, "complete": complete, "error": error}
+        print("Station export", code, coverage[code])
+    return all_rows, coverage
+
 def main():
     now = dt.datetime.now(KST)
     history = load(HISTORY, {"schema": 1, "source": BASE + "fuel-snapshot", "daily": {}, "weekly": {}, "monthly": {}, "yearly": {}})
@@ -208,10 +274,8 @@ def main():
     # This is a published saved-price export, never the protected live search.
     # When absent, leave the previous station archive intact.
     try:
-        raw = fetch(BASE + "fuel-stations")
-        payload = raw.get("payload") or {}
-        rows = payload.get("stations", payload.get("items", raw.get("stations", raw.get("items"))))
-        if raw.get("ok") is False or not isinstance(rows, list) or not rows:
+        rows, coverage = fetch_station_export()
+        if not rows:
             raise ValueError("No saved station export")
         keys = {"id","uniId","UNI_ID","station_id","brand_code","collected_at","prodName","name","OS_NM","brand","brandCode","POLL_DIV_CD","POLL_DIV_CO","address","NEW_ADR","VAN_ADR","phone","tel","TEL","lat","lng","x","y","GIS_X_COOR","GIS_Y_COOR","coordinateSystem","areaCode","area","prodcd","PRODCD","fuelCode","fuel","price","PRICE","collectedAt","fetchedAt","basisDate","tradeDt","tradeTm","TRADE_DT","TRADE_TM","carWash","maint","cvs","CAR_WASH_YN","MAINT_YN","CVS_YN"}
         clean = []
@@ -232,9 +296,7 @@ def main():
             clean.append(item)
         if not clean:
             raise ValueError("No verified station rows")
-        total = raw.get("total", payload.get("total"))
-        if isinstance(total, int) and total > len(rows):
-            print("Partial station export:", len(rows), "of", total, "; retaining other saved stations")
+        snap["bookloveStationExportCoverage"] = coverage
         old_rows = (snap.get("bookloveStations") or {}).get("payload", {}).get("stations", [])
         # Keep the most recent observed value for each station/fuel. Preserve
         # other stored locations rather than clearing the archive on a partial export.
