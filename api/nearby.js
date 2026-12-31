@@ -11,7 +11,7 @@ function restoreResults(){
   if(saved&&Array.isArray(saved.items)&&saved.items.length&&saved.items.length<=10000&&Object.values(FUELS).includes(saved.fuel)){
    if(!saved.items.every(row=>validDate(row.basisDate)&&validStation(row)))return;
    state.items=saved.items;state.fuel=saved.fuel;state.position=saved.position||null;
-   state.summary=String(saved.summary||'저장된 주변 주유소 검색 결과').replace(/오늘 러브블 (?:실제|수집) 가격/,saved.items.every(row=>row.observedDate===today())?'오늘 러브블 수집 가격':'이전 러브블 저장 가격');
+   state.summary=String(saved.summary||'저장된 주변 주유소 검색 결과').replace(/오늘 러브블 (?:실제|수집) 가격/,saved.items.every(row=>row.observedDate===today())?'오늘 저장 가격':'이전 저장 가격');
    state.savedAt=saved.savedAt||null;
   }
  }catch{}
@@ -147,7 +147,7 @@ function areaKey(row){
  return areas.find(([name])=>address.startsWith(name))?.[1]||'';
 }
 function normalizeBooklove(raw,source='lovable'){
- if(raw?.ok===false||raw?.error||(raw?.ok!==true&&!Array.isArray(raw?.stations)&&!Array.isArray(raw?.items)))throw Error('러브블 저장 자료 조회 오류');
+ if(raw?.ok===false||raw?.error||(raw?.ok!==true&&!Array.isArray(raw?.stations)&&!Array.isArray(raw?.items)))throw Error('저장 자료 조회 오류');
  const rows=raw.payload?.stations??raw.payload?.items??raw.stations??raw.items;
  if(!Array.isArray(rows))return {available:false,rows:[]};
  const result=[],meta=new Map();
@@ -394,7 +394,7 @@ async function searchArea(){
   const rows=[...byId.values()];
   if(token!==state.token)return;
   if(!rows.length){if(archive.status==='rejected'&&state.items.length&&state.fuel===fuel){status('지역 가격 자료 미수신 · 이전 정상 검색 결과 유지');return;}state.items=[];state.summary='';state.savedAt=null;state.fuel=fuel;state.failed=false;fillResults();status('선택 지역의 저장 주유소 가격 없음.');return;}
-  showSavedRows(rows,fuel,null,(MOBILE_AREAS.find(row=>row[0]===code)?.[1]||'선택 지역')+' 지역 최저가 · '+(current.length?'오늘 러브블 수집 가격':'기존 저장 가격'));
+  showSavedRows(rows,fuel,null,(MOBILE_AREAS.find(row=>row[0]===code)?.[1]||'선택 지역')+' 지역 최저가 · '+(current.length?'오늘 저장 가격':'기존 저장 가격'));
 
  }catch(e){if(token===state.token)status('지역 검색 실패: '+e.message)}
  finally{if(btn.isConnected)btn.disabled=false}
